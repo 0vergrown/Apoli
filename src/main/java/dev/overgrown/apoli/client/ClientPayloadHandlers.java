@@ -38,6 +38,10 @@ public final class ClientPayloadHandlers {
         DynamicKeyMappingManager.applyKeybinds(msg.keybinds());
     }
 
+    public static void onGunAmmo(dev.overgrown.apoli.network.payload.GunAmmoS2C msg) {
+        if (dev.overgrown.apoli.compat.ModCompat.POINT_BLANK) dev.overgrown.apoli.compat.pointblank.PointBlankClient.onAmmo(msg);
+    }
+
     public static void onGameRules(dev.overgrown.apoli.network.payload.GameRulesS2C msg) {
         dev.overgrown.apoli.gamerule.DataGameRules.applyClient(msg.values());
     }
