@@ -3,6 +3,7 @@ package dev.overgrown.apoli.packassets;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -14,7 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 // config/apoli-pack-assets.json: turns data pack textures and data pack assets on or off on the server. Read once;
-// a missing file is written with the defaults.
+// a missing file, or one missing an option, is written with both options in it.
 public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets) {
     private static final Gson PRINTER = new GsonBuilder().setPrettyPrinting().create();
     private static final PackAssetsConfig DEFAULTS = new PackAssetsConfig(true, true);
@@ -49,7 +50,10 @@ public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets)
                 PackAssetsConfig loaded = CODEC.parse(JsonOps.INSTANCE, json)
                     .resultOrPartial(err -> Apoli.LOGGER.warn("[Apoli] apoli-pack-assets.json: {}", err))
                     .orElse(null);
-                if (loaded != null) return loaded;
+                if (loaded != null) {
+                    if (!json.getAsJsonObject().has("data_pack_textures") || !json.getAsJsonObject().has("data_pack_assets")) loaded.save();
+                    return loaded;
+                }
             } catch (Exception e) {
                 Apoli.LOGGER.warn("[Apoli] Could not read apoli-pack-assets.json; using defaults", e);
             }
@@ -63,10 +67,11 @@ public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets)
         try {
             Path path = path();
             Files.createDirectories(path.getParent());
-            JsonElement json = CODEC.encodeStart(JsonOps.INSTANCE, this)
-                .resultOrPartial(err -> Apoli.LOGGER.warn("[Apoli] apoli-pack-assets.json: {}", err))
-                .orElse(null);
-            if (json != null) Files.writeString(path, PRINTER.toJson(json));
+            // Written by hand: the codec leaves out options that are at their default.
+            JsonObject json = new JsonObject();
+            json.addProperty("data_pack_textures", dataPackTextures);
+            json.addProperty("data_pack_assets", dataPackAssets);
+            Files.writeString(path, PRINTER.toJson(json));
         } catch (Exception e) {
             Apoli.LOGGER.warn("[Apoli] Could not write apoli-pack-assets.json", e);
         }
