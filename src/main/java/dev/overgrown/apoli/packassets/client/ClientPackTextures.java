@@ -56,6 +56,11 @@ public final class ClientPackTextures {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> clear());
     }
 
+    // Whether a data pack texture is loaded under this id.
+    public static boolean has(ResourceLocation id) {
+        return REGISTERED.containsKey(id);
+    }
+
     private static Path cacheFile(String hash) {
         return FMLPaths.GAMEDIR.get().resolve("apoli-texture-cache").resolve(hash + ".png");
     }
