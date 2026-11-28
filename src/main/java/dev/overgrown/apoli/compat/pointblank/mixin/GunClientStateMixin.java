@@ -20,7 +20,12 @@ public abstract class GunClientStateMixin {
     @Inject(method = "tryFire", at = @At("HEAD"), cancellable = true)
     private void apoli$preventGunFire(LivingEntity player, ItemStack itemStack, Entity targetEntity,
                                       CallbackInfoReturnable<Boolean> cir) {
-        if (GunPowers.prevents(player, GunPowers.PREVENT_GUN_FIRE, PointBlankGuns.gunId(itemStack))) cir.setReturnValue(false);
+        if (GunPowers.blocks(player, GunPowers.PREVENT_GUN_FIRE, PointBlankGuns.gunId(itemStack))) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "tryReload", at = @At("HEAD"), cancellable = true)
+    private void apoli$preventGunReload(LivingEntity player, ItemStack itemStack, CallbackInfoReturnable<Boolean> cir) {
+        if (GunPowers.blocks(player, GunPowers.PREVENT_GUN_RELOAD, PointBlankGuns.gunId(itemStack))) cir.setReturnValue(false);
     }
 
     @ModifyExpressionValue(method = "getFireCooldownDuration", at = @At(value = "INVOKE",

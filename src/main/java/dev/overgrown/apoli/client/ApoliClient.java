@@ -127,6 +127,11 @@ public final class ApoliClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SyncKeybindsS2C.TYPE, (payload, context) ->
             context.client().execute(() -> DynamicKeyMappingManager.applyKeybinds(payload.keybinds())));
 
+        if (dev.overgrown.apoli.compat.ModCompat.POINT_BLANK) {
+            ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GunAmmoS2C.TYPE, (payload, context) ->
+                context.client().execute(() -> dev.overgrown.apoli.compat.pointblank.PointBlankClient.onAmmo(payload)));
+        }
+
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GameRulesS2C.TYPE, (payload, context) ->
             context.client().execute(() -> dev.overgrown.apoli.gamerule.DataGameRules.applyClient(payload.values())));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) ->
