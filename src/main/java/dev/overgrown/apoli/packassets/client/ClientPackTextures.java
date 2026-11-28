@@ -59,6 +59,11 @@ public final class ClientPackTextures {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ClientPackTextures::clear));
     }
 
+    // Whether a data pack texture is loaded under this id.
+    public static boolean has(ResourceLocation id) {
+        return REGISTERED.containsKey(id);
+    }
+
     private static Path cacheFile(String hash) {
         return FabricLoader.getInstance().getGameDir().resolve("apoli-texture-cache").resolve(hash + ".png");
     }
