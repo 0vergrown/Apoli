@@ -23,6 +23,10 @@ public final class ItemActions {
         ActionTypes.ITEM.register(Apoli.id("cooldown"), new CooldownItemAction());
 
         ActionTypes.ITEM.register(Apoli.id("script"), new ScriptItemAction());
+
+        if (dev.overgrown.apoli.compat.ModCompat.anyGunMod()) {
+            ActionTypes.ITEM.register(Apoli.id("refill_ammo"), new dev.overgrown.apoli.compat.gun.action.RefillAmmoAction.Item());
+        }
         ActionTypes.ITEM.register(Apoli.id("send_action"),
             new dev.overgrown.apoli.action.builtin.meta.SendActionMeta.Item(),
             dev.overgrown.apoli.alias.AliasingOptions.builder().addTypeAlias("shappoli:send_action").build());

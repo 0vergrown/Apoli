@@ -198,6 +198,10 @@ public final class EntityActions {
             ActionTypes.ENTITY.register(Apoli.id("clear_spell_cooldown"), new dev.overgrown.apoli.compat.spellengine.action.ClearSpellCooldownAction());
         }
 
+        if (ModCompat.anyGunMod()) {
+            ActionTypes.ENTITY.register(Apoli.id("refill_ammo"), new dev.overgrown.apoli.compat.gun.action.RefillAmmoAction.Entity());
+        }
+
         ActionTypes.ENTITY.register(Apoli.id("script"), new ScriptAction());
         ActionTypes.ENTITY.register(Apoli.id("self_bientity_action"), new SelfBiEntityAction(),
             AliasingOptions.builder()

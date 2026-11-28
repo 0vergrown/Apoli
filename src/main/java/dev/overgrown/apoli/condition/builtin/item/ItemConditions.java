@@ -75,6 +75,7 @@ public final class ItemConditions {
 
         if (ModCompat.anyGunMod()) {
             ConditionTypes.ITEM.register(Apoli.id("gun"), new dev.overgrown.apoli.compat.gun.condition.GunItemCondition());
+            ConditionTypes.ITEM.register(Apoli.id("gun_ammo"), new dev.overgrown.apoli.compat.gun.condition.GunAmmoCondition());
         }
     }
 }
