@@ -2,6 +2,7 @@ package dev.overgrown.apoli.client;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import dev.overgrown.apoli.packassets.client.ClientPackTextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
@@ -22,7 +23,7 @@ public final class TextureFallbacks {
             present = Minecraft.getInstance().getResourceManager().getResource(texture).isPresent();
             PRESENT.put(texture, present);
         }
-        return present;
+        return present || ClientPackTextures.has(texture);
     }
 
     public static ResourceLocation first(ResourceLocation texture, List<ResourceLocation> fallbacks) {
