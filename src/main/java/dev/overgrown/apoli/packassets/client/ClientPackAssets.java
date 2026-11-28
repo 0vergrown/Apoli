@@ -92,7 +92,8 @@ public final class ClientPackAssets {
         }));
         // A server without Apoli sends no list. A pack that replaces other packs' files must not follow the player
         // there, so it's dropped when no list has arrived a few seconds after joining.
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(() -> waitingForList = 0));
+        // Set right away, not through client.execute: that would run after the list when it's already queued.
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> waitingForList = 0);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (waitingForList >= 0 && ++waitingForList > LIST_TIMEOUT_TICKS) {
                 waitingForList = -1;
