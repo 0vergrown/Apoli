@@ -196,6 +196,10 @@ public final class EntityActions {
             ActionTypes.ENTITY.register(Apoli.id("revive"), new ReviveAction());
         }
 
+        if (ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.PicturePowers.registerActions();
+        }
+
         if (ModCompat.SPELL_ENGINE) {
             ActionTypes.ENTITY.register(Apoli.id("cast_spell"), new dev.overgrown.apoli.compat.spellengine.action.CastSpellAction());
             ActionTypes.ENTITY.register(Apoli.id("clear_spell_cooldown"), new dev.overgrown.apoli.compat.spellengine.action.ClearSpellCooldownAction());

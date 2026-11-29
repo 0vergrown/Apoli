@@ -60,7 +60,8 @@
     "apoli-chloride.mixins.json",
     "apoli-polytone.mixins.json",
     "apoli-spellengine.mixins.json",
-    "apoli-pointblank.mixins.json"
+    "apoli-pointblank.mixins.json",
+    "apoli-exposure.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
