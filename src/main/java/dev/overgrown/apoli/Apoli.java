@@ -318,6 +318,16 @@ public final class Apoli implements ModInitializer {
                         mover, payload.yaw(), payload.pitch()));
             });
 
+        ServerPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.PictureClickC2S.TYPE, (payload, context) -> {
+                ServerPlayer clicker = context.player();
+                context.server().execute(() -> {
+                    if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+                        dev.overgrown.apoli.compat.exposure.PictureClickPower.click(clicker, payload.picture(), payload.x(), payload.y(), payload.button());
+                    }
+                });
+            });
+
         ServerPlayNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsResponsePayload.TYPE, (payload, context) ->
             CustomEffectRegistry.acknowledge(context.player(), payload.success()));
 

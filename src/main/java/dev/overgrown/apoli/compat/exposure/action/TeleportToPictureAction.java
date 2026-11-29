@@ -45,7 +45,7 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
         }
     }
 
-    public record Cfg(ItemSlot slot, To to, boolean turn, boolean safe, Optional<Expression> maxDistance,
+    public record Cfg(ItemSlot slot, Expression index, To to, boolean turn, boolean safe, Optional<Expression> maxDistance,
                       Optional<ItemAction> itemAction, Optional<EntityAction> successAction,
                       Optional<EntityAction> failAction) {}
 
@@ -55,6 +55,7 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
     public MapCodec<Cfg> codec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             LoggedOptionalField.of("slot", ItemSlot.CODEC, PictureAction.MAINHAND).forGetter(Cfg::slot),
+            LoggedOptionalField.of("index", Expression.INT_OR_EXPR, Expression.constant(0)).forGetter(Cfg::index),
             LoggedOptionalField.of("to", To.CODEC, To.CENTER).forGetter(Cfg::to),
             Codec.BOOL.optionalFieldOf("turn", true).forGetter(Cfg::turn),
             Codec.BOOL.optionalFieldOf("safe", true).forGetter(Cfg::safe),
@@ -70,7 +71,7 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
         Entity holder = ctx.entity();
         if (holder == null || !(holder.level() instanceof ServerLevel level)) return;
         SlotAccess access = Pictures.slot(holder, cfg.slot());
-        Frame frame = access == SlotAccess.NULL ? null : Pictures.frame(access.get());
+        Frame frame = access == SlotAccess.NULL ? null : Pictures.frame(access.get(), cfg.index().evalInt(holder));
         Entity moved = frame == null ? null : teleport(cfg, holder, level, frame);
         if (moved == null) {
             cfg.failAction().ifPresent(action -> action.run(ctx));

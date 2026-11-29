@@ -20,6 +20,8 @@ public final class ExposureCompat {
             Entity entity = holder.asHolderEntity();
             PointOfView view = camera.getPointOfView(holder, stack);
             Pictures.addCenter(entity.level(), view.pos(), view.dir(), entity, data);
+            parameters.fov().ifPresent(fov -> PictureLens.of(view.pos(), view.dir(), entity, fov, parameters.cropFactor())
+                .save(data, subjects));
         });
         FrameAddedCallback.EVENT.register((holder, camera, frame, positions, subjects) ->
             PicturePowers.onPicture(holder.getExposureAuthorEntity(), subjects, frame));
