@@ -79,6 +79,8 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.ScaleSyncS2C.STREAM_CODEC, ApoliNetwork::onScaleSync);
         registrar.playToClient(dev.overgrown.apoli.network.payload.TextDisplayS2C.TYPE,
             dev.overgrown.apoli.network.payload.TextDisplayS2C.STREAM_CODEC, ApoliNetwork::onTextDisplay);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE,
+            dev.overgrown.apoli.network.payload.GuiStateS2C.STREAM_CODEC, ApoliNetwork::onGuiState);
         registrar.playToClient(dev.overgrown.apoli.network.payload.ForceKeyS2C.TYPE,
             dev.overgrown.apoli.network.payload.ForceKeyS2C.STREAM_CODEC, ApoliNetwork::onForceKey);
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncShaderS2C.TYPE,
@@ -99,6 +101,8 @@ public final class ApoliNetwork {
         registrar.playToServer(dev.overgrown.apoli.network.payload.RefundSkillC2S.TYPE,
             dev.overgrown.apoli.network.payload.RefundSkillC2S.STREAM_CODEC, ApoliNetwork::onRefundSkill);
         registrar.playToServer(PowerActivationC2S.TYPE, PowerActivationC2S.STREAM_CODEC, ApoliNetwork::onPowerActivation);
+        registrar.playToServer(dev.overgrown.apoli.network.payload.GuiTextC2S.TYPE,
+            dev.overgrown.apoli.network.payload.GuiTextC2S.STREAM_CODEC, ApoliNetwork::onGuiText);
         registrar.playToServer(dev.overgrown.apoli.network.payload.GuiSliderC2S.TYPE,
             dev.overgrown.apoli.network.payload.GuiSliderC2S.STREAM_CODEC, ApoliNetwork::onGuiSlider);
         registrar.playToServer(PowerToggleC2S.TYPE, PowerToggleC2S.STREAM_CODEC, ApoliNetwork::onPowerToggle);
@@ -224,6 +228,16 @@ public final class ApoliNetwork {
 
     private static void onApplyVelocity(ApplyVelocityS2C payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onApplyVelocity(payload));
+    }
+
+    private static void onGuiText(dev.overgrown.apoli.network.payload.GuiTextC2S payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer sp) payload.handle(sp);
+        });
+    }
+
+    private static void onGuiState(dev.overgrown.apoli.network.payload.GuiStateS2C payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onGuiState(payload));
     }
 
     private static void onGuiSlider(dev.overgrown.apoli.network.payload.GuiSliderC2S payload, IPayloadContext ctx) {
@@ -554,6 +568,11 @@ public final class ApoliNetwork {
     private static void onForceKey(dev.overgrown.apoli.network.payload.ForceKeyS2C payload,
                                    net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onForceKey(payload));
+    }
+
+    public static void sendGuiState(ServerPlayer recipient, dev.overgrown.apoli.network.payload.GuiStateS2C payload) {
+        if (!connected(recipient)) return;
+        PacketDistributor.sendToPlayer(recipient, payload);
     }
 
     public static void sendForceKey(ServerPlayer recipient, dev.overgrown.apoli.network.payload.ForceKeyS2C payload) {

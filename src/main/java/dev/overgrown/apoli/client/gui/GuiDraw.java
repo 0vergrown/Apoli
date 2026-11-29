@@ -1,10 +1,14 @@
 package dev.overgrown.apoli.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.overgrown.apoli.compat.pehkui.PehkuiBridge;
+import dev.overgrown.apoli.scale.ScaleTypes;
+import dev.overgrown.apoli.scale.Scales;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -30,14 +34,17 @@ public final class GuiDraw {
     private GuiDraw() {}
 
     public static void button(GuiGraphics graphics, int x, int y, int width, int height, boolean active, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         graphics.blitSprite(BUTTON.get(active, hovered), x, y, width, height);
     }
 
     public static void slider(GuiGraphics graphics, int x, int y, int width, int height, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         graphics.blitSprite(hovered ? SLIDER_HIGHLIGHTED : SLIDER, x, y, width, height);
     }
 
     public static void handle(GuiGraphics graphics, int x, int y, int width, int height, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         graphics.blitSprite(hovered ? HANDLE_HIGHLIGHTED : HANDLE, x, y, width, height);
     }
 
@@ -82,6 +89,14 @@ public final class GuiDraw {
 
     public static void slotFrame(GuiGraphics graphics, int x, int y) {
         graphics.blit(CHEST, x, y, 7, 17, 18, 18);
+    }
+
+    public static float grown(LivingEntity entity) {
+        float usual = entity.getType().getWidth();
+        float grown = PehkuiBridge.ownsGeometry() && usual > 0.0F
+            ? entity.getBbWidth() / usual
+            : Scales.applied(entity, ScaleTypes.HITBOX_HEIGHT) * entity.getScale();
+        return Float.isFinite(grown) ? Mth.clamp(grown, 0.01F, 100.0F) : 1.0F;
     }
 
     public static void entity(GuiGraphics graphics, int x, int y, int width, int height, int scale, boolean followMouse,

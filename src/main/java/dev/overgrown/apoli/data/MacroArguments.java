@@ -104,7 +104,7 @@ public record MacroArguments(Optional<ResourceLocation> storage, String path, Op
         }
     }
 
-    private static void putNumber(CompoundTag out, String key, double value) {
+    public static void putNumber(CompoundTag out, String key, double value) {
         double shown = PowerResources.canonical(value);
         if (PowerResources.isWhole(shown) && shown >= Integer.MIN_VALUE && shown <= Integer.MAX_VALUE) {
             out.putInt(key, (int) shown);
@@ -138,9 +138,15 @@ public record MacroArguments(Optional<ResourceLocation> storage, String path, Op
     }
 
     public static void runWith(String key, double value, Runnable body) {
+        CompoundTag extra = new CompoundTag();
+        putNumber(extra, key, value);
+        runWith(extra, body);
+    }
+
+    public static void runWith(CompoundTag extra, Runnable body) {
         CompoundTag previous = AMBIENT.get();
         CompoundTag next = previous == null ? new CompoundTag() : previous.copy();
-        putNumber(next, key, value);
+        next.merge(extra);
         AMBIENT.set(next);
         try {
             body.run();
