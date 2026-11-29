@@ -95,6 +95,8 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.MouseMovementC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.PictureClickC2S.TYPE,
             dev.overgrown.apoli.network.payload.PictureClickC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.PictureUnchangedC2S.TYPE,
+            dev.overgrown.apoli.network.payload.PictureUnchangedC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(
             dev.overgrown.apoli.network.payload.PlayerModelTypeC2S.TYPE,
             dev.overgrown.apoli.network.payload.PlayerModelTypeC2S.STREAM_CODEC);

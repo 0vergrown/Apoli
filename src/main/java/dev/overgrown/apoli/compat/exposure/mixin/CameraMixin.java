@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.compat.exposure.mixin;
 
+import dev.overgrown.apoli.compat.exposure.client.PictureCamera;
 import dev.overgrown.apoli.compat.exposure.client.PictureView;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = Camera.class, priority = 2000)
-public abstract class CameraMixin {
+public abstract class CameraMixin implements PictureCamera {
 
     @Shadow
     private boolean detached;
@@ -22,6 +23,13 @@ public abstract class CameraMixin {
 
     @Shadow
     protected abstract void setRotation(float yaw, float pitch);
+
+    @Override
+    public void apoli$place(Vec3 pos, float yaw, float pitch, boolean detached) {
+        setRotation(yaw, pitch);
+        setPosition(pos);
+        this.detached = detached;
+    }
 
     @Inject(method = "setup", at = @At("RETURN"))
     private void apoli$pictureView(BlockGetter level, Entity entity, boolean detached, boolean reversed, float partialTick,

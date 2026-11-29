@@ -37,6 +37,7 @@ import java.util.UUID;
 public final class Pictures {
     public static final ResourceLocation TEMPLATE = Apoli.id("picture");
     public static final String VIEW = "apoli_view";
+    public static final String UPDATE = "update";
     public static final int MAX_SUBJECTS = 16;
     private static final double CENTER_DISTANCE = 100.0;
     private static final String SUBJECT = "apoli_uuid";

@@ -328,6 +328,16 @@ public final class Apoli implements ModInitializer {
                 });
             });
 
+        ServerPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.PictureUnchangedC2S.TYPE, (payload, context) -> {
+                ServerPlayer renderer = context.player();
+                context.server().execute(() -> {
+                    if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+                        dev.overgrown.apoli.compat.exposure.PictureRequests.unchanged(renderer, payload.picture());
+                    }
+                });
+            });
+
         ServerPlayNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsResponsePayload.TYPE, (payload, context) ->
             CustomEffectRegistry.acknowledge(context.player(), payload.success()));
 

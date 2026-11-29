@@ -14,14 +14,33 @@ public final class PictureRequests {
 
     private PictureRequests() {}
 
-    private record Request(int deadline, Runnable failed) {}
+    private record Request(ServerPlayer renderer, int deadline, Runnable taken, Runnable failed) {}
 
     public static void expect(ServerPlayer renderer, String id, int timeout, Runnable taken, Runnable failed) {
+        expect(renderer, id, timeout, () -> {}, taken, failed);
+    }
+
+    public static void expect(ServerPlayer renderer, String id, int timeout, Runnable uploaded, Runnable taken, Runnable failed) {
         MinecraftServer server = renderer.server;
-        PENDING.put(id, new Request(server.getTickCount() + timeout, failed));
+        Request request = new Request(renderer, server.getTickCount() + timeout, taken, failed);
+        PENDING.put(id, request);
         ExposureServer.exposureRepository().expect(renderer, id, (player, received) -> server.execute(() -> {
-            if (PENDING.remove(id) != null) taken.run();
+            if (PENDING.get(id) != request) return;
+            PENDING.remove(id);
+            uploaded.run();
+            taken.run();
         }));
+    }
+
+    public static void unchanged(ServerPlayer renderer, String id) {
+        Request request = PENDING.get(id);
+        if (request == null || request.renderer() != renderer) return;
+        PENDING.remove(id);
+        request.taken().run();
+    }
+
+    public static int count() {
+        return PENDING.size();
     }
 
     public static boolean waitsFor(String id) {
