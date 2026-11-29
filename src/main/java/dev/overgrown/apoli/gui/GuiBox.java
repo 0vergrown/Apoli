@@ -2,7 +2,7 @@ package dev.overgrown.apoli.gui;
 
 public record GuiBox(int x, int y, GuiAnchor anchor, int width, int height, int guiScaleLock) {
 
-    public GuiBox withWidth(int width) {
+    public GuiBox sized(int width, int height) {
         return new GuiBox(x, y, anchor, width, height, guiScaleLock);
     }
 
