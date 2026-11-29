@@ -61,6 +61,8 @@
     "flag.PlayerElytraMixin",
     "flag.PlayerTurtleHelmetMixin",
     "flag.PreventSleepMixin",
+    "flag.PreventSpawnPointMixin",
+    "flag.SetSpawnCommandMixin",
     "flag.PreventSprintingMixin",
     "flag.RestrictArmorTickMixin",
     "flag.SwimmingMixin",
