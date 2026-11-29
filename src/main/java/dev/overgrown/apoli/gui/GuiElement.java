@@ -236,13 +236,15 @@ public sealed interface GuiElement
         }
     }
 
-    record Text(GuiPlacement placement, Component text, int color, Tint tint, boolean shadow, boolean centered)
+    record Text(GuiPlacement placement, Component text, int color, Tint tint, Expression scale, boolean shadow,
+                boolean centered)
         implements GuiElement {
         public static final MapCodec<Text> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            GuiPlacement.mapCodec(0, 9).forGetter(Text::placement),
+            GuiPlacement.mapCodec(0, 0).forGetter(Text::placement),
             TextComponent.CODEC.fieldOf("text").forGetter(Text::text),
             LoggedOptionalField.of("color", ColorCodecs.ARGB, WHITE).forGetter(Text::color),
             Tint.MAP_CODEC.forGetter(Text::tint),
+            LoggedOptionalField.of("scale", Expression.FLOAT_OR_EXPR, Tint.ONE).forGetter(Text::scale),
             Codec.BOOL.optionalFieldOf("shadow", true).forGetter(Text::shadow),
             Codec.BOOL.optionalFieldOf("centered", false).forGetter(Text::centered)
         ).apply(i, Text::new));
@@ -255,6 +257,7 @@ public sealed interface GuiElement
         @Override
         public void expressions(Consumer<Expression> out) {
             tint.expressions(out);
+            out.accept(scale);
         }
 
         @Override
