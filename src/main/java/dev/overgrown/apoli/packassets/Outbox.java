@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayDeque;
@@ -90,11 +91,15 @@ final class Outbox<K> {
                     Apoli.LOGGER.warn("[Apoli] {} asked for more {} than the server has; the extra requests are ignored.",
                         player.getName().getString(), what);
                 }
-                return;
+                break;
             }
             state.served += data.length;
             state.queue.add(new Transfer<>(key, data));
         }
+        // A singleplayer game stops ticking while it's paused, such as while choosing an origin. Its player's files
+        // don't go over a network, so they are all sent right away.
+        MinecraftServer server = player.getServer();
+        if (server != null && server.isSingleplayerOwner(player.getGameProfile())) send(player, state, Integer.MAX_VALUE);
     }
 
     void tick(List<ServerPlayer> players, int generation) {
@@ -106,20 +111,25 @@ final class Outbox<K> {
                 state.queue.clear();
                 continue;
             }
-            AtomicInteger inFlight = state.inFlight;
-            while (inFlight.get() < WINDOW && !state.queue.isEmpty()) {
-                Transfer<K> transfer = state.queue.peek();
-                int length = Math.min(CHUNK, transfer.data.length - transfer.offset);
-                byte[] slice = Arrays.copyOfRange(transfer.data, transfer.offset, transfer.offset + length);
-                FriendlyByteBuf buf = PacketByteBufs.create();
-                writer.write(buf, generation, transfer.key, transfer.offset, slice);
-                inFlight.incrementAndGet();
-                // Runs on the network thread once the chunk is written, or the connection failed.
-                ServerPlayNetworking.getSender(player).sendPacket(channel, buf,
-                    PacketSendListener.thenRun(inFlight::decrementAndGet));
-                transfer.offset += length;
-                if (transfer.offset >= transfer.data.length) state.queue.poll();
-            }
+            send(player, state, WINDOW);
+        }
+    }
+
+    private void send(ServerPlayer player, State<K> state, int window) {
+        if (player.connection == null) return;
+        AtomicInteger inFlight = state.inFlight;
+        while (inFlight.get() < window && !state.queue.isEmpty()) {
+            Transfer<K> transfer = state.queue.peek();
+            int length = Math.min(CHUNK, transfer.data.length - transfer.offset);
+            byte[] slice = Arrays.copyOfRange(transfer.data, transfer.offset, transfer.offset + length);
+            FriendlyByteBuf buf = PacketByteBufs.create();
+            writer.write(buf, state.generation, transfer.key, transfer.offset, slice);
+            inFlight.incrementAndGet();
+            // Runs on the network thread once the chunk is written, or the connection failed.
+            ServerPlayNetworking.getSender(player).sendPacket(channel, buf,
+                PacketSendListener.thenRun(inFlight::decrementAndGet));
+            transfer.offset += length;
+            if (transfer.offset >= transfer.data.length) state.queue.poll();
         }
     }
 }
