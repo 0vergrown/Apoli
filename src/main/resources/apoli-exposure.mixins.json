@@ -8,7 +8,8 @@
   ],
   "client": [
     "CameraMixin",
-    "EntityRenderDispatcherMixin"
+    "EntityRenderDispatcherMixin",
+    "PhotographScreenAccessor"
   ],
   "injectors": {
     "defaultRequire": 0

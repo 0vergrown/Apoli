@@ -34,11 +34,13 @@ public final class PicturePowers {
     public static void registerPowers() {
         PowerTypeRegistry.register(ACTION_ON_PICTURE, new PicturePowerType<>(PictureConfigs.OnPicture.CODEC));
         PowerTypeRegistry.register(ACTION_WHEN_PICTURED, new PicturePowerType<>(PictureConfigs.WhenPictured.CODEC));
+        PowerTypeRegistry.register(PictureClickPower.CANONICAL, new PictureClickPower());
         PowerTypeRegistry.register(PREVENT_PICTURE, new PicturePowerType<>(PictureConfigs.Prevent.CODEC));
     }
 
     public static void registerActions() {
         for (String variable : PictureAction.VARIABLES) ExprVars.registerContext(variable);
+        ExprVars.registerContext(TakePictureAction.INDEX);
         ActionTypes.ENTITY.register(Apoli.id("take_picture"), new TakePictureAction());
         ActionTypes.ENTITY.register(Apoli.id("picture_action"), new PictureAction());
         ActionTypes.ENTITY.register(Apoli.id("teleport_to_picture"), new TeleportToPictureAction());
