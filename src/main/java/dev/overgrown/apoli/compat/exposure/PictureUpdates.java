@@ -25,7 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 // Takes the image of a picture again, from the same place. It's saved over the old one, so the item and its subjects
 // stay as they are.
@@ -35,12 +38,12 @@ public final class PictureUpdates {
     private static final double INSIDE = 0.1;
     private static final double HIDE_RANGE = 128.0;
     private static final int TIMEOUT_TICKS = 200;
-    private static final int RETRY_TICKS = 5;
-    private static final List<Waiting> WAITING = new ArrayList<>();
+    private static final int TIMEOUT_PER_PICTURE = 60;
+    private static final Map<String, List<Request>> WAITING = new LinkedHashMap<>();
 
     private PictureUpdates() {}
 
-    private record Waiting(int tick, Runnable update) {}
+    private record Request(int due, @Nullable Entity holder, Frame frame, Runnable success, Runnable fail) {}
 
     public static void save(CompoundTag data, CaptureParameters parameters) {
         CompoundTag capture = new CompoundTag();
@@ -77,25 +80,43 @@ public final class PictureUpdates {
 
     public static void update(@Nullable Entity holder, MinecraftServer server, Frame frame, int delay,
                               Runnable success, Runnable fail) {
-        if (delay <= 0) take(holder, server, frame, success, fail);
-        else WAITING.add(new Waiting(server.getTickCount() + delay, () -> take(holder, server, frame, success, fail)));
+        String id = frame.identifier().getId().orElse(null);
+        if (id == null) {
+            fail.run();
+            return;
+        }
+        WAITING.computeIfAbsent(id, key -> new ArrayList<>())
+            .add(new Request(server.getTickCount() + Math.max(0, delay), holder, frame, success, fail));
     }
 
     public static void update(@Nullable Entity holder, MinecraftServer server, Frame frame, int delay) {
         update(holder, server, frame, delay, () -> {}, () -> {});
     }
 
-    private static void take(@Nullable Entity holder, MinecraftServer server, Frame frame, Runnable success, Runnable fail) {
-        String id = frame.identifier().getId().orElse(null);
-        PictureLens lens = PictureLens.of(frame);
-        ServerLevel level = id == null || lens == null ? null : Pictures.level(server, frame);
+    // Requests for the same picture are one image, taken once the one before it is done.
+    public static void tick(MinecraftServer server) {
+        if (WAITING.isEmpty()) return;
+        Map<String, List<Request>> due = new LinkedHashMap<>();
+        for (Iterator<Map.Entry<String, List<Request>>> entries = WAITING.entrySet().iterator(); entries.hasNext(); ) {
+            Map.Entry<String, List<Request>> entry = entries.next();
+            if (PictureRequests.waitsFor(entry.getKey())) continue;
+            List<Request> ready = entry.getValue().stream().filter(request -> server.getTickCount() >= request.due()).toList();
+            if (ready.isEmpty()) continue;
+            entry.getValue().removeAll(ready);
+            if (entry.getValue().isEmpty()) entries.remove();
+            due.put(entry.getKey(), ready);
+        }
+        due.forEach((id, requests) -> take(server, id, requests));
+    }
+
+    private static void take(MinecraftServer server, String id, List<Request> requests) {
+        Request request = requests.get(requests.size() - 1);
+        Entity holder = request.holder();
+        PictureLens lens = PictureLens.of(request.frame());
+        ServerLevel level = lens == null ? null : Pictures.level(server, request.frame());
         ServerPlayer renderer = level == null ? null : renderer(holder, level, lens.eye());
         if (renderer == null) {
-            fail.run();
-            return;
-        }
-        if (PictureRequests.waitsFor(id)) {
-            update(holder, server, frame, RETRY_TICKS, success, fail);
+            requests.forEach(failed -> failed.fail().run());
             return;
         }
         CompoundTag view = new CompoundTag();
@@ -105,13 +126,17 @@ public final class PictureUpdates {
         view.putFloat("yaw", lens.yaw());
         view.putFloat("pitch", lens.pitch());
         view.putIntArray("hidden", hidden(level, lens.eye(), holder, true));
-        CaptureParameters parameters = parameters(id, frame, lens).extraData(data -> data.put(Pictures.VIEW, view)).build();
-        PictureRequests.expect(renderer, id, TIMEOUT_TICKS, () -> {
-            // Saving an image sends this too, but Exposure's client only drops the old image the second time.
-            Packets.sendToAllClients(new ExposureDataChangedS2CP(id));
-            success.run();
-        }, fail);
+        view.putBoolean(Pictures.UPDATE, true);
+        CaptureParameters parameters = parameters(id, request.frame(), lens)
+            .extraData(data -> data.put(Pictures.VIEW, view)).build();
+        PictureRequests.expect(renderer, id, TIMEOUT_TICKS + TIMEOUT_PER_PICTURE * PictureRequests.count(), () -> changed(id),
+            () -> requests.forEach(updated -> updated.success().run()), () -> requests.forEach(failed -> failed.fail().run()));
         Packets.sendToClient(new CaptureStartS2CP(Pictures.TEMPLATE, parameters), renderer);
+    }
+
+    // Saving an image sends this too, but Exposure's client only drops the old image the second time.
+    private static void changed(String id) {
+        Packets.sendToAllClients(new ExposureDataChangedS2CP(id));
     }
 
     public static @Nullable ServerPlayer renderer(@Nullable Entity holder, ServerLevel level, Vec3 eye) {
@@ -135,13 +160,6 @@ public final class PictureUpdates {
                 entity -> PicturePowers.prevents(entity, holder, PictureConfigs.Prevent::hide)
                     || moved && entity.getBoundingBox().inflate(INSIDE).contains(eye))
             .stream().mapToInt(Entity::getId).toArray();
-    }
-
-    public static void tick(MinecraftServer server) {
-        if (WAITING.isEmpty()) return;
-        List<Waiting> ready = WAITING.stream().filter(waiting -> server.getTickCount() >= waiting.tick()).toList();
-        WAITING.removeAll(ready);
-        ready.forEach(waiting -> waiting.update().run());
     }
 
     public static void clear() {

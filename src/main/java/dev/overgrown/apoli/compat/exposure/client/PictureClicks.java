@@ -5,6 +5,7 @@ import dev.overgrown.apoli.compat.exposure.PictureLens;
 import dev.overgrown.apoli.compat.exposure.Pictures;
 import dev.overgrown.apoli.compat.exposure.mixin.PhotographScreenAccessor;
 import dev.overgrown.apoli.network.payload.PictureClickC2S;
+import dev.overgrown.apoli.network.payload.PictureUnchangedC2S;
 import dev.overgrown.apoli.power.PowerLookup;
 import io.github.mortuusars.exposure.client.gui.screen.PhotographScreen;
 import io.github.mortuusars.exposure.world.camera.frame.Frame;
@@ -87,6 +88,12 @@ public final class PictureClicks {
     private static void send(PictureClickC2S click) {
         if (click.picture().length() > PictureClickC2S.MAX_LENGTH) return;
         PacketDistributor.sendToServer(click);
+    }
+
+    static boolean sendUnchanged(String id) {
+        if (id.length() > PictureClickC2S.MAX_LENGTH) return false;
+        PacketDistributor.sendToServer(new PictureUnchangedC2S(id));
+        return true;
     }
 
     private static void render(PhotographScreen screen, GuiGraphics graphics, int mouseX, int mouseY) {

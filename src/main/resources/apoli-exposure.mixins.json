@@ -9,7 +9,10 @@
   "client": [
     "CameraMixin",
     "EntityRenderDispatcherMixin",
-    "PhotographScreenAccessor"
+    "ExposureStoreAccessor",
+    "LevelRendererAccessor",
+    "PhotographScreenAccessor",
+    "SectionOcclusionGraphAccessor"
   ],
   "injectors": {
     "defaultRequire": 0
