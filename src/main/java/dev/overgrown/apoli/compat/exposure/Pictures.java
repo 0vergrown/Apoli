@@ -61,8 +61,18 @@ public final class Pictures {
     }
 
     public static @Nullable Frame frame(ItemStack stack) {
-        Frame frame = stack.isEmpty() ? null : PictureItems.frame(stack);
+        return frame(stack, 0);
+    }
+
+    public static @Nullable Frame frame(ItemStack stack, int index) {
+        List<Frame> frames = stack.isEmpty() ? List.of() : PictureItems.frames(stack);
+        Frame frame = index < 0 || index >= frames.size() ? null : frames.get(index);
         return frame == null || frame.identifier().isEmpty() ? null : frame;
+    }
+
+    public static List<Frame> frames(ItemStack stack) {
+        return stack.isEmpty() ? List.of()
+            : PictureItems.frames(stack).stream().filter(frame -> !frame.identifier().isEmpty()).toList();
     }
 
     public static void addSubject(Entity subject, CompoundTag data) {

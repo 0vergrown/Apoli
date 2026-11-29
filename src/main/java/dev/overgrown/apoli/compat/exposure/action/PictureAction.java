@@ -31,8 +31,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public final class PictureAction implements ActionType<EntityCtx, PictureAction.Cfg> {
     public static final List<String> VARIABLES =
@@ -64,7 +66,7 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
         }
     }
 
-    public record Cfg(ItemSlot slot, Optional<BiEntityAction> bientityAction, Optional<BiEntityCondition> bientityCondition,
+    public record Cfg(ItemSlot slot, Expression index, boolean all, Optional<BiEntityAction> bientityAction, Optional<BiEntityCondition> bientityCondition,
                       Expression limit, Optional<BlockAction> blockAction, Optional<BlockCondition> blockCondition, Place at,
                       Optional<EntityAction> entityAction, Optional<ItemAction> itemAction, Optional<EntityAction> failAction,
                       boolean sameDimension) {}
@@ -73,6 +75,8 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
     public MapCodec<Cfg> codec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             LoggedOptionalField.of("slot", ItemSlot.CODEC, MAINHAND).forGetter(Cfg::slot),
+            LoggedOptionalField.of("index", Expression.INT_OR_EXPR, Expression.constant(0)).forGetter(Cfg::index),
+            Codec.BOOL.optionalFieldOf("all", false).forGetter(Cfg::all),
             LoggedOptionalField.strict("bientity_action", BiEntityAction.CODEC).forGetter(Cfg::bientityAction),
             LoggedOptionalField.strict("bientity_condition", BiEntityCondition.CODEC).forGetter(Cfg::bientityCondition),
             LoggedOptionalField.of("limit", Expression.INT_OR_EXPR, Expression.constant(0)).forGetter(Cfg::limit),
@@ -91,22 +95,31 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
         Entity holder = ctx.entity();
         if (holder == null || !(holder.level() instanceof ServerLevel level)) return;
         SlotAccess access = Pictures.slot(holder, cfg.slot());
-        Frame frame = access == SlotAccess.NULL ? null : Pictures.frame(access.get());
-        if (frame == null || !use(cfg, holder, level, frame)) {
+        Set<Entity> used = new HashSet<>();
+        boolean any = false;
+        for (Frame frame : frames(cfg, holder, access)) any |= use(cfg, holder, level, frame, used);
+        if (!any) {
             cfg.failAction().ifPresent(action -> action.run(ctx));
             return;
         }
         cfg.itemAction().ifPresent(action -> runOnItem(action, access, holder));
     }
 
-    private static boolean use(Cfg cfg, Entity holder, ServerLevel level, Frame frame) {
+    private static List<Frame> frames(Cfg cfg, Entity holder, SlotAccess access) {
+        if (access == SlotAccess.NULL) return List.of();
+        if (cfg.all()) return Pictures.frames(access.get());
+        Frame frame = Pictures.frame(access.get(), cfg.index().evalInt(holder));
+        return frame == null ? List.of() : List.of(frame);
+    }
+
+    private static boolean use(Cfg cfg, Entity holder, ServerLevel level, Frame frame, Set<Entity> used) {
         ServerLevel place = Pictures.level(level.getServer(), frame);
         if (cfg.sameDimension() && place != level) return false;
         List<Entity> subjects = new ArrayList<>();
         int limit = cfg.limit().evalInt(holder);
         for (Entity subject : Pictures.subjects(level.getServer(), frame)) {
             if (limit > 0 && subjects.size() >= limit) break;
-            if (cfg.sameDimension() && subject.level() != level) continue;
+            if (cfg.sameDimension() && subject.level() != level || used.contains(subject)) continue;
             BiEntityCtx ctx = new BiEntityCtx(holder, subject, level);
             if (cfg.bientityCondition().isEmpty() || cfg.bientityCondition().get().test(ctx)) subjects.add(subject);
         }
@@ -119,6 +132,7 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
             block = new BlockCtx(at, place.getBlockState(at), place, holder);
             if (cfg.blockCondition().isPresent() && !cfg.blockCondition().get().test(block)) return false;
         }
+        used.addAll(subjects);
         BlockCtx target = block;
         withVariables(frame, pos == null ? Vec3.ZERO : pos, subjects.size(), () -> {
             for (Entity subject : subjects) {

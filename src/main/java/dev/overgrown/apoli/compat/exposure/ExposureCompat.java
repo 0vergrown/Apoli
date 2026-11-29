@@ -22,6 +22,8 @@ public final class ExposureCompat {
             Entity entity = holder.asHolderEntity();
             PointOfView view = camera.getPointOfView(holder, event.getCamera());
             Pictures.addCenter(entity.level(), view.pos(), view.dir(), entity, event.getData());
+            event.getCaptureProperties().fov().ifPresent(fov -> PictureLens.of(view.pos(), view.dir(), entity, fov, event.getCaptureProperties().cropFactor())
+                .save(event.getData(), event.getEntitiesInFrame()));
         });
         NeoForge.EVENT_BUS.addListener(FrameAddedEvent.class, event ->
             PicturePowers.onPicture(event.getCameraHolder().getExposureAuthorEntity(), event.getEntitiesInFrame(), event.getFrame()));

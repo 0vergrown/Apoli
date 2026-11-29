@@ -109,6 +109,8 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.ScrollWheelC2S.STREAM_CODEC, ApoliNetwork::onScrollWheel);
         registrar.playToServer(dev.overgrown.apoli.network.payload.MouseMovementC2S.TYPE,
             dev.overgrown.apoli.network.payload.MouseMovementC2S.STREAM_CODEC, ApoliNetwork::onMouseMovement);
+        registrar.playToServer(dev.overgrown.apoli.network.payload.PictureClickC2S.TYPE,
+            dev.overgrown.apoli.network.payload.PictureClickC2S.STREAM_CODEC, ApoliNetwork::onPictureClick);
         registrar.playToServer(
             dev.overgrown.apoli.network.payload.PlayerModelTypeC2S.TYPE,
             dev.overgrown.apoli.network.payload.PlayerModelTypeC2S.STREAM_CODEC,
@@ -306,6 +308,14 @@ public final class ApoliNetwork {
                     payload.up() ? dev.overgrown.apoli.data.ScrollDirection.UP
                         : dev.overgrown.apoli.data.ScrollDirection.DOWN,
                     payload.notches());
+            }
+        });
+    }
+
+    private static void onPictureClick(dev.overgrown.apoli.network.payload.PictureClickC2S payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE && context.player() instanceof ServerPlayer player) {
+                dev.overgrown.apoli.compat.exposure.PictureClickPower.click(player, payload.picture(), payload.x(), payload.y(), payload.button());
             }
         });
     }

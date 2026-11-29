@@ -10,16 +10,15 @@ import java.util.List;
 import java.util.Map;
 
 public final class PictureRequests {
-    private static final int TIMEOUT_TICKS = 200;
     private static final Map<String, Request> PENDING = new LinkedHashMap<>();
 
     private PictureRequests() {}
 
     private record Request(int deadline, Runnable failed) {}
 
-    public static void expect(ServerPlayer renderer, String id, Runnable taken, Runnable failed) {
+    public static void expect(ServerPlayer renderer, String id, int timeout, Runnable taken, Runnable failed) {
         MinecraftServer server = renderer.server;
-        PENDING.put(id, new Request(server.getTickCount() + TIMEOUT_TICKS, failed));
+        PENDING.put(id, new Request(server.getTickCount() + timeout, failed));
         ExposureServer.exposureRepository().expect(renderer, id, (player, received) -> server.execute(() -> {
             if (PENDING.remove(id) != null) taken.run();
         }));
