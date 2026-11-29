@@ -15,6 +15,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
@@ -201,8 +202,19 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 
     private GuiBox boxOf(GuiElement element) {
         GuiBox box = menu.box(element.placement());
-        if (!(element instanceof GuiElement.Text text) || box.width() > 0) return box;
-        return box.withWidth(font.width(GuiText.resolve(text.text(), this)));
+        return element instanceof GuiElement.Text text ? textBox(box, linesOf(text, box)) : box;
+    }
+
+    private List<FormattedCharSequence> linesOf(GuiElement.Text element, GuiBox box) {
+        return font.split(GuiText.resolve(element.text(), this), box.width() > 0 ? box.width() : Integer.MAX_VALUE);
+    }
+
+    private GuiBox textBox(GuiBox box, List<FormattedCharSequence> lines) {
+        int width = box.width();
+        if (width <= 0) {
+            for (FormattedCharSequence line : lines) width = Math.max(width, font.width(line));
+        }
+        return box.sized(width, Math.max(box.height(), lines.size() * font.lineHeight));
     }
 
     @Override
@@ -287,12 +299,16 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
     private void drawText(GuiGraphics graphics, GuiElement.Text element) {
         int color = element.tint().apply(element.color(), menu::value);
         if (ColorCodecs.alpha(color) < MIN_TEXT_ALPHA) return;
-        Component text = GuiText.resolve(element.text(), this);
-        GuiBox box = boxOf(element);
-        int x = box.offsetX() + (element.centered() ? (box.width() - font.width(text)) / 2 : 0);
-        int y = box.offsetY() + Math.max(0, (box.height() - 8) / 2);
+        GuiBox placed = menu.box(element.placement());
+        List<FormattedCharSequence> lines = linesOf(element, placed);
+        GuiBox box = textBox(placed, lines);
+        int y = box.offsetY() + Math.max(0, (box.height() - lines.size() * font.lineHeight + 1) / 2);
         begin(graphics, box);
-        graphics.drawString(font, text, x, y, color, element.shadow());
+        for (FormattedCharSequence line : lines) {
+            int x = box.offsetX() + (element.centered() ? (box.width() - font.width(line)) / 2 : 0);
+            graphics.drawString(font, line, x, y, color, element.shadow());
+            y += font.lineHeight;
+        }
         end(graphics);
     }
 
@@ -346,6 +362,10 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
             created = type.create(minecraft.level);
         }
         if (!(created instanceof LivingEntity living)) return null;
+        if (view.nbt().isPresent()) {
+            living.getAttributes().load(view.nbt().get().tag().getList("Attributes", Tag.TAG_COMPOUND));
+            living.refreshDimensions();
+        }
         for (GuiElement.Equipment equipment : view.equipment()) {
             living.setItemSlot(equipment.slot().vanilla(), equipment.item().copy());
         }
