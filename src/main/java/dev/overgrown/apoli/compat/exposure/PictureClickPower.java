@@ -94,7 +94,8 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
     }
 
     public record Config(Clicked clicked, Button button, Expression range, boolean sameDimension, boolean outline,
-                         boolean close, Expression cooldown, HudRender hudRender) implements HudRendered {
+                         boolean close, Expression cooldown, HudRender hudRender,
+                         PictureAction.Update update) implements HudRendered {
         public boolean forEntities() {
             return clicked.bientityAction().isPresent() || clicked.bientityCondition().isPresent();
         }
@@ -121,7 +122,8 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
             Codec.BOOL.optionalFieldOf("outline", true).forGetter(Config::outline),
             Codec.BOOL.optionalFieldOf("close", false).forGetter(Config::close),
             Expression.INT_OR_EXPR.optionalFieldOf("cooldown", Expression.constant(0)).forGetter(Config::cooldown),
-            HudRender.CODEC.optionalFieldOf("hud_render", HudRender.DONT_RENDER).forGetter(Config::hudRender)
+            HudRender.CODEC.optionalFieldOf("hud_render", HudRender.DONT_RENDER).forGetter(Config::hudRender),
+            PictureAction.Update.CODEC.forGetter(Config::update)
         ).apply(i, Config::new));
     }
 
@@ -141,6 +143,7 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
             if (cfg.button().ordinal() != button) return;
             StateKey key = new StateKey(player.getUUID(), powerId);
             if (type.cooldowns.getOrDefault(key, 0) > 0 || !use(cfg, click)) return;
+            cfg.update().after(player, player.server, frame);
             if (cfg.close()) close[0] = true;
             PowerContainer container = PowerContainer.of(player);
             int ticks = container == null ? 0 : Math.max(PowerResources.cooldownTicks(cfg.cooldown(), container), 0);

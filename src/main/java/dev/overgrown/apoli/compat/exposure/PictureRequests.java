@@ -24,7 +24,12 @@ public final class PictureRequests {
         }));
     }
 
+    public static boolean waitsFor(String id) {
+        return PENDING.containsKey(id);
+    }
+
     public static void tick(MinecraftServer server) {
+        PictureUpdates.tick(server);
         if (PENDING.isEmpty()) return;
         List<Runnable> failed = new ArrayList<>();
         PENDING.values().removeIf(request -> {
@@ -37,5 +42,6 @@ public final class PictureRequests {
 
     public static void clear() {
         PENDING.clear();
+        PictureUpdates.clear();
     }
 }
