@@ -197,6 +197,8 @@ public final class ApoliClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.PossessionSyncS2C.TYPE, (payload, context) ->
             context.client().execute(() -> dev.overgrown.apoli.client.possession.ClientPossession.apply(
                 payload.possessorId(), payload.hostId())));
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE, (payload, context) ->
+            context.client().execute(() -> dev.overgrown.apoli.client.gui.GuiNet.applyState(payload)));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ForceKeyS2C.TYPE, (payload, context) ->
             context.client().execute(() -> ForcedKeys.force(payload.key(), payload.duration(), payload.release())));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.SyncShaderS2C.TYPE, (payload, context) ->

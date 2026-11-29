@@ -69,6 +69,8 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.TextDisplayS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.LabelUpdateS2C.TYPE,
             dev.overgrown.apoli.network.payload.LabelUpdateS2C.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE,
+            dev.overgrown.apoli.network.payload.GuiStateS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.ForceKeyS2C.TYPE,
             dev.overgrown.apoli.network.payload.ForceKeyS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.SyncShaderS2C.TYPE,
@@ -83,6 +85,7 @@ public final class ApoliNetwork {
         PayloadTypeRegistry.playS2C().register(SkillStateSyncS2C.TYPE, SkillStateSyncS2C.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(BuySkillC2S.TYPE, BuySkillC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(PowerActivationC2S.TYPE, PowerActivationC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.GuiTextC2S.TYPE, dev.overgrown.apoli.network.payload.GuiTextC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.GuiSliderC2S.TYPE, dev.overgrown.apoli.network.payload.GuiSliderC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(PowerToggleC2S.TYPE, PowerToggleC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.PowerReleaseC2S.TYPE, dev.overgrown.apoli.network.payload.PowerReleaseC2S.STREAM_CODEC);
@@ -357,6 +360,12 @@ public final class ApoliNetwork {
 
     public static void sendTextDisplay(ServerPlayer recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C payload) {
         if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C.TYPE)) {
+            ServerPlayNetworking.send(recipient, payload);
+        }
+    }
+
+    public static void sendGuiState(ServerPlayer recipient, dev.overgrown.apoli.network.payload.GuiStateS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE)) {
             ServerPlayNetworking.send(recipient, payload);
         }
     }

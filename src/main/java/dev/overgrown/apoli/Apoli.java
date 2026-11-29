@@ -270,6 +270,8 @@ public final class Apoli implements ModInitializer {
 
         ServerPlayNetworking.registerGlobalReceiver(PowerActivationC2S.TYPE, (payload, context) ->
             context.player().server.execute(() -> handleActivation(context.player(), payload)));
+        ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiTextC2S.TYPE, (payload, context) ->
+            context.player().server.execute(() -> payload.handle(context.player())));
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiSliderC2S.TYPE, (payload, context) ->
             context.player().server.execute(() -> payload.handle(context.player())));
 

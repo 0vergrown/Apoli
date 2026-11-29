@@ -149,6 +149,9 @@ public final class EntityConditions {
                 .renameField("gui", "power")
                 .build());
         ConditionTypes.ENTITY.register(Apoli.id("slider"), new SliderCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("text_box"), new TextBoxCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("gui_open"), new GuiOpenCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("gui_slot"), new GuiSlotCondition());
         ConditionTypes.ENTITY.register(Apoli.id("raycast"), new RaycastEntityCondition());
 
         ConditionTypes.ENTITY.register(Apoli.id("attached_to_rope"), new AttachedToRopeCondition());

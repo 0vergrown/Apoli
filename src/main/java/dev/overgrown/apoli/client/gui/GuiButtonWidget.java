@@ -1,8 +1,8 @@
 package dev.overgrown.apoli.client.gui;
 
+import dev.overgrown.apoli.gui.GuiBox;
 import dev.overgrown.apoli.gui.GuiElement;
 import dev.overgrown.apoli.gui.GuiMenu;
-import dev.overgrown.apoli.gui.GuiPlacement;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -22,6 +22,7 @@ public final class GuiButtonWidget extends AbstractWidget {
     private final int element;
     private final GuiElement.Button button;
     private boolean pressed;
+    private Component label = Component.empty();
 
     public GuiButtonWidget(GuiScreen screen, GuiMenu menu, int ordinal) {
         super(0, 0, 1, 1, menu.button(ordinal).text().orElse(Component.empty()));
@@ -33,7 +34,7 @@ public final class GuiButtonWidget extends AbstractWidget {
     }
 
     public void place() {
-        screen.place(this, button.placement());
+        screen.place(this, menu.box(button.placement()));
     }
 
     public void bounds(int x, int y, int width, int height) {
@@ -44,8 +45,10 @@ public final class GuiButtonWidget extends AbstractWidget {
     }
 
     public void sync() {
+        place();
         this.visible = menu.isVisible(element);
         this.active = menu.isEnabled(element);
+        this.label = GuiText.resolve(button.text().orElse(Component.empty()), screen);
     }
 
     @Override
@@ -53,13 +56,13 @@ public final class GuiButtonWidget extends AbstractWidget {
     }
 
     public void draw(GuiGraphics graphics, int mouseX, int mouseY) {
-        GuiPlacement placement = button.placement();
+        GuiBox box = menu.box(button.placement());
         boolean hovered = isMouseOver(mouseX, mouseY);
-        int x = placement.offsetX();
-        int y = placement.offsetY();
-        int width = placement.width();
-        int height = placement.height();
-        screen.begin(graphics, placement);
+        int x = box.offsetX();
+        int y = box.offsetY();
+        int width = box.width();
+        int height = box.height();
+        screen.begin(graphics, box);
         Optional<ResourceLocation> texture = pick(hovered);
         if (texture.isPresent()) {
             GuiDraw.texture(graphics, texture.get(), x, y, width, height);
@@ -67,8 +70,8 @@ public final class GuiButtonWidget extends AbstractWidget {
             GuiDraw.button(graphics, x, y, width, height, active, hovered || pressed);
         }
         if (button.text().isPresent()) {
-            graphics.drawCenteredString(Minecraft.getInstance().font, button.text().get(), x + width / 2,
-                y + (height - 8) / 2, active ? 0xFFFFFF : 0xA0A0A0);
+            graphics.drawCenteredString(Minecraft.getInstance().font, label, x + width / 2,
+                y + (height - 8) / 2, active ? button.textColor() : 0xA0A0A0);
         }
         screen.end(graphics);
     }
