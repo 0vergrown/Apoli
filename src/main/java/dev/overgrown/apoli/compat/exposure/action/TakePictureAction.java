@@ -19,6 +19,7 @@ import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.ItemSlot;
 import dev.overgrown.apoli.data.Space;
 import dev.overgrown.apoli.data.Vector;
 import io.github.mortuusars.exposure.Exposure;
@@ -36,6 +37,7 @@ import io.github.mortuusars.exposure.world.camera.frame.Frame;
 import io.github.mortuusars.exposure.world.camera.frame.Photographer;
 import io.github.mortuusars.exposure.world.entity.CameraHolder;
 import io.github.mortuusars.exposure.world.item.FilmRollItem;
+import io.github.mortuusars.exposure.world.item.PhotographItem;
 import io.github.mortuusars.exposure.world.item.camera.CameraItem;
 import io.github.mortuusars.exposure.world.level.storage.ExposureIdentifier;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
@@ -53,6 +55,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -136,7 +140,8 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
     }
 
     public record Style(Film film, Optional<ResourceLocation> filter, Expression fov, boolean flash,
-                        Optional<Integer> size, Result result, boolean needsCamera) {
+                        Optional<Integer> size, Result result, boolean needsCamera,
+                        Optional<ItemSlot> slot, boolean instant) {
         static final MapCodec<Style> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             LoggedOptionalField.of("film", Film.CODEC, Film.COLOR).forGetter(Style::film),
             IdCodecs.ID.optionalFieldOf("filter").forGetter(Style::filter),
@@ -144,7 +149,9 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
             Codec.BOOL.optionalFieldOf("flash", false).forGetter(Style::flash),
             LoggedOptionalField.of("size", Codec.intRange(1, 2048)).forGetter(Style::size),
             LoggedOptionalField.of("result", Result.CODEC, Result.PHOTOGRAPH).forGetter(Style::result),
-            Codec.BOOL.optionalFieldOf("needs_camera", false).forGetter(Style::needsCamera)
+            Codec.BOOL.optionalFieldOf("needs_camera", false).forGetter(Style::needsCamera),
+            LoggedOptionalField.of("slot", ItemSlot.CODEC).forGetter(Style::slot),
+            Codec.BOOL.optionalFieldOf("instant", true).forGetter(Style::instant)
         ).apply(i, Style::new));
     }
 
@@ -236,17 +243,22 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
             })
             .toImmutable();
 
-        PictureRequests.expect(renderer, id, () -> taken(cfg, holder, subjects, frame), () -> fail(cfg, holder));
+        boolean given = style.instant() && style.result() == Result.PHOTOGRAPH;
+        PictureRequests.expect(renderer, id, () -> taken(cfg, holder, subjects, frame, given), () -> {
+            if (given) takeBack(holder, frame);
+            fail(cfg, holder);
+        });
+        if (given) give(style, holder, frame);
         ExposureServer.frameHistory().add(holder, frame);
         Packets.sendToClient(new CaptureStartS2CP(Pictures.TEMPLATE, parameters), renderer);
         return true;
     }
 
-    private static void taken(Cfg cfg, Entity holder, List<LivingEntity> subjects, Frame frame) {
+    private static void taken(Cfg cfg, Entity holder, List<LivingEntity> subjects, Frame frame, boolean given) {
         Entity photographer = holder;
         if (holder.isRemoved() && holder.getServer() != null) photographer = Pictures.find(holder.getServer(), holder.getUUID());
         if (photographer == null) return;
-        if (photographer instanceof Player player) give(cfg.style().result(), player, frame);
+        if (!given) give(cfg.style(), photographer, frame);
         List<LivingEntity> present = subjects.stream().filter(subject -> !subject.isRemoved()).toList();
         for (LivingEntity subject : present) {
             BiEntityCtx ctx = new BiEntityCtx(photographer, subject, photographer.level());
@@ -258,12 +270,28 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
         PicturePowers.onPicture(photographer, present, frame);
     }
 
-    private static void give(Result result, Player player, Frame frame) {
-        if (result == Result.PHOTOGRAPH) {
-            player.getInventory().placeItemBackInInventory(PictureItems.photograph(frame));
-        } else if (result == Result.FILM) {
+    private static void give(Style style, Entity holder, Frame frame) {
+        if (style.result() == Result.PHOTOGRAPH) {
+            ItemStack photograph = PictureItems.photograph(frame);
+            SlotAccess access = style.slot().map(slot -> Pictures.slot(holder, slot)).orElse(SlotAccess.NULL);
+            if (access != SlotAccess.NULL && access.get().isEmpty() && access.set(photograph)) return;
+            if (holder instanceof Player player) player.getInventory().placeItemBackInInventory(photograph);
+        } else if (style.result() == Result.FILM && holder instanceof Player player) {
             ItemStack camera = PictureItems.camera(player.getInventory(), true);
             if (camera.getItem() instanceof CameraItem item) item.addFrameToFilm(camera, frame);
+        }
+    }
+
+    private static void takeBack(Entity holder, Frame frame) {
+        if (!(holder instanceof Player player)) return;
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!(stack.getItem() instanceof PhotographItem)) continue;
+            Frame held = PictureItems.frame(stack);
+            if (held == null || !held.identifier().equals(frame.identifier())) continue;
+            inventory.setItem(slot, ItemStack.EMPTY);
+            return;
         }
     }
 
