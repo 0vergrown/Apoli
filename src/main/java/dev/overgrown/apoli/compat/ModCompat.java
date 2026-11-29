@@ -57,6 +57,8 @@ public final class ModCompat {
 
     public static final boolean POINT_BLANK = ModList.get().isLoaded("pointblank");
 
+    public static final boolean EXPOSURE = ModList.get().isLoaded("exposure");
+
     public static final boolean TACZ = ModList.get().isLoaded("tacz");
 
     public static boolean anyGunMod() {

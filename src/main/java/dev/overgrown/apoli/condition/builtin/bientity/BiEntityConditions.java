@@ -52,6 +52,10 @@ public final class BiEntityConditions {
 
         ConditionTypes.BI_ENTITY.register(Apoli.id("script"), new ScriptBiEntityCondition());
 
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.PicturePowers.registerBiEntityConditions();
+        }
+
         ConditionTypes.BI_ENTITY.register(Apoli.id("send_condition"),
             new dev.overgrown.apoli.condition.builtin.meta.SendConditionMeta.BiEntity(),
             dev.overgrown.apoli.alias.AliasingOptions.builder().addTypeAlias("shappoli:send_condition").build());
