@@ -321,6 +321,14 @@ public final class Apoli {
     }
 
     @SubscribeEvent
+    public void onEffectCured(MobEffectEvent.Remove event) {
+        if (event.getCure() == net.neoforged.neoforge.common.EffectCures.MILK
+            && dev.overgrown.apoli.power.builtin.MilkImmunityPower.protects(event.getEntity(), event.getEffect())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         InteractionResult result = dev.overgrown.apoli.power.builtin.BlockUseHandler.handle(
             event.getEntity(), event.getLevel(), event.getHand(), event.getHitVec());
