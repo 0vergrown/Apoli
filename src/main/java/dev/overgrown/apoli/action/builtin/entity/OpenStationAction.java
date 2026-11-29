@@ -6,6 +6,7 @@ import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.gui.ApoliMenus;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.StationPower;
@@ -39,6 +40,6 @@ public final class OpenStationAction implements ActionType<EntityCtx, OpenStatio
         }
         if (cfg.station.isEmpty()) return;
         PortableStation station = cfg.station.get();
-        player.openMenu(station.menuProvider(player, cfg.title.orElseGet(station::defaultTitle)));
+        ApoliMenus.open(player, station.menuProvider(player, cfg.title.orElseGet(station::defaultTitle)));
     }
 }

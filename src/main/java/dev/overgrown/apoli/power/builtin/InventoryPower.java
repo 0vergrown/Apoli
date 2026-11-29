@@ -8,6 +8,7 @@ import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.ContainerType;
 import dev.overgrown.apoli.data.Key;
 import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.gui.ApoliMenus;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
@@ -80,6 +81,10 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
     }
 
     public void open(ResourceLocation powerId, Config cfg, ServerPlayer player, PowerContainerImpl container) {
+        ApoliMenus.open(player, () -> openNow(powerId, cfg, player, container));
+    }
+
+    private void openNow(ResourceLocation powerId, Config cfg, ServerPlayer player, PowerContainerImpl container) {
         java.util.UUID owner = player.getUUID();
         SimpleContainer inv = new SimpleContainer(cfg.containerType().slots()) {
             @Override

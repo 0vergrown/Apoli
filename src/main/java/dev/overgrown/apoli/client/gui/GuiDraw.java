@@ -1,12 +1,16 @@
 package dev.overgrown.apoli.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.overgrown.apoli.compat.pehkui.PehkuiBridge;
+import dev.overgrown.apoli.scale.ScaleTypes;
+import dev.overgrown.apoli.scale.Scales;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 
 @Environment(EnvType.CLIENT)
@@ -22,6 +26,7 @@ public final class GuiDraw {
     private GuiDraw() {}
 
     public static void button(GuiGraphics graphics, int x, int y, int width, int height, boolean active, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         int row = !active ? 0 : hovered ? 2 : 1;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -30,6 +35,7 @@ public final class GuiDraw {
     }
 
     public static void slider(GuiGraphics graphics, int x, int y, int width, int height, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         graphics.blitNineSliced(SLIDER, x, y, width, height, 20, 4, 200, 20, 0, 0);
@@ -37,6 +43,7 @@ public final class GuiDraw {
     }
 
     public static void handle(GuiGraphics graphics, int x, int y, int width, int height, boolean hovered) {
+        if (width <= 0 || height <= 0) return;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         graphics.blitNineSliced(SLIDER, x, y, width, height, 20, 4, 200, 20, 0, hovered ? 60 : 40);
@@ -88,10 +95,18 @@ public final class GuiDraw {
         graphics.blit(CHEST, x, y, 7, 17, 18, 18);
     }
 
-    public static void entity(GuiGraphics graphics, int x, int y, int width, int height, int scale, boolean followMouse,
-                              int mouseX, int mouseY, LivingEntity entity) {
+    public static float grown(LivingEntity entity) {
+        float usual = entity.getType().getWidth();
+        float grown = PehkuiBridge.ownsGeometry() && usual > 0.0F
+            ? entity.getBbWidth() / usual
+            : Scales.applied(entity, ScaleTypes.HITBOX_HEIGHT);
+        return Float.isFinite(grown) ? Mth.clamp(grown, 0.01F, 100.0F) : 1.0F;
+    }
+
+    public static void entity(GuiGraphics graphics, int x, int y, int width, int height, int scale,
+                              float bodyHeight, boolean followMouse, int mouseX, int mouseY, LivingEntity entity) {
         int feetX = x + width / 2;
-        int feetY = y + height / 2 + Math.round(entity.getBbHeight() * scale / 2.0F);
+        int feetY = y + height / 2 + Math.round(bodyHeight * scale / 2.0F);
         float lookX = followMouse ? feetX - mouseX : 0.0F;
         float lookY = followMouse ? feetY - entity.getEyeHeight() * scale - mouseY : 0.0F;
         graphics.enableScissor(x, y, x + width, y + height);

@@ -2,6 +2,7 @@ package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
+import dev.overgrown.apoli.gui.ApoliMenus;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
@@ -58,7 +59,7 @@ public abstract class StationPower<C extends StationPower.Config> extends PowerT
         StationContainer station = station(powerId, cfg, player, holder, true);
         if (station == null) return;
         Component title = cfg.settings().title().orElseGet(() -> defaultTitle(cfg));
-        player.openMenu(menuProvider(station, cfg, title));
+        ApoliMenus.open(player, menuProvider(station, cfg, title));
     }
 
     @Override

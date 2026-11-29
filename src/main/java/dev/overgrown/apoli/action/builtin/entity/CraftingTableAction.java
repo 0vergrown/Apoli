@@ -3,6 +3,7 @@ package dev.overgrown.apoli.action.builtin.entity;
 import com.mojang.serialization.MapCodec;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.gui.ApoliMenus;
 import dev.overgrown.apoli.recipe.PortableCraftingMenu;
 import dev.overgrown.apoli.shared.EmptyCfg;
 import net.minecraft.network.chat.Component;
@@ -21,11 +22,11 @@ public final class CraftingTableAction implements ActionType<EntityCtx, EmptyCfg
     @Override
     public void run(EmptyCfg cfg, EntityCtx ctx) {
         if (!(ctx.entity() instanceof Player player)) return;
-        if (!(player instanceof ServerPlayer)) return;
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
         ContainerLevelAccess access = ContainerLevelAccess.create(player.level(), player.blockPosition());
         MenuProvider provider = new SimpleMenuProvider(
             (id, inv, p) -> new PortableCraftingMenu(id, inv, access),
             Component.translatable("container.crafting"));
-        player.openMenu(provider);
+        ApoliMenus.open(serverPlayer, provider);
     }
 }
