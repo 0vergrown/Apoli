@@ -4,6 +4,7 @@ import dev.overgrown.apoli.gui.GuiElement;
 import dev.overgrown.apoli.gui.GuiMenu;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -28,7 +29,7 @@ public final class GuiTextBoxWidget extends EditBox {
         setMaxLength(box.maxLength());
         setBordered(box.background());
         setTextColor(box.textColor());
-        box.hint().ifPresent(this::setHint);
+        box.hint().ifPresent(hint -> setHint(Component.empty().withStyle(ChatFormatting.GRAY).append(hint)));
         place();
         follow(menu.text(ordinal));
         setFilter(text -> syncing || box.accepts(text));
