@@ -38,6 +38,7 @@ public final class ApoliIds {
     public static final ResourceLocation MODIFY_CAMERA_SUBMERSION = Apoli.id("modify_camera_submersion");
     public static final ResourceLocation MODIFY_FOG = Apoli.id("modify_fog");
     public static final ResourceLocation MODIFY_VELOCITY = Apoli.id("modify_velocity");
+    public static final ResourceLocation VELOCITY_IMMUNITY = Apoli.id("velocity_immunity");
     public static final ResourceLocation MODIFY_EXHAUSTION = Apoli.id("modify_exhaustion");
     public static final ResourceLocation MODIFY_DAMAGE = Apoli.id("modify_damage");
     public static final ResourceLocation ACTION_ON_HIT = Apoli.id("action_on_hit");

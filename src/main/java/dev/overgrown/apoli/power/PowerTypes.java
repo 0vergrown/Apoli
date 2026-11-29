@@ -196,6 +196,7 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("modify_use_slowdown"), new ModifyUseSlowdownPower());
         PowerTypeRegistry.register(Apoli.id("modify_swim_speed"), new ModifySwimSpeedPower());
         PowerTypeRegistry.register(Apoli.id("modify_velocity"), new ModifyVelocityPower());
+        PowerTypeRegistry.register(Apoli.id("velocity_immunity"), new VelocityImmunityPower());
         PowerTypeRegistry.register(Apoli.id("modify_xp_gain"), new ModifyXpGainPower());
 
         PowerTypeRegistry.register(
