@@ -15,6 +15,7 @@ import dev.overgrown.apoli.compat.exposure.PictureItems;
 import dev.overgrown.apoli.compat.exposure.PictureLens;
 import dev.overgrown.apoli.compat.exposure.PicturePowers;
 import dev.overgrown.apoli.compat.exposure.PictureRequests;
+import dev.overgrown.apoli.compat.exposure.PictureUpdates;
 import dev.overgrown.apoli.compat.exposure.Pictures;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
@@ -75,7 +76,6 @@ import java.util.Set;
 public final class TakePictureAction implements ActionType<EntityCtx, TakePictureAction.Cfg> {
     private static final double SELFIE_DISTANCE = 1.8;
     private static final double WALL_GAP = 0.2;
-    private static final double INSIDE = 0.1;
     private static final int MAX_PICTURES = 64;
     private static final int TIMEOUT_TICKS = 200;
     private static final int TIMEOUT_PER_PICTURE = 60;
@@ -278,7 +278,7 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
             camera = PictureItems.camera(player.getInventory(), style.result() == Result.FILM);
             if (camera.isEmpty()) return null;
         }
-        ServerPlayer renderer = renderer(view, holder, source, shot, server);
+        ServerPlayer renderer = renderer(view, holder, source, shot);
         if (renderer == null) return null;
 
         FilmProperties film = film(style, camera);
@@ -309,6 +309,7 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
                 Pictures.addPlace(shot.level(), view.moved() ? shot.eye() : shot.feet(), shot.yaw(), shot.pitch(), data);
                 Pictures.addCenter(shot.level(), shot.eye(), shot.direction(), marker, data);
                 lens.save(data, subjects);
+                PictureUpdates.save(data, parameters);
                 if (view.selfie()) data.putBoolean("selfie", true);
                 if (flash) data.putBoolean("flash", true);
             })
@@ -465,21 +466,9 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
         return eye.add(direction.scale(distance));
     }
 
-    private static @Nullable ServerPlayer renderer(View view, Entity holder, Entity source, Shot shot, MinecraftServer server) {
+    private static @Nullable ServerPlayer renderer(View view, Entity holder, Entity source, Shot shot) {
         if (!view.placed() && source instanceof ServerPlayer player) return player;
-        double range = (Math.max(2, server.getPlayerList().getViewDistance()) - 1) * 16.0;
-        if (holder instanceof ServerPlayer player && inRange(player, shot, range)) return player;
-        ServerPlayer closest = null;
-        for (ServerPlayer player : shot.level().players()) {
-            if (!inRange(player, shot, range)) continue;
-            if (closest == null || player.distanceToSqr(shot.eye()) < closest.distanceToSqr(shot.eye())) closest = player;
-        }
-        return closest;
-    }
-
-    private static boolean inRange(ServerPlayer player, Shot shot, double range) {
-        if (player.level() != shot.level() || player.hasDisconnected()) return false;
-        return Math.max(Math.abs(player.getX() - shot.eye().x), Math.abs(player.getZ() - shot.eye().z)) <= range;
+        return PictureUpdates.renderer(holder, shot.level(), shot.eye());
     }
 
     private static FilmProperties film(Style style, ItemStack camera) {
@@ -513,11 +502,7 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
         } else {
             tag.putInt("entity", source.getId());
         }
-        tag.putIntArray("hidden", shot.level().getEntitiesOfClass(LivingEntity.class,
-                new net.minecraft.world.phys.AABB(shot.eye(), shot.eye()).inflate(128.0),
-                entity -> PicturePowers.prevents(entity, holder, PictureConfigs.Prevent::hide)
-                    || view.moved() && entity.getBoundingBox().inflate(INSIDE).contains(shot.eye()))
-            .stream().mapToInt(Entity::getId).toArray());
+        tag.putIntArray("hidden", PictureUpdates.hidden(shot.level(), shot.eye(), holder, view.moved()));
         return tag;
     }
 }

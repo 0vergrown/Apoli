@@ -5,6 +5,7 @@ import dev.overgrown.apoli.action.ActionTypes;
 import dev.overgrown.apoli.compat.exposure.action.PictureAction;
 import dev.overgrown.apoli.compat.exposure.action.TakePictureAction;
 import dev.overgrown.apoli.compat.exposure.action.TeleportToPictureAction;
+import dev.overgrown.apoli.compat.exposure.action.UpdatePictureAction;
 import dev.overgrown.apoli.compat.exposure.condition.PictureCondition;
 import dev.overgrown.apoli.compat.exposure.condition.PicturedCondition;
 import dev.overgrown.apoli.condition.ConditionTypes;
@@ -44,6 +45,10 @@ public final class PicturePowers {
         ActionTypes.ENTITY.register(Apoli.id("take_picture"), new TakePictureAction());
         ActionTypes.ENTITY.register(Apoli.id("picture_action"), new PictureAction());
         ActionTypes.ENTITY.register(Apoli.id("teleport_to_picture"), new TeleportToPictureAction());
+    }
+
+    public static void registerItemActions() {
+        ActionTypes.ITEM.register(Apoli.id("update_picture"), new UpdatePictureAction());
     }
 
     public static void registerItemConditions() {

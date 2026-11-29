@@ -70,6 +70,12 @@ public final class Pictures {
         return frame == null || frame.identifier().isEmpty() ? null : frame;
     }
 
+    public static List<Frame> frames(ItemStack stack, boolean all, int index) {
+        if (all) return frames(stack);
+        Frame frame = frame(stack, index);
+        return frame == null ? List.of() : List.of(frame);
+    }
+
     public static List<Frame> frames(ItemStack stack) {
         return stack.isEmpty() ? List.of()
             : PictureItems.frames(stack).stream().filter(frame -> !frame.identifier().isEmpty()).toList();

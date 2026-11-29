@@ -59,6 +59,10 @@ public record PictureLens(Vec3 eye, float yaw, float pitch, double size) {
         return subjects;
     }
 
+    public double fov() {
+        return Math.toDegrees(Math.atan(size)) * 2.0;
+    }
+
     public void save(CompoundTag data, List<? extends Entity> subjects) {
         CompoundTag lens = new CompoundTag();
         lens.putDouble("x", eye.x);

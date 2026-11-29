@@ -9,6 +9,7 @@ import dev.overgrown.apoli.action.BlockAction;
 import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.action.ItemAction;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
+import dev.overgrown.apoli.compat.exposure.PictureUpdates;
 import dev.overgrown.apoli.compat.exposure.Pictures;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.BlockCondition;
@@ -21,6 +22,7 @@ import dev.overgrown.apoli.data.ItemSlot;
 import dev.overgrown.apoli.data.expr.ExprContext;
 import io.github.mortuusars.exposure.world.camera.frame.Frame;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
@@ -39,6 +41,7 @@ import java.util.Set;
 public final class PictureAction implements ActionType<EntityCtx, PictureAction.Cfg> {
     public static final List<String> VARIABLES =
         List.of("picture_x", "picture_y", "picture_z", "picture_age", "picture_subjects");
+    public static final Expression UPDATE_DELAY = Expression.constant(5);
     public static final ItemSlot MAINHAND = ItemSlot.parse("weapon.mainhand").result().orElseThrow();
 
     public enum Place implements StringRepresentable {
@@ -69,7 +72,18 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
     public record Cfg(ItemSlot slot, Expression index, boolean all, Optional<BiEntityAction> bientityAction, Optional<BiEntityCondition> bientityCondition,
                       Expression limit, Optional<BlockAction> blockAction, Optional<BlockCondition> blockCondition, Place at,
                       Optional<EntityAction> entityAction, Optional<ItemAction> itemAction, Optional<EntityAction> failAction,
-                      boolean sameDimension) {}
+                      boolean sameDimension, Update update) {}
+
+    public record Update(boolean image, Expression delay) {
+        public static final MapCodec<Update> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            Codec.BOOL.optionalFieldOf("update_image", false).forGetter(Update::image),
+            LoggedOptionalField.of("update_delay", Expression.INT_OR_EXPR, UPDATE_DELAY).forGetter(Update::delay)
+        ).apply(i, Update::new));
+
+        public void after(Entity holder, MinecraftServer server, Frame frame) {
+            if (image) PictureUpdates.update(holder, server, frame, delay.evalInt(holder));
+        }
+    }
 
     @Override
     public MapCodec<Cfg> codec() {
@@ -86,7 +100,8 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
             LoggedOptionalField.strict("entity_action", EntityAction.CODEC).forGetter(Cfg::entityAction),
             LoggedOptionalField.strict("item_action", ItemAction.CODEC).forGetter(Cfg::itemAction),
             LoggedOptionalField.strict("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction),
-            Codec.BOOL.optionalFieldOf("same_dimension", false).forGetter(Cfg::sameDimension)
+            Codec.BOOL.optionalFieldOf("same_dimension", false).forGetter(Cfg::sameDimension),
+            Update.CODEC.forGetter(Cfg::update)
         ).apply(i, Cfg::new));
     }
 
@@ -97,19 +112,18 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
         SlotAccess access = Pictures.slot(holder, cfg.slot());
         Set<Entity> used = new HashSet<>();
         boolean any = false;
-        for (Frame frame : frames(cfg, holder, access)) any |= use(cfg, holder, level, frame, used);
+        List<Frame> frames = access == SlotAccess.NULL ? List.of()
+            : Pictures.frames(access.get(), cfg.all(), cfg.index().evalInt(holder));
+        for (Frame frame : frames) {
+            if (!use(cfg, holder, level, frame, used)) continue;
+            any = true;
+            cfg.update().after(holder, level.getServer(), frame);
+        }
         if (!any) {
             cfg.failAction().ifPresent(action -> action.run(ctx));
             return;
         }
         cfg.itemAction().ifPresent(action -> runOnItem(action, access, holder));
-    }
-
-    private static List<Frame> frames(Cfg cfg, Entity holder, SlotAccess access) {
-        if (access == SlotAccess.NULL) return List.of();
-        if (cfg.all()) return Pictures.frames(access.get());
-        Frame frame = Pictures.frame(access.get(), cfg.index().evalInt(holder));
-        return frame == null ? List.of() : List.of(frame);
     }
 
     private static boolean use(Cfg cfg, Entity holder, ServerLevel level, Frame frame, Set<Entity> used) {
