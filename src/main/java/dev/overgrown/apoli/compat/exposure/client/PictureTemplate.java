@@ -1,0 +1,108 @@
+package dev.overgrown.apoli.compat.exposure.client;
+
+import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.exposure.PictureConfigs;
+import dev.overgrown.apoli.compat.exposure.PicturePowers;
+import dev.overgrown.apoli.compat.exposure.Pictures;
+import io.github.mortuusars.exposure.ExposureClient;
+import io.github.mortuusars.exposure.client.capture.Capture;
+import io.github.mortuusars.exposure.client.capture.action.CaptureAction;
+import io.github.mortuusars.exposure.client.capture.palettizer.Palettizer;
+import io.github.mortuusars.exposure.client.capture.saving.ExposureUploader;
+import io.github.mortuusars.exposure.client.capture.task.BackgroundScreenshotCaptureTask;
+import io.github.mortuusars.exposure.client.capture.template.CaptureTemplate;
+import io.github.mortuusars.exposure.client.capture.template.CaptureTemplates;
+import io.github.mortuusars.exposure.data.ColorPalette;
+import io.github.mortuusars.exposure.util.cycles.task.EmptyTask;
+import io.github.mortuusars.exposure.util.cycles.task.Task;
+import io.github.mortuusars.exposure.world.camera.capture.CaptureParameters;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public final class PictureTemplate implements CaptureTemplate {
+    private static final double NEAR = 8.0;
+    private static final int NEAR_TICKS = 4;
+    private static final int FAR_TICKS = 40;
+
+    public static void register() {
+        CaptureTemplates.register(Pictures.TEMPLATE, new PictureTemplate());
+    }
+
+    public static boolean hides(Entity entity) {
+        if (PictureView.hides(entity.getId())) return true;
+        return BackgroundScreenshotCaptureTask.isCapturing()
+            && PicturePowers.prevents(entity, Minecraft.getInstance().player, PictureConfigs.Prevent::hide);
+    }
+
+    @Override
+    public Task<?> createTask(CaptureParameters parameters) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null) return new EmptyTask<>();
+        CompoundTag tag = parameters.extraData().getCompound(Pictures.VIEW);
+        Entity entity = tag.contains("entity") ? minecraft.level.getEntity(tag.getInt("entity")) : minecraft.player;
+        if (entity == null) return new EmptyTask<>();
+        PictureView view = tag.contains("x")
+            ? new PictureView(new Vec3(tag.getDouble("x"), tag.getDouble("y"), tag.getDouble("z")), tag.getFloat("yaw"),
+                tag.getFloat("pitch"))
+            : null;
+        Set<Integer> hidden = Arrays.stream(tag.getIntArray("hidden")).boxed().collect(Collectors.toSet());
+
+        Holder<ColorPalette> palette = getColorPalette(parameters);
+        return Capture.of(Capture.screenshot(),
+                CaptureAction.setCameraEntity(entity),
+                CaptureAction.forceCamera(CameraType.FIRST_PERSON),
+                CaptureAction.optional(parameters.fov(), CaptureAction::setFov),
+                CaptureAction.setFilter(parameters.filter()),
+                CaptureAction.hideGui(),
+                CaptureAction.disablePostEffect(),
+                CaptureAction.optional(parameters.getFlash(), () -> CaptureAction.flash(entity)),
+                new ViewAction(view, hidden))
+            .handleErrorAndGetResult(error -> Apoli.LOGGER.error("[Apoli] Could not take a picture: {}",
+                error.technical().getString()))
+            .thenAsync(applyEffectsToImage(parameters))
+            .thenAsync(Palettizer.fromDitherMode(parameters.filmProperties().ditherMode()).palettizeAndClose(palette.value()))
+            .thenAsync(convertToExposureData(palette, createExposureTag(parameters, false)))
+            .acceptAsync(image -> ExposureUploader.upload(parameters.exposureId(), image));
+    }
+
+    private record ViewAction(@Nullable PictureView view, Set<Integer> hidden) implements CaptureAction {
+        @Override
+        public int requiredDelayTicks() {
+            Entity camera = Minecraft.getInstance().getCameraEntity();
+            if (view == null || camera == null || ExposureClient.shouldUseDirectCapture()) return 0;
+            return camera.getEyePosition().distanceToSqr(view.pos()) > NEAR * NEAR ? FAR_TICKS : NEAR_TICKS;
+        }
+
+        @Override
+        public void delayTick(int left) {
+            if (view == null || ExposureClient.shouldUseDirectCapture()) return;
+            PictureView.begin(view, hidden);
+            try {
+                new BackgroundScreenshotCaptureTask().execute().thenAccept(result -> {
+                    if (result.isSuccessful()) result.unwrap().close();
+                });
+            } finally {
+                PictureView.end();
+            }
+        }
+
+        @Override
+        public void beforeCapture() {
+            PictureView.begin(view, hidden);
+        }
+
+        @Override
+        public void afterCapture() {
+            PictureView.end();
+        }
+    }
+}

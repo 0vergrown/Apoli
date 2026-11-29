@@ -73,6 +73,10 @@ public final class ItemConditions {
             ConditionTypes.ITEM.register(Apoli.id("has_spell"), new dev.overgrown.apoli.compat.spellengine.condition.ItemHasSpellCondition());
         }
 
+        if (ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.PicturePowers.registerItemConditions();
+        }
+
         if (ModCompat.anyGunMod()) {
             ConditionTypes.ITEM.register(Apoli.id("gun"), new dev.overgrown.apoli.compat.gun.condition.GunItemCondition());
         }
