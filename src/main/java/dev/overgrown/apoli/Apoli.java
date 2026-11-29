@@ -343,6 +343,17 @@ public final class Apoli implements ModInitializer {
                 });
             });
 
+        ServerPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.PictureUnchangedC2S.CHANNEL, (server, player, handler, buf, sender) -> {
+                dev.overgrown.apoli.network.payload.PictureUnchangedC2S payload =
+                    dev.overgrown.apoli.network.payload.PictureUnchangedC2S.read(buf);
+                server.execute(() -> {
+                    if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+                        dev.overgrown.apoli.compat.exposure.PictureRequests.unchanged(player, payload.picture());
+                    }
+                });
+            });
+
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.BuySkillC2S.CHANNEL,
             (server, player, handler, buf, sender) -> {
                 dev.overgrown.apoli.network.payload.BuySkillC2S payload = dev.overgrown.apoli.network.payload.BuySkillC2S.read(buf);

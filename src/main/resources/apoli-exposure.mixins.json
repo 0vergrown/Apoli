@@ -9,6 +9,8 @@
   "client": [
     "CameraMixin",
     "EntityRenderDispatcherMixin",
+    "ExposureStoreAccessor",
+    "LevelRendererAccessor",
     "PhotographScreenAccessor"
   ],
   "injectors": {
