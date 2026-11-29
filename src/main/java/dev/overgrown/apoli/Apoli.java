@@ -321,6 +321,14 @@ public final class Apoli {
     }
 
     @SubscribeEvent
+    public void onSetSpawn(net.neoforged.neoforge.event.entity.player.PlayerSetSpawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && dev.overgrown.apoli.power.builtin.PreventSpawnPointPower.blocks(player, event.getSpawnLevel(), event.getNewSpawn())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         InteractionResult result = dev.overgrown.apoli.power.builtin.BlockUseHandler.handle(
             event.getEntity(), event.getLevel(), event.getHand(), event.getHitVec());

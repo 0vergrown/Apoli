@@ -95,7 +95,8 @@ public final class ModifyPlayerSpawnHandler {
         Spawn spawn = resolve(player, cfg);
         if (spawn == null) return original;
 
-        player.setRespawnPosition(spawn.level().dimension(), spawn.blockPos(), player.getYRot(), true, false);
+        PreventSpawnPointPower.allow(() ->
+            player.setRespawnPosition(spawn.level().dimension(), spawn.blockPos(), player.getYRot(), true, false));
         return new DimensionTransition(spawn.level(), spawn.position(), Vec3.ZERO,
             player.getYRot(), 0.0F, original.postDimensionTransition());
     }
@@ -109,7 +110,8 @@ public final class ModifyPlayerSpawnHandler {
         if (spawn == null) return;
 
         Vec3 at = spawn.position();
-        player.setRespawnPosition(spawn.level().dimension(), spawn.blockPos(), player.getYRot(), true, false);
+        PreventSpawnPointPower.allow(() ->
+            player.setRespawnPosition(spawn.level().dimension(), spawn.blockPos(), player.getYRot(), true, false));
         player.teleportTo(spawn.level(), at.x, at.y, at.z, player.getYRot(), player.getXRot());
     }
 
