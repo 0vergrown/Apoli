@@ -35,6 +35,7 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
     private static final int INVENTORY_PANEL = 97;
     private static final int TOOLTIP_WIDTH = 200;
     private static final float MIN_TEXT_ALPHA = 0.02F;
+    private static final float MIN_TEXT_SCALE = 0.01F;
     private static final float ENTITY_FILL = 0.75F;
 
     private final GuiPower.Config config;
@@ -202,19 +203,26 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 
     private GuiBox boxOf(GuiElement element) {
         GuiBox box = menu.box(element.placement());
-        return element instanceof GuiElement.Text text ? textBox(box, linesOf(text, box)) : box;
+        return element instanceof GuiElement.Text text ? textBox(text, box, linesOf(text, box)) : box;
     }
 
     private List<FormattedCharSequence> linesOf(GuiElement.Text element, GuiBox box) {
-        return font.split(GuiText.resolve(element.text(), this), box.width() > 0 ? box.width() : Integer.MAX_VALUE);
+        int width = box.width() > 0 ? Math.max(1, (int) (box.width() / textScale(element))) : Integer.MAX_VALUE;
+        return font.split(GuiText.resolve(element.text(), this), width);
     }
 
-    private GuiBox textBox(GuiBox box, List<FormattedCharSequence> lines) {
+    private float textScale(GuiElement.Text element) {
+        float scale = (float) menu.value(element.scale());
+        return Float.isFinite(scale) ? Math.max(MIN_TEXT_SCALE, scale) : 1.0F;
+    }
+
+    private GuiBox textBox(GuiElement.Text element, GuiBox box, List<FormattedCharSequence> lines) {
+        float scale = textScale(element);
         int width = box.width();
         if (width <= 0) {
-            for (FormattedCharSequence line : lines) width = Math.max(width, font.width(line));
+            for (FormattedCharSequence line : lines) width = Math.max(width, Math.round(font.width(line) * scale));
         }
-        return box.sized(width, Math.max(box.height(), lines.size() * font.lineHeight));
+        return box.sized(width, Math.max(box.height(), Math.round(lines.size() * font.lineHeight * scale)));
     }
 
     @Override
@@ -301,11 +309,15 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
         if (ColorCodecs.alpha(color) < MIN_TEXT_ALPHA) return;
         GuiBox placed = menu.box(element.placement());
         List<FormattedCharSequence> lines = linesOf(element, placed);
-        GuiBox box = textBox(placed, lines);
-        int y = box.offsetY() + Math.max(0, (box.height() - lines.size() * font.lineHeight + 1) / 2);
+        GuiBox box = textBox(element, placed, lines);
+        float scale = textScale(element);
+        int width = (int) (box.width() / scale);
+        int y = Math.max(0, ((int) (box.height() / scale) - lines.size() * font.lineHeight + 1) / 2);
         begin(graphics, box);
+        graphics.pose().translate(box.offsetX(), box.offsetY(), 0.0F);
+        graphics.pose().scale(scale, scale, 1.0F);
         for (FormattedCharSequence line : lines) {
-            int x = box.offsetX() + (element.centered() ? (box.width() - font.width(line)) / 2 : 0);
+            int x = element.centered() ? (width - font.width(line)) / 2 : 0;
             graphics.drawString(font, line, x, y, color, element.shadow());
             y += font.lineHeight;
         }
