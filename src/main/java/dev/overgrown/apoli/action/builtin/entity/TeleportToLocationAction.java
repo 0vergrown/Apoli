@@ -9,6 +9,7 @@ import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.entity.SavedLocations;
 import dev.overgrown.apoli.entity.TeleportHelper;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -20,6 +21,7 @@ public final class TeleportToLocationAction implements ActionType<EntityCtx, Tel
         String id,
         boolean keepRotation,
         boolean clear,
+        Optional<EntityAction> beforeAction,
         Optional<EntityAction> successAction,
         Optional<EntityAction> failAction
     ) {}
@@ -30,6 +32,7 @@ public final class TeleportToLocationAction implements ActionType<EntityCtx, Tel
             Codec.STRING.fieldOf("id").forGetter(Cfg::id),
             Codec.BOOL.optionalFieldOf("keep_rotation", false).forGetter(Cfg::keepRotation),
             Codec.BOOL.optionalFieldOf("clear", false).forGetter(Cfg::clear),
+            LoggedOptionalField.of("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
             LoggedOptionalField.of("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
             LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
         ).apply(i, Cfg::new));
@@ -53,6 +56,14 @@ public final class TeleportToLocationAction implements ActionType<EntityCtx, Tel
         }
         float yaw = cfg.keepRotation ? entity.getYRot() : location.yaw();
         float pitch = cfg.keepRotation ? entity.getXRot() : location.pitch();
+        if (cfg.beforeAction.isPresent()) {
+            if (PreventTeleportHandler.prevented(entity, level != entity.level())) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
+            cfg.beforeAction.get().run(ctx);
+            if (entity.isRemoved()) return;
+        }
         Entity moved = TeleportHelper.teleport(entity, level, location.x(), location.y(), location.z(), yaw, pitch);
         if (moved == null) {
             cfg.failAction.ifPresent(a -> a.run(ctx));

@@ -11,6 +11,7 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Heightmap;
 import dev.overgrown.apoli.data.Vector;
 import dev.overgrown.apoli.entity.TeleportHelper;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -29,6 +30,7 @@ public final class RandomTeleportAction implements ActionType<EntityCtx, RandomT
         Optional<EntityCondition> landingCondition,
         Vector landingOffset,
         boolean loadedChunksOnly,
+        Optional<EntityAction> beforeAction,
         Optional<EntityAction> successAction,
         Optional<EntityAction> failAction
     ) {}
@@ -44,6 +46,7 @@ public final class RandomTeleportAction implements ActionType<EntityCtx, RandomT
             dev.overgrown.apoli.codec.LoggedOptionalField.strict("landing_condition", EntityCondition.CODEC).forGetter(Cfg::landingCondition),
             Vector.CODEC.optionalFieldOf("landing_offset", Vector.ZERO).forGetter(Cfg::landingOffset),
             Codec.BOOL.optionalFieldOf("loaded_chunks_only", true).forGetter(Cfg::loadedChunksOnly),
+            dev.overgrown.apoli.codec.LoggedOptionalField.of("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
             dev.overgrown.apoli.codec.LoggedOptionalField.of("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
             dev.overgrown.apoli.codec.LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
         ).apply(i, Cfg::new));
@@ -73,7 +76,15 @@ public final class RandomTeleportAction implements ActionType<EntityCtx, RandomT
             double y = candidate.getY() + cfg.landingOffset.y();
             double z = candidate.getZ() + cfg.landingOffset.z();
             if (!isValidLanding(candidate, x, y, z, cfg, entity, serverLevel)) continue;
-            if (TeleportHelper.teleport(entity, serverLevel, x, y, z) == null) continue;
+            if (cfg.beforeAction.isPresent()) {
+                if (PreventTeleportHandler.prevented(entity, serverLevel != entity.level())) break;
+                cfg.beforeAction.get().run(ctx);
+                if (entity.isRemoved()) return;
+            }
+            if (TeleportHelper.teleport(entity, serverLevel, x, y, z) == null) {
+                if (cfg.beforeAction.isPresent()) break;
+                continue;
+            }
             cfg.successAction.ifPresent(a -> a.run(ctx));
             return;
         }
