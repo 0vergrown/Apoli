@@ -12,6 +12,7 @@ import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.Space;
 import dev.overgrown.apoli.entity.TeleportHelper;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +29,7 @@ public final class TeleportToBiEntityAction implements ActionType<BiEntityCtx, T
         Optional<BlockCondition> landingBlockCondition,
         Optional<EntityCondition> landingCondition,
         boolean loadedChunksOnly,
+        Optional<BiEntityAction> beforeAction,
         Optional<BiEntityAction> successAction,
         Optional<BiEntityAction> failAction
     ) {}
@@ -50,6 +52,7 @@ public final class TeleportToBiEntityAction implements ActionType<BiEntityCtx, T
                 LoggedOptionalField.strict("landing_block_condition", BlockCondition.CODEC).forGetter(Cfg::landingBlockCondition),
                 LoggedOptionalField.strict("landing_condition", EntityCondition.CODEC).forGetter(Cfg::landingCondition),
                 Codec.BOOL.optionalFieldOf("loaded_chunks_only", true).forGetter(Cfg::loadedChunksOnly),
+                LoggedOptionalField.of("before_action", BiEntityAction.CODEC).forGetter(Cfg::beforeAction),
                 LoggedOptionalField.of("success_action", BiEntityAction.CODEC).forGetter(Cfg::successAction),
                 LoggedOptionalField.of("fail_action", BiEntityAction.CODEC).forGetter(Cfg::failAction)
             ).apply(i, Cfg::new)),
@@ -78,13 +81,21 @@ public final class TeleportToBiEntityAction implements ActionType<BiEntityCtx, T
             return;
         }
 
+        if (cfg.beforeAction.isPresent()) {
+            if (PreventTeleportHandler.prevented(actor, targetLevel != actor.level())) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
+            cfg.beforeAction.get().run(ctx);
+            if (actor.isRemoved()) return;
+        }
         Entity movedActor = TeleportHelper.teleport(actor, targetLevel, destination.x, destination.y, destination.z);
         if (movedActor == null) {
             cfg.failAction.ifPresent(a -> a.run(ctx));
             return;
         }
         Entity movedTarget = target;
-        if (cfg.swap) {
+        if (cfg.swap && !target.isRemoved()) {
             Entity swapped = TeleportHelper.teleport(target, actorLevel, origin.x, origin.y, origin.z);
             if (swapped != null) movedTarget = swapped;
         }
