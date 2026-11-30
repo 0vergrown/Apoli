@@ -12,6 +12,7 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.ItemSlot;
 import dev.overgrown.apoli.entity.TeleportHelper;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import io.github.mortuusars.exposure.world.camera.frame.Frame;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -46,8 +47,8 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
     }
 
     public record Cfg(ItemSlot slot, Expression index, To to, boolean turn, boolean safe, Optional<Expression> maxDistance,
-                      Optional<ItemAction> itemAction, Optional<EntityAction> successAction,
-                      Optional<EntityAction> failAction) {}
+                      Optional<EntityAction> beforeAction, Optional<ItemAction> itemAction,
+                      Optional<EntityAction> successAction, Optional<EntityAction> failAction) {}
 
     private record Goal(ServerLevel level, Vec3 pos) {}
 
@@ -60,6 +61,7 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
             Codec.BOOL.optionalFieldOf("turn", true).forGetter(Cfg::turn),
             Codec.BOOL.optionalFieldOf("safe", true).forGetter(Cfg::safe),
             LoggedOptionalField.strict("max_distance", Expression.DOUBLE_OR_EXPR).forGetter(Cfg::maxDistance),
+            LoggedOptionalField.strict("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
             LoggedOptionalField.strict("item_action", ItemAction.CODEC).forGetter(Cfg::itemAction),
             LoggedOptionalField.strict("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
             LoggedOptionalField.strict("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
@@ -72,11 +74,12 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
         if (holder == null || !(holder.level() instanceof ServerLevel level)) return;
         SlotAccess access = Pictures.slot(holder, cfg.slot());
         Frame frame = access == SlotAccess.NULL ? null : Pictures.frame(access.get(), cfg.index().evalInt(holder));
-        Entity moved = frame == null ? null : teleport(cfg, holder, level, frame);
+        Entity moved = frame == null ? null : teleport(cfg, ctx, holder, level, frame);
         if (moved == null) {
             cfg.failAction().ifPresent(action -> action.run(ctx));
             return;
         }
+        if (moved.isRemoved()) return;
         int subjects = Pictures.subjects(level.getServer(), frame).size();
         PictureAction.withVariables(frame, moved.position(), subjects, () -> {
             SlotAccess held = moved == holder ? access : Pictures.slot(moved, cfg.slot());
@@ -85,7 +88,7 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
         });
     }
 
-    private static @Nullable Entity teleport(Cfg cfg, Entity holder, ServerLevel level, Frame frame) {
+    private static @Nullable Entity teleport(Cfg cfg, EntityCtx ctx, Entity holder, ServerLevel level, Frame frame) {
         Goal goal = goal(cfg, holder, level, frame);
         if (goal == null) return null;
         if (cfg.maxDistance().isPresent()) {
@@ -99,6 +102,12 @@ public final class TeleportToPictureAction implements ActionType<EntityCtx, Tele
         }
         float yaw = cfg.turn() ? Pictures.yaw(frame) : holder.getYRot();
         float pitch = cfg.turn() ? Pictures.pitch(frame) : holder.getXRot();
+        if (cfg.beforeAction().isPresent()) {
+            if (PreventTeleportHandler.prevented(holder, goal.level() != level)) return null;
+            int subjects = Pictures.subjects(level.getServer(), frame).size();
+            PictureAction.withVariables(frame, pos, subjects, () -> cfg.beforeAction().get().run(ctx));
+            if (holder.isRemoved()) return holder;
+        }
         return TeleportHelper.teleport(holder, goal.level(), pos.x, pos.y, pos.z, yaw, pitch);
     }
 
