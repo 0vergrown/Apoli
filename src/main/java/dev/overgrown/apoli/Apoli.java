@@ -34,6 +34,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -380,10 +381,17 @@ public final class Apoli {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingConversion(LivingConversionEvent.Post event) {
         if (event.getEntity().level().isClientSide()) return;
         EntitySetPower.onEntityConverted(event.getEntity().getUUID(), event.getOutcome().getUUID());
+        Entity outcome = event.getOutcome();
+        if (!(PowerContainer.of(outcome) instanceof PowerContainerImpl impl) || impl.isEmpty()) return;
+        PoweredEntities.register(outcome);
+        ApoliNetwork.sendEntityPowersToTrackersAndSelf(outcome, new SyncEntityPowersS2C(
+            outcome.getId(), impl.snapshot(), impl.auxSnapshot(), impl.suppressedPowers()));
+        dev.overgrown.apoli.network.payload.SyncResourceTablesS2C tables = tablePayload(outcome, impl);
+        if (tables != null) ApoliNetwork.sendResourceTablesToTrackersAndSelf(outcome, tables);
     }
 
     @SubscribeEvent
