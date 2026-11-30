@@ -77,6 +77,7 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
     private static final double SELFIE_DISTANCE = 1.8;
     private static final double WALL_GAP = 0.2;
     private static final int MAX_PICTURES = 64;
+    private static final int MAX_SIZE = 2048;
     private static final int TIMEOUT_TICKS = 200;
     private static final int TIMEOUT_PER_PICTURE = 60;
     public static final String INDEX = "picture_index";
@@ -156,14 +157,14 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
     }
 
     public record Style(Film film, Optional<ResourceLocation> filter, Expression fov, boolean flash,
-                        Optional<Integer> size, Result result, boolean needsCamera,
+                        Optional<Expression> size, Result result, boolean needsCamera,
                         Optional<ItemSlot> slot, boolean instant) {
         static final MapCodec<Style> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             LoggedOptionalField.of("film", Film.CODEC, Film.COLOR).forGetter(Style::film),
             IdCodecs.ID.optionalFieldOf("filter").forGetter(Style::filter),
             LoggedOptionalField.of("fov", Expression.FLOAT_OR_EXPR, Expression.constant(70)).forGetter(Style::fov),
             Codec.BOOL.optionalFieldOf("flash", false).forGetter(Style::flash),
-            LoggedOptionalField.of("size", Codec.intRange(1, 2048)).forGetter(Style::size),
+            LoggedOptionalField.of("size", Expression.INT_OR_EXPR).forGetter(Style::size),
             LoggedOptionalField.of("result", Result.CODEC, Result.PHOTOGRAPH).forGetter(Style::result),
             Codec.BOOL.optionalFieldOf("needs_camera", false).forGetter(Style::needsCamera),
             LoggedOptionalField.of("slot", ItemSlot.CODEC).forGetter(Style::slot),
@@ -281,7 +282,7 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
         ServerPlayer renderer = renderer(view, holder, source, shot);
         if (renderer == null) return null;
 
-        FilmProperties film = film(style, camera);
+        FilmProperties film = film(style, camera, holder);
         double fov = Mth.clamp(style.fov().eval(holder), 1.0, 150.0);
         boolean flash = style.flash() && flash(shot);
         Marker marker = new Marker(EntityType.MARKER, shot.level());
@@ -471,12 +472,13 @@ public final class TakePictureAction implements ActionType<EntityCtx, TakePictur
         return PictureUpdates.renderer(holder, shot.level(), shot.eye());
     }
 
-    private static FilmProperties film(Style style, ItemStack camera) {
+    private static FilmProperties film(Style style, ItemStack camera, Entity holder) {
         if (style.result() == Result.FILM && camera.getItem() instanceof CameraItem item) return item.getFilmProperties(camera);
         FilmRollItem roll = style.film() == Film.COLOR ? Exposure.Items.COLOR_FILM.get() : Exposure.Items.BLACK_AND_WHITE_FILM.get();
         FilmProperties film = roll.getFilmProperties(new ItemStack(roll));
-        return style.size().isEmpty() ? film
-            : new FilmProperties(film.type(), style.size(), film.colorPalette(), film.ditherMode(), film.style());
+        if (style.size().isEmpty()) return film;
+        Optional<Integer> size = Optional.of(Mth.clamp(style.size().get().evalInt(holder), 1, MAX_SIZE));
+        return new FilmProperties(film.type(), size, film.colorPalette(), film.ditherMode(), film.style());
     }
 
     private static @Nullable ResourceLocation shader(ServerLevel level, ResourceLocation id) {
