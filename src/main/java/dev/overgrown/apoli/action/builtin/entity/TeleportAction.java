@@ -13,6 +13,7 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.Space;
 import dev.overgrown.apoli.entity.TeleportHelper;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -33,6 +34,7 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
         Optional<BlockCondition> landingBlockCondition,
         Optional<EntityCondition> landingCondition,
         boolean loadedChunksOnly,
+        Optional<EntityAction> beforeAction,
         Optional<EntityAction> successAction,
         Optional<EntityAction> failAction
     ) {}
@@ -52,6 +54,7 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
                 LoggedOptionalField.strict("landing_block_condition", BlockCondition.CODEC).forGetter(Cfg::landingBlockCondition),
                 LoggedOptionalField.strict("landing_condition", EntityCondition.CODEC).forGetter(Cfg::landingCondition),
                 Codec.BOOL.optionalFieldOf("loaded_chunks_only", true).forGetter(Cfg::loadedChunksOnly),
+                LoggedOptionalField.of("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
                 LoggedOptionalField.of("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
                 LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
             ).apply(i, Cfg::new)),
@@ -85,6 +88,14 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
 
         float yaw = cfg.yaw.map(e -> (float) e.eval(entity)).orElse(entity.getYRot());
         float pitch = cfg.pitch.map(e -> (float) e.eval(entity)).orElse(entity.getXRot());
+        if (cfg.beforeAction.isPresent()) {
+            if (PreventTeleportHandler.prevented(entity, level != entity.level())) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
+            cfg.beforeAction.get().run(ctx);
+            if (entity.isRemoved()) return;
+        }
         Entity moved = TeleportHelper.teleport(entity, level, destination.x, destination.y, destination.z, yaw, pitch);
         if (moved == null) {
             cfg.failAction.ifPresent(a -> a.run(ctx));
