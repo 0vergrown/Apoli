@@ -92,6 +92,8 @@ dependencies {
 	modCompileOnly "maven.modrinth:vics-point-blank:${project.point_blank_version}"
 	modCompileOnly "maven.modrinth:geckolib:${project.geckolib_version}"
 
+	modCompileOnly "maven.modrinth:prometheus-api:${project.prometheus_version}"
+
 	testImplementation platform("org.junit:junit-bom:5.10.2")
 	testImplementation "org.junit.jupiter:junit-jupiter"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"

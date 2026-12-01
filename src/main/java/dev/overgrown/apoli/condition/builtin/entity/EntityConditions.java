@@ -130,6 +130,10 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("power_active"), new PowerActiveCondition());
         ConditionTypes.ENTITY.register(Apoli.id("power_type"), new PowerTypeCondition());
 
+        ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("real_time"), new RealTimeCondition());
+
         ConditionTypes.ENTITY.register(Apoli.id("scoreboard"), new ScoreboardCondition());
         ConditionTypes.ENTITY.register(Apoli.id("stat"), new StatCondition(),
             AliasingOptions.builder()

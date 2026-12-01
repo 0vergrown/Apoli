@@ -38,7 +38,6 @@ public final class EntityActions {
         ActionTypes.ENTITY.register(Apoli.id("exhaust"), new ExhaustAction());
         ActionTypes.ENTITY.register(Apoli.id("heal"), new HealAction());
         ActionTypes.ENTITY.register(Apoli.id("set_perspective"), new SetPerspectiveAction());
-        ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnFireAction());
         ActionTypes.ENTITY.register(Apoli.id("explode"), new ExplodeEntityAction());
         ActionTypes.ENTITY.register(
             Apoli.id("action_on_entity_set"),
@@ -197,6 +196,12 @@ public final class EntityActions {
         if (ModCompat.HARDCORE_REVIVAL) {
             ActionTypes.ENTITY.register(Apoli.id("knock_out"), new KnockOutAction());
             ActionTypes.ENTITY.register(Apoli.id("revive"), new ReviveAction());
+        }
+
+        if (ModCompat.PROMETHEUS) {
+            ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnPrometheusFireAction());
+        } else {
+            ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnFireAction());
         }
 
         if (ModCompat.EXPOSURE) {
