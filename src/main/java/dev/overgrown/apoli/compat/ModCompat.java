@@ -61,6 +61,8 @@ public final class ModCompat {
 
     public static final boolean TACZ = ModList.get().isLoaded("tacz");
 
+    public static final boolean PROMETHEUS = ModList.get().isLoaded("prometheus");
+
     public static boolean anyGunMod() {
         return POINT_BLANK || TACZ;
     }
