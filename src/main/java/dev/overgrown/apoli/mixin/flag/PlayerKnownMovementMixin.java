@@ -4,9 +4,6 @@ import dev.overgrown.apoli.access.KnownMovement;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Player.class)
 public abstract class PlayerKnownMovementMixin implements KnownMovement {
@@ -23,8 +20,8 @@ public abstract class PlayerKnownMovementMixin implements KnownMovement {
     @Unique
     private long apoli$knownMovementTime;
 
-    @Inject(method = "checkMovementStatistics(DDD)V", at = @At("HEAD"))
-    private void apoli$recordMovement(double dx, double dy, double dz, CallbackInfo ci) {
+    @Override
+    public void apoli$recordMovement(double dx, double dy, double dz) {
         apoli$knownX = dx;
         apoli$knownY = dy;
         apoli$knownZ = dz;

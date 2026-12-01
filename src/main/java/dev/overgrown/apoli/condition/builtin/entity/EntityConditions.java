@@ -111,6 +111,8 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("predicate"), new PredicateCondition());
         ConditionTypes.ENTITY.register(Apoli.id("submerged_in"), new SubmergedInCondition());
         ConditionTypes.ENTITY.register(Apoli.id("moving"), new MovingCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("velocity"), new VelocityCondition(),
+            AliasingOptions.builder().addTypeAlias("sync:velocity").build());
         ConditionTypes.ENTITY.register(Apoli.id("using_item"), new UsingItemCondition());
         ConditionTypes.ENTITY.register(Apoli.id("biome"), new BiomeCondition());
 
