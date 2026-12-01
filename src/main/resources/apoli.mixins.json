@@ -38,6 +38,8 @@
     "flag.AbstractContainerMenuRestrictArmorMixin",
     "flag.ConduitWaterBreathingMixin",
     "flag.EffectImmunityMixin",
+    "flag.ItemStackFinishMixin",
+    "flag.MilkImmunityMixin",
     "flag.EntityFlagMixin",
     "flag.PlayerKnownMovementMixin",
     "flag.ServerGamePacketListenerMovementMixin",
