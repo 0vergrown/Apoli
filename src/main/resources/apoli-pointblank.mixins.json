@@ -4,12 +4,18 @@
   "compatibilityLevel": "JAVA_17",
   "plugin": "dev.overgrown.apoli.compat.TargetPresentMixinPlugin",
   "mixins": [
+    "GunItemMixin",
     "HurtingItemMixin",
+    "LivingEntityKnockbackMixin",
+    "MainHeldSimplifiedStateSyncRequestMixin",
+    "SlowProjectileMixin",
     "SoundFeatureMixin"
   ],
   "client": [
     "ClientEventHandlerMixin",
+    "GunClientStateAccessor",
     "GunClientStateMixin",
+    "GunItemClientMixin",
     "GunRecoilAnimationControllerMixin",
     "PlayerRecoilControllerMixin"
   ],
