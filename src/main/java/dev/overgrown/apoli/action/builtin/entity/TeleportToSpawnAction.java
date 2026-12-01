@@ -9,6 +9,7 @@ import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.entity.TeleportHelper;
 import dev.overgrown.apoli.power.builtin.ModifyPlayerSpawnHandler;
+import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -28,6 +29,7 @@ import java.util.Optional;
 public final class TeleportToSpawnAction implements ActionType<EntityCtx, TeleportToSpawnAction.Cfg> {
     public record Cfg(
         boolean playerSpawn,
+        Optional<EntityAction> beforeAction,
         Optional<EntityAction> successAction,
         Optional<EntityAction> failAction
     ) {}
@@ -36,6 +38,7 @@ public final class TeleportToSpawnAction implements ActionType<EntityCtx, Telepo
     public MapCodec<Cfg> codec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.BOOL.optionalFieldOf("player_spawn", true).forGetter(Cfg::playerSpawn),
+            LoggedOptionalField.of("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
             LoggedOptionalField.of("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
             LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
         ).apply(i, Cfg::new));
@@ -73,6 +76,14 @@ public final class TeleportToSpawnAction implements ActionType<EntityCtx, Telepo
             yaw = level.getSharedSpawnAngle();
         }
 
+        if (cfg.beforeAction.isPresent()) {
+            if (PreventTeleportHandler.prevented(entity, level != entity.level())) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
+            cfg.beforeAction.get().run(ctx);
+            if (entity.isRemoved()) return;
+        }
         Entity moved = TeleportHelper.teleport(entity, level,
             destination.x, destination.y, destination.z, yaw, 0.0F);
         if (moved == null) {
