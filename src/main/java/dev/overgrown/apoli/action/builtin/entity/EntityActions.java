@@ -69,6 +69,9 @@ public final class EntityActions {
         ActionTypes.ENTITY.register(Apoli.id("ender_chest"), new EnderChestAction());
         ActionTypes.ENTITY.register(Apoli.id("open_station"), new OpenStationAction(),
             AliasingOptions.builder().addTypeAlias(Apoli.id("open_gui")).build());
+        ActionTypes.ENTITY.register(Apoli.id("gui_slot_action"), new GuiSlotAction());
+        ActionTypes.ENTITY.register(Apoli.id("modify_gui_slot"), new ModifyGuiSlotAction());
+        ActionTypes.ENTITY.register(Apoli.id("gui_craft"), new GuiCraftAction());
 
         ActionTypes.ENTITY.register(Apoli.id("add_xp"), new AddXpAction());
         ActionTypes.ENTITY.register(Apoli.id("clear_effect"), new ClearEffectAction());

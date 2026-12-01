@@ -7,7 +7,9 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -26,6 +28,21 @@ public final class ApoliMenus {
 
     public static void register() {
         Registry.register(BuiltInRegistries.MENU, Apoli.id("gui"), GUI);
+    }
+
+    public static void open(ServerPlayer player, MenuProvider provider) {
+        open(player, () -> player.openMenu(provider));
+    }
+
+    public static void open(ServerPlayer player, Runnable opener) {
+        if (player.containerMenu instanceof GuiMenu menu && menu.closing()) {
+            player.server.tell(new TickTask(player.server.getTickCount(), () -> {
+                if (player.isAlive() && !player.hasDisconnected()) open(player, opener);
+            }));
+            return;
+        }
+        if (player.containerMenu != player.inventoryMenu) player.doCloseContainer();
+        opener.run();
     }
 
     public static void openGui(ServerPlayer player, Component title, GuiOpenData data, MenuConstructor factory) {

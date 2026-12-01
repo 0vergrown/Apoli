@@ -197,6 +197,12 @@ public final class ApoliNetwork {
         }
     }
 
+    public static void sendGuiState(ServerPlayer recipient, dev.overgrown.apoli.network.payload.GuiStateS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.GuiStateS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.GuiStateS2C.CHANNEL, payload::write);
+        }
+    }
+
     public static void sendForceKey(ServerPlayer recipient, dev.overgrown.apoli.network.payload.ForceKeyS2C payload) {
         if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.ForceKeyS2C.CHANNEL)) {
             send(recipient, dev.overgrown.apoli.network.payload.ForceKeyS2C.CHANNEL, payload::write);

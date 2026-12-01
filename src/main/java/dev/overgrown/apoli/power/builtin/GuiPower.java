@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
@@ -15,6 +16,7 @@ import dev.overgrown.apoli.gui.GuiLayout;
 import dev.overgrown.apoli.gui.GuiMenu;
 import dev.overgrown.apoli.gui.GuiOpenData;
 import dev.overgrown.apoli.gui.GuiStorage;
+import dev.overgrown.apoli.gui.GuiValues;
 import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
@@ -45,21 +47,23 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
 
     public static final class Config {
         public static final Config EMPTY = new Config(Optional.empty(), Key.DEFAULT_PRIMARY, Optional.empty(),
-            DEFAULT_WIDTH, DEFAULT_HEIGHT, false, false, false, false, List.of());
+            DEFAULT_WIDTH, DEFAULT_HEIGHT, false, 0, 0, false, false, false, List.of());
 
-        public static final MapCodec<Config> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        public static final MapCodec<Config> CODEC = RecordCodecBuilder.<Config>mapCodec(i -> i.group(
             TextComponent.CODEC.optionalFieldOf("title").forGetter(Config::title),
             Key.CODEC.optionalFieldOf("key", Key.DEFAULT_PRIMARY).forGetter(Config::key),
             IdCodecs.ID.optionalFieldOf("id").forGetter(Config::id),
             LoggedOptionalField.of("width", ExtraCodecs.POSITIVE_INT, DEFAULT_WIDTH).forGetter(Config::width),
             LoggedOptionalField.of("height", ExtraCodecs.POSITIVE_INT, DEFAULT_HEIGHT).forGetter(Config::height),
             Codec.BOOL.optionalFieldOf("show_inventory", true).forGetter(Config::showInventory),
+            Codec.INT.optionalFieldOf("inventory_x", 0).forGetter(Config::inventoryX),
+            Codec.INT.optionalFieldOf("inventory_y", 0).forGetter(Config::inventoryY),
             Codec.BOOL.optionalFieldOf("show_vanilla_background", false).forGetter(Config::showVanillaBackground),
             Codec.BOOL.optionalFieldOf("memory", true).forGetter(Config::memory),
             Codec.BOOL.optionalFieldOf("pause_game", false).forGetter(Config::pauseGame),
             LoggedOptionalField.strict("elements", GuiElement.CODEC.listOf())
                 .xmap(elements -> elements.orElse(List.of()), Optional::of).forGetter(Config::elements)
-        ).apply(i, Config::new));
+        ).apply(i, Config::new)).flatXmap(Config::validate, DataResult::success);
 
         private final Optional<Component> title;
         private final Key key;
@@ -67,6 +71,8 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         private final int width;
         private final int height;
         private final boolean showInventory;
+        private final int inventoryX;
+        private final int inventoryY;
         private final boolean showVanillaBackground;
         private final boolean memory;
         private final boolean pauseGame;
@@ -74,19 +80,27 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         private final GuiLayout layout;
 
         public Config(Optional<Component> title, Key key, Optional<ResourceLocation> id, int width, int height,
-                      boolean showInventory, boolean showVanillaBackground, boolean memory, boolean pauseGame,
-                      List<GuiElement> elements) {
+                      boolean showInventory, int inventoryX, int inventoryY, boolean showVanillaBackground,
+                      boolean memory, boolean pauseGame, List<GuiElement> elements) {
             this.title = title;
             this.key = key;
             this.id = id;
             this.width = width;
             this.height = height;
             this.showInventory = showInventory;
+            this.inventoryX = inventoryX;
+            this.inventoryY = inventoryY;
             this.showVanillaBackground = showVanillaBackground;
             this.memory = memory;
             this.pauseGame = pauseGame;
             this.elements = List.copyOf(elements);
             this.layout = new GuiLayout(this.elements);
+        }
+
+        private static DataResult<Config> validate(Config config) {
+            String duplicate = GuiLayout.duplicateSlotId(config.elements);
+            return duplicate == null ? DataResult.success(config)
+                : DataResult.error(() -> "Two slots of the GUI have the id \"" + duplicate + "\"");
         }
 
         public Optional<Component> title() {
@@ -111,6 +125,14 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
 
         public boolean showInventory() {
             return showInventory;
+        }
+
+        public int inventoryX() {
+            return inventoryX;
+        }
+
+        public int inventoryY() {
+            return inventoryY;
         }
 
         public boolean showVanillaBackground() {
@@ -140,11 +162,27 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
     }
 
     public void open(ResourceLocation powerId, Config cfg, ServerPlayer player, PowerContainerImpl holder) {
-        ResourceLocation key = storageKey(powerId, cfg);
-        GuiStorage.State state = GuiStorage.load(cfg.memory() ? holder.getAuxNbt(key) : null, cfg);
-        Component title = cfg.title().orElse(Component.empty());
-        ApoliMenus.openGui(player, title, new GuiOpenData(powerId, state.sliders()),
-            (id, inventory, opener) -> GuiMenu.server(id, inventory, powerId, cfg, key, state, player, holder));
+        ApoliMenus.open(player, () -> {
+            ResourceLocation key = storageKey(powerId, cfg);
+            GuiStorage.State state = restore(player, holder, key, cfg);
+            Component title = cfg.title().orElse(Component.empty());
+            ApoliMenus.openGui(player, title, new GuiOpenData(powerId, state.sliders(), cfg.layout().evaluate(player), state.texts()),
+                (id, inventory, opener) -> GuiMenu.server(id, inventory, powerId, cfg, key, state, player, holder));
+        });
+    }
+
+    private static GuiStorage.State restore(LivingEntity owner, PowerContainerImpl holder, ResourceLocation key, Config cfg) {
+        GuiStorage.State state = GuiStorage.load(cfg.memory() ? holder.getAuxNbt(key) : null, cfg, GuiValues.of(owner));
+        if (state.homeless().isEmpty()) return state;
+        holder.setAuxNbt(key, GuiStorage.save(state.items(), state.sliders(), state.texts(), cfg));
+        for (ItemStack stack : state.homeless()) giveBack(owner, stack);
+        return state;
+    }
+
+    private static void giveBack(LivingEntity owner, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        if (owner instanceof ServerPlayer player) player.getInventory().placeItemBackInInventory(stack);
+        else owner.spawnAtLocation(stack);
     }
 
     public static boolean open(ResourceLocation powerId, ServerPlayer player) {
@@ -172,11 +210,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         if (sharedByAnother(impl, powerId, key)) return;
         CompoundTag stored = impl.getAuxNbt(key);
         if (stored != null && holder.owner() instanceof ServerPlayer player) {
-            SimpleContainer items = GuiStorage.load(stored, cfg).items();
-            for (int slot = 0; slot < items.getContainerSize(); slot++) {
-                ItemStack stack = items.getItem(slot);
-                if (!stack.isEmpty()) player.getInventory().placeItemBackInInventory(stack);
-            }
+            for (ItemStack stack : GuiStorage.load(stored, cfg, GuiValues.of(player)).takeAll(cfg.layout())) giveBack(player, stack);
         }
         impl.removeAux(key);
     }
@@ -221,6 +255,10 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         return null;
     }
 
+    public static @Nullable GuiMenu openMenu(Entity entity) {
+        return entity instanceof Player player && player.containerMenu instanceof GuiMenu menu ? menu : null;
+    }
+
     public static boolean stillValid(Player player, ResourceLocation powerId) {
         PowerContainer holder = PowerContainer.of(player);
         if (holder == null || !holder.hasPower(powerId) || holder.isSuppressed(powerId)) return false;
@@ -240,7 +278,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         if (live != null) return live.container();
         if (!(entity.level() instanceof ServerLevel level) || !(holder instanceof PowerContainerImpl impl)) return null;
         if (!cfg.memory()) return new SimpleContainer(cfg.layout().slotCount());
-        return GuiStorage.load(impl.getAuxNbt(key), cfg).items();
+        return restore(entity, impl, key, cfg).items();
     }
 
     public static boolean saveContainer(LivingEntity entity, ResourceLocation ref, SimpleContainer container) {
@@ -259,8 +297,8 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             return true;
         }
         CompoundTag stored = impl.getAuxNbt(key);
-        double[] sliders = GuiStorage.load(stored, cfg).sliders();
-        impl.setAuxNbt(key, GuiStorage.save(container, sliders, cfg));
+        GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(entity));
+        impl.setAuxNbt(key, GuiStorage.save(container, state.sliders(), state.texts(), cfg));
         return true;
     }
 
@@ -277,6 +315,40 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         if (live != null) return OptionalDouble.of(live.sliderValue(ordinal));
         GuiElement.Slider slider = (GuiElement.Slider) cfg.layout().element(cfg.layout().sliderElement(ordinal));
         CompoundTag stored = cfg.memory() && holder instanceof PowerContainerImpl impl ? impl.getAuxNbt(key) : null;
-        return OptionalDouble.of(GuiStorage.slider(stored, slider, ordinal));
+        return OptionalDouble.of(GuiStorage.slider(stored, slider, ordinal, GuiValues.of(entity)));
+    }
+
+    public static Optional<String> textValue(LivingEntity entity, ResourceLocation ref, String textBoxId) {
+        PowerContainer holder = PowerContainer.of(entity);
+        ResourceLocation powerId = resolve(holder, ref);
+        Config cfg = powerId == null ? null : configOf(powerId);
+        if (cfg == null) return Optional.empty();
+        int ordinal = cfg.layout().textBoxOrdinal(textBoxId);
+        if (ordinal < 0) return Optional.empty();
+        ResourceLocation key = storageKey(powerId, cfg);
+        GuiMenu live = openMenu(entity, key);
+        if (live != null) return live.text(textBoxId);
+        CompoundTag stored = cfg.memory() && holder instanceof PowerContainerImpl impl ? impl.getAuxNbt(key) : null;
+        return Optional.of(GuiStorage.text(stored, cfg.layout().textBox(ordinal), ordinal));
+    }
+
+    public static double openSlider(@Nullable Entity entity, String id) {
+        GuiMenu menu = entity == null ? null : openMenu(entity);
+        int ordinal = menu == null ? -1 : menu.layout().sliderOrdinal(id);
+        return ordinal < 0 ? 0.0 : menu.sliderValue(ordinal);
+    }
+
+    public static double openTextNumber(@Nullable Entity entity, String id) {
+        GuiMenu menu = entity == null ? null : openMenu(entity);
+        return menu == null ? 0.0 : menu.text(id).map(GuiPower::number).orElse(0.0);
+    }
+
+    public static double number(String text) {
+        try {
+            double value = Double.parseDouble(text.trim());
+            return Double.isFinite(value) ? value : 0.0;
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 }

@@ -3,17 +3,22 @@ package dev.overgrown.apoli.gui;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.condition.EntityCondition;
+import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
+import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.MacroArguments;
 import dev.overgrown.apoli.data.expr.ExprContext;
+import dev.overgrown.apoli.network.payload.GuiStateS2C;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.builtin.EntitySetPower;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -23,12 +28,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,7 +56,11 @@ public final class GuiMenu extends AbstractContainerMenu {
     private final SimpleContainer container;
     private final int[] data;
     private final double[] sliders;
+    private final double[] values;
+    private final String[] texts;
+    private final Map<Integer, String> staleTexts = new HashMap<>();
     private final boolean[] pressed;
+    private final long[] readyAt;
     private final int guiSlots;
     @Nullable
     private final ServerPlayer owner;
@@ -57,11 +70,13 @@ public final class GuiMenu extends AbstractContainerMenu {
     private EntitySelector[] selectors;
     @Nullable
     private boolean[] parsed;
+    private boolean closing;
+    private boolean closed;
     private long lastTick = Long.MIN_VALUE;
     private int entityRefresh;
 
     private GuiMenu(int id, Inventory inventory, ResourceLocation powerId, ResourceLocation storageKey,
-                    GuiPower.Config config, SimpleContainer container, double[] sliders,
+                    GuiPower.Config config, SimpleContainer container, double[] sliders, double[] values, String[] texts,
                     @Nullable ServerPlayer owner, @Nullable PowerContainerImpl holder) {
         super(ApoliMenus.gui(), id);
         this.player = inventory.player;
@@ -73,30 +88,33 @@ public final class GuiMenu extends AbstractContainerMenu {
         this.owner = owner;
         this.holder = holder;
         this.pressed = new boolean[layout.buttonCount()];
+        this.readyAt = new long[layout.buttonCount()];
         this.data = new int[layout.dataCount()];
+        this.values = Arrays.copyOf(values, layout.valueCount());
+        this.texts = new String[layout.textBoxCount()];
+        for (int k = 0; k < this.texts.length; k++) this.texts[k] = k < texts.length ? texts[k] : layout.textBox(k).start();
         this.sliders = new double[layout.sliderCount()];
         for (int k = 0; k < this.sliders.length; k++) {
-            this.sliders[k] = k < sliders.length ? slider(k).snap(sliders[k]) : slider(k).start();
+            this.sliders[k] = k < sliders.length ? range(k).snap(sliders[k]) : slider(k).start(this::value);
         }
 
         int width = config.width();
         int height = config.height();
         for (int k = 0; k < layout.slotCount(); k++) {
-            int element = layout.slotElement(k);
-            GuiElement.SlotView view = (GuiElement.SlotView) layout.element(element);
-            GuiPlacement placement = view.placement();
-            addSlot(new GuiSlot(this, container, k, placement.left(width) + 1, placement.top(height) + 1, element, view));
+            GuiLayout.SlotDef def = layout.slot(k);
+            GuiBox box = box(layout.element(def.element()).placement());
+            addSlot(new GuiSlot(this, container, k, box.left(width) + def.x(), box.top(height) + def.y(), def));
         }
         this.guiSlots = layout.slotCount();
         if (config.showInventory()) {
-            int left = inventoryLeft(width);
+            int left = inventoryLeft(config);
             for (int row = 0; row < 3; row++) {
                 for (int column = 0; column < 9; column++) {
-                    addSlot(new Slot(inventory, column + row * 9 + 9, left + column * 18, inventoryTop(height) + row * 18));
+                    addSlot(new Slot(inventory, column + row * 9 + 9, left + column * 18, inventoryTop(config) + row * 18));
                 }
             }
             for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(inventory, column, left + column * 18, hotbarTop(height)));
+                addSlot(new Slot(inventory, column, left + column * 18, hotbarTop(config)));
             }
         }
 
@@ -128,26 +146,27 @@ public final class GuiMenu extends AbstractContainerMenu {
     public static GuiMenu server(int id, Inventory inventory, ResourceLocation powerId, GuiPower.Config config,
                                  ResourceLocation storageKey, GuiStorage.State state, ServerPlayer owner,
                                  PowerContainerImpl holder) {
-        return new GuiMenu(id, inventory, powerId, storageKey, config, state.items(), state.sliders(), owner, holder);
+        return new GuiMenu(id, inventory, powerId, storageKey, config, state.items(), state.sliders(),
+            config.layout().evaluate(owner), state.texts(), owner, holder);
     }
 
     public static GuiMenu client(int id, Inventory inventory, GuiOpenData data) {
         GuiPower.Config config = GuiPower.configOf(data.power());
         if (config == null) config = GuiPower.Config.EMPTY;
         return new GuiMenu(id, inventory, data.power(), GuiPower.storageKey(data.power(), config), config,
-            new SimpleContainer(config.layout().slotCount()), data.sliders(), null, null);
+            new SimpleContainer(config.layout().slotCount()), data.sliders(), data.values(), data.texts(), null, null);
     }
 
-    public static int inventoryLeft(int width) {
-        return (width - GuiLayout.INVENTORY_WIDTH) / 2 + 8;
+    public static int inventoryLeft(GuiPower.Config config) {
+        return (config.width() - GuiLayout.INVENTORY_WIDTH) / 2 + 8 + config.inventoryX();
     }
 
-    public static int inventoryTop(int height) {
-        return height - 82;
+    public static int inventoryTop(GuiPower.Config config) {
+        return config.height() - 82 + config.inventoryY();
     }
 
-    public static int hotbarTop(int height) {
-        return height - 24;
+    public static int hotbarTop(GuiPower.Config config) {
+        return config.height() - 24 + config.inventoryY();
     }
 
     public ResourceLocation powerId() {
@@ -174,6 +193,96 @@ public final class GuiMenu extends AbstractContainerMenu {
         return player;
     }
 
+    public boolean closing() {
+        return closing;
+    }
+
+    public boolean named(ResourceLocation gui) {
+        return storageKey.equals(gui) || powerId.equals(gui);
+    }
+
+    public List<GuiSlot> slotsNamed(String id) {
+        return Arrays.stream(layout.slotsNamed(id)).mapToObj(this::guiSlot).toList();
+    }
+
+    public GuiSlot guiSlot(int index) {
+        return (GuiSlot) slots.get(index);
+    }
+
+    public double value(Expression expression) {
+        if (expression.constantValue().isPresent()) return expression.constantValue().getAsDouble();
+        if (owner != null) return expression.eval(owner);
+        int index = layout.valueIndex(expression.source());
+        return index < 0 ? expression.eval(player) : values[index];
+    }
+
+    public GuiBox box(GuiPlacement placement) {
+        return placement.box(this::value);
+    }
+
+    public GuiElement.Range range(int slider) {
+        return slider(slider).range(this::value);
+    }
+
+    public String text(int ordinal) {
+        return texts[ordinal];
+    }
+
+    public Optional<String> text(String id) {
+        int ordinal = layout.textBoxOrdinal(id);
+        return ordinal < 0 ? Optional.empty() : Optional.of(texts[ordinal]);
+    }
+
+    public void setClientText(int ordinal, String text) {
+        if (owner == null) texts[ordinal] = text;
+    }
+
+    public void applyState(GuiStateS2C state) {
+        if (owner != null) return;
+        state.values().forEach((index, value) -> {
+            if (index >= 0 && index < values.length) values[index] = value;
+        });
+        state.texts().forEach((ordinal, text) -> {
+            if (ordinal >= 0 && ordinal < texts.length) texts[ordinal] = text;
+        });
+    }
+
+    public void type(int ordinal, String typed, boolean submitted) {
+        if (owner == null || closing || ordinal < 0 || ordinal >= texts.length) return;
+        int element = layout.textBoxElement(ordinal);
+        GuiElement.TextBox box = layout.textBox(ordinal);
+        String text = GuiElement.TextBox.clean(typed);
+        if (!isVisible(element) || !isEnabled(element) || !box.accepts(text)) {
+            staleTexts.put(ordinal, texts[ordinal]);
+            return;
+        }
+        if (!text.equals(typed)) staleTexts.put(ordinal, text);
+        if (!text.equals(texts[ordinal])) {
+            texts[ordinal] = text;
+            persist();
+            if (box.onType().isPresent()) runNamed(box.onType().get());
+        }
+        if (!submitted || closing) return;
+        if (box.onSubmit().isPresent()) runNamed(box.onSubmit().get());
+        if (!box.clearOnSubmit()) return;
+        texts[ordinal] = "";
+        staleTexts.put(ordinal, "");
+        if (!closed) persist();
+    }
+
+    private void sendState() {
+        Map<Integer, Double> changed = new HashMap<>();
+        double[] now = layout.evaluate(owner);
+        for (int k = 0; k < now.length; k++) {
+            if (now[k] == values[k]) continue;
+            values[k] = now[k];
+            changed.put(k, now[k]);
+        }
+        if (changed.isEmpty() && staleTexts.isEmpty()) return;
+        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed, Map.copyOf(staleTexts)));
+        staleTexts.clear();
+    }
+
     public boolean isVisible(int element) {
         return (data[layout.visibleIndex(element)] & (1 << (element & 15))) != 0;
     }
@@ -196,7 +305,7 @@ public final class GuiMenu extends AbstractContainerMenu {
     }
 
     public void setClientSlider(int ordinal, double value) {
-        if (owner == null && ordinal >= 0 && ordinal < sliders.length) sliders[ordinal] = slider(ordinal).snap(value);
+        if (owner == null && ordinal >= 0 && ordinal < sliders.length) sliders[ordinal] = range(ordinal).snap(value);
     }
 
     public GuiElement.Slider slider(int ordinal) {
@@ -210,24 +319,27 @@ public final class GuiMenu extends AbstractContainerMenu {
     private void receive(int index, int value) {
         for (int k = 0; k < sliders.length; k++) {
             if (layout.sliderIndex(k) == index) {
-                sliders[k] = slider(k).valueAt((value & 0xFFFF) / (double) SLIDER_RESOLUTION);
+                sliders[k] = range(k).valueAt((value & 0xFFFF) / (double) SLIDER_RESOLUTION);
                 return;
             }
         }
     }
 
     private int encodeSlider(int ordinal) {
-        return (int) Math.round(slider(ordinal).fraction(sliders[ordinal]) * SLIDER_RESOLUTION);
+        return (int) Math.round(range(ordinal).fraction(sliders[ordinal]) * SLIDER_RESOLUTION);
     }
 
     @Override
     public void broadcastChanges() {
+        if (closed) return;
         if (owner != null) {
             long now = owner.level().getGameTime();
             if (now != lastTick) {
                 lastTick = now;
                 refresh(false);
+                sendState();
                 tickPressed();
+                if (closed) return;
             }
         }
         super.broadcastChanges();
@@ -251,16 +363,28 @@ public final class GuiMenu extends AbstractContainerMenu {
             data[layout.visibleIndex(i)] |= 1 << (i & 15);
             boolean enabled = true;
             if (element instanceof GuiElement.Button button) {
-                enabled = passes(button.pressCondition(), ctx);
+                int ordinal = layout.ordinal(i);
+                enabled = (pressed[ordinal] || ready(ordinal)) && passes(button.pressCondition(), ctx);
             } else if (element instanceof GuiElement.Slider slider) {
                 enabled = passes(slider.slideCondition(), ctx);
+            } else if (element instanceof GuiElement.TextBox box) {
+                enabled = passes(box.typingCondition(), ctx);
             }
             if (enabled) data[layout.enabledIndex(i)] |= 1 << (i & 15);
+        }
+        for (int k = 0; k < sliders.length; k++) {
+            double snapped = range(k).snap(sliders[k]);
+            if (snapped != sliders[k]) {
+                sliders[k] = snapped;
+                persist();
+            }
+            data[layout.sliderIndex(k)] = encodeSlider(k);
         }
         for (int k = 0; k < layout.progressCount(); k++) {
             GuiElement.Image image = (GuiElement.Image) layout.element(layout.progressElement(k));
             double value = image.progress().get().eval(owner);
             double clamped = Double.isFinite(value) ? Mth.clamp(value, 0.0, 1.0) : 0.0;
+            if (image.invert()) clamped = 1.0 - clamped;
             data[layout.progressIndex(k)] = (int) Math.round(clamped * PROGRESS_RESOLUTION);
         }
         if (layout.entityCount() > 0 && (entitiesNow || ++entityRefresh >= ENTITY_REFRESH_TICKS)) {
@@ -327,7 +451,7 @@ public final class GuiMenu extends AbstractContainerMenu {
                 continue;
             }
             Optional<EntityAction> action = button(k).whilePressed();
-            if (action.isPresent()) action.get().run(context());
+            if (action.isPresent()) runNamed(action.get());
         }
     }
 
@@ -346,25 +470,30 @@ public final class GuiMenu extends AbstractContainerMenu {
 
     private void press(int ordinal) {
         int element = layout.buttonElement(ordinal);
-        if (pressed[ordinal] || !isVisible(element) || !isEnabled(element)) return;
+        if (closing || pressed[ordinal] || !ready(ordinal) || !isVisible(element) || !isEnabled(element)) return;
         pressed[ordinal] = true;
+        readyAt[ordinal] = owner.level().getGameTime() + button(ordinal).cooldown().evalInt(owner);
         Optional<EntityAction> action = button(ordinal).onPress();
-        if (action.isPresent()) action.get().run(context());
+        if (action.isPresent()) runNamed(action.get());
+    }
+
+    private boolean ready(int ordinal) {
+        return owner.level().getGameTime() >= readyAt[ordinal];
     }
 
     private void release(int ordinal) {
         if (!pressed[ordinal]) return;
         pressed[ordinal] = false;
         Optional<EntityAction> action = button(ordinal).onRelease();
-        if (action.isPresent()) action.get().run(context());
+        if (action.isPresent()) runNamed(action.get());
     }
 
     public void slide(int ordinal, double value, boolean released) {
-        if (owner == null || ordinal < 0 || ordinal >= sliders.length) return;
+        if (owner == null || closing || ordinal < 0 || ordinal >= sliders.length) return;
         int element = layout.sliderElement(ordinal);
         if (!isVisible(element) || !isEnabled(element)) return;
         GuiElement.Slider slider = slider(ordinal);
-        double snapped = slider.snap(value);
+        double snapped = range(ordinal).snap(value);
         if (snapped != sliders[ordinal]) {
             sliders[ordinal] = snapped;
             data[layout.sliderIndex(ordinal)] = encodeSlider(ordinal);
@@ -374,10 +503,27 @@ public final class GuiMenu extends AbstractContainerMenu {
         if (released && slider.onRelease().isPresent()) runWithSlider(slider.onRelease().get(), snapped);
     }
 
+    private void runNamed(EntityAction action) {
+        CompoundTag named = new CompoundTag();
+        for (int k = 0; k < sliders.length; k++) {
+            String id = slider(k).id();
+            if (!id.isEmpty()) MacroArguments.putNumber(named, GuiTokens.SLIDER_PREFIX + id, sliders[k]);
+        }
+        for (int k = 0; k < texts.length; k++) {
+            String id = layout.textBox(k).id();
+            if (!id.isEmpty()) named.putString(GuiTokens.TEXT_PREFIX + id, texts[k]);
+        }
+        if (named.isEmpty()) {
+            action.run(context());
+        } else {
+            MacroArguments.runWith(named, () -> action.run(context()));
+        }
+    }
+
     private void runWithSlider(EntityAction action, double value) {
         double previous = ExprContext.push(SLIDER_CONTEXT, value);
         try {
-            MacroArguments.runWith("slider", value, () -> action.run(context()));
+            MacroArguments.runWith("slider", value, () -> runNamed(action));
         } finally {
             ExprContext.pop(SLIDER_CONTEXT, previous);
         }
@@ -385,36 +531,50 @@ public final class GuiMenu extends AbstractContainerMenu {
 
     private void persist() {
         if (holder == null || owner == null || !config.memory()) return;
-        holder.setAuxNbt(storageKey, GuiStorage.save(container, sliders, config));
+        holder.setAuxNbt(storageKey, GuiStorage.save(container, sliders, texts, config));
     }
 
     @Override
-    public void removed(Player closing) {
-        super.removed(closing);
+    public void removed(Player viewer) {
+        if (closing) return;
+        closing = true;
+        if (owner != null) {
+            for (int k = 0; k < pressed.length; k++) release(k);
+        }
+        closed = true;
+        super.removed(viewer);
         if (owner == null) return;
-        for (int k = 0; k < pressed.length; k++) release(k);
         if (config.memory()) {
             persist();
-        } else {
-            clearContainer(closing, container);
+            return;
         }
+        for (int k = 0; k < layout.slotCount(); k++) {
+            if (layout.slot(k).display()) container.setItem(k, ItemStack.EMPTY);
+        }
+        clearContainer(viewer, container);
     }
 
     @Override
     public boolean stillValid(Player viewer) {
-        return owner == null || GuiPower.stillValid(viewer, powerId);
+        return owner == null || !closed && GuiPower.stillValid(viewer, powerId);
+    }
+
+    @Override
+    public void clicked(int index, int button, ClickType type, Player clicker) {
+        if (index >= 0 && index < guiSlots && (guiSlot(index).display() || !guiSlot(index).isActive())) return;
+        super.clicked(index, button, type, clicker);
     }
 
     @Override
     public ItemStack quickMoveStack(Player mover, int index) {
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (!slot.hasItem() || !slot.mayPickup(mover)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < guiSlots) {
             if (slots.size() == guiSlots || !moveItemStackTo(stack, guiSlots, slots.size(), true)) return ItemStack.EMPTY;
-        } else if (guiSlots == 0 || !moveItemStackTo(stack, 0, guiSlots, false)) {
+        } else if (!insert(stack)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {
@@ -427,34 +587,59 @@ public final class GuiMenu extends AbstractContainerMenu {
         return original;
     }
 
-    private static final class GuiSlot extends Slot {
-        private final GuiMenu menu;
-        private final int element;
-        private final GuiElement.SlotView view;
+    private boolean insert(ItemStack stack) {
+        int before = stack.getCount();
+        for (int pass = 0; pass < 2; pass++) {
+            for (int k = 0; k < guiSlots && !stack.isEmpty(); k++) {
+                GuiSlot slot = guiSlot(k);
+                if (slot.hasItem() == (pass == 0) && slot.mayPlace(stack)) slot.safeInsert(stack);
+            }
+        }
+        return stack.getCount() != before;
+    }
 
-        private GuiSlot(GuiMenu menu, Container container, int index, int x, int y, int element,
-                        GuiElement.SlotView view) {
+    public static final class GuiSlot extends Slot {
+        private final GuiMenu menu;
+        private final GuiLayout.SlotDef def;
+
+        private GuiSlot(GuiMenu menu, Container container, int index, int x, int y, GuiLayout.SlotDef def) {
             super(container, index, x, y);
             this.menu = menu;
-            this.element = element;
-            this.view = view;
+            this.def = def;
+        }
+
+        public boolean display() {
+            return def.display();
+        }
+
+        public boolean framed(boolean byDefault) {
+            return isActive() && def.rules().background().orElse(byDefault);
+        }
+
+        public int capacity(ItemStack stack) {
+            return Math.max(1, Math.min(getMaxStackSize(), stack.getMaxStackSize()));
         }
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            if (view.mode() == GuiElement.SlotMode.OUTPUT || !menu.isVisible(element)) return false;
-            return view.itemCondition().isEmpty()
-                || view.itemCondition().get().test(new ItemCtx(stack, menu.player.level(), menu.player));
+            if (def.rules().mode() != GuiElement.SlotMode.INPUT || !isActive()) return false;
+            Optional<ItemCondition> condition = def.rules().itemCondition();
+            return condition.isEmpty() || condition.get().test(new ItemCtx(stack, menu.player.level(), menu.player));
         }
 
         @Override
         public boolean mayPickup(Player picker) {
-            return menu.isVisible(element);
+            return !def.display() && isActive();
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return def.rules().maxStack().orElseGet(super::getMaxStackSize);
         }
 
         @Override
         public boolean isActive() {
-            return menu.isVisible(element);
+            return menu.isVisible(def.element());
         }
     }
 }

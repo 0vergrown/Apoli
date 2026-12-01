@@ -84,6 +84,7 @@
     "item.ServerPlayerKeepInventoryMixin",
     "flag.ServerPlayerInstantRespawnMixin",
     "item.SlotConjuredMixin",
+    "item.SlotPositionAccessor",
     "label.ChatTypeNameMixin",
     "label.PlayerDisplayNameMixin",
     "label.ServerPlayerTabNameMixin",
