@@ -7,8 +7,10 @@ import dev.overgrown.apoli.data.ItemSlot;
 import dev.overgrown.apoli.data.NbtPathValue;
 import dev.overgrown.apoli.data.NbtSources;
 import dev.overgrown.apoli.data.SlotStacks;
+import dev.overgrown.apoli.gui.GuiTokens;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
+import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.NightVisionPower;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -54,6 +56,14 @@ public final class ExprVars {
         ResolvedVar prefixed = resolvePrefixed(name);
         if (prefixed != null) return prefixed;
         if (name.indexOf(':') < 0) return null;
+        if (GuiTokens.named(name, GuiTokens.SLIDER_PREFIX)) {
+            String slider = name.substring(GuiTokens.SLIDER_PREFIX.length());
+            return new ResolvedVar((e, c, l, v) -> GuiPower.openSlider(e, slider), false);
+        }
+        if (GuiTokens.named(name, GuiTokens.TEXT_PREFIX)) {
+            String textBox = name.substring(GuiTokens.TEXT_PREFIX.length());
+            return new ResolvedVar((e, c, l, v) -> GuiPower.openTextNumber(e, textBox), false);
+        }
         ResourceLocation literal = ResourceLocation.tryParse(name);
         ResolvedVar bound = resolveBound(name, "_max", true, literal);
         if (bound != null) return bound;
