@@ -1,50 +1,58 @@
 package dev.overgrown.apoli.gui;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.EntityCondition;
+import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.ExtraCodecs;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
-public record GuiPlacement(int x, int y, GuiAnchor anchor, int width, int height, int guiScaleLock,
-                           Optional<EntityCondition> condition) {
+public record GuiPlacement(Expression x, Expression y, GuiAnchor anchor, Expression width, Expression height,
+                           int guiScaleLock, Optional<EntityCondition> condition, List<Component> tooltip) {
+
+    private static final Expression ZERO = Expression.constant(0);
+
+    private static final Codec<List<Component>> LINES = Codec.either(TextComponent.CODEC.listOf(), TextComponent.CODEC)
+        .xmap(either -> either.map(Function.identity(), List::of), Either::left);
 
     public static MapCodec<GuiPlacement> mapCodec(int defaultWidth, int defaultHeight) {
         return RecordCodecBuilder.mapCodec(i -> i.group(
-            Codec.INT.optionalFieldOf("x", 0).forGetter(GuiPlacement::x),
-            Codec.INT.optionalFieldOf("y", 0).forGetter(GuiPlacement::y),
+            LoggedOptionalField.of("x", Expression.INT_OR_EXPR, ZERO).forGetter(GuiPlacement::x),
+            LoggedOptionalField.of("y", Expression.INT_OR_EXPR, ZERO).forGetter(GuiPlacement::y),
             LoggedOptionalField.of("anchor", GuiAnchor.CODEC, GuiAnchor.TOP_LEFT).forGetter(GuiPlacement::anchor),
-            LoggedOptionalField.of("width", ExtraCodecs.POSITIVE_INT, defaultWidth).forGetter(GuiPlacement::width),
-            LoggedOptionalField.of("height", ExtraCodecs.POSITIVE_INT, defaultHeight).forGetter(GuiPlacement::height),
+            LoggedOptionalField.of("width", Expression.INT_OR_EXPR, Expression.constant(defaultWidth))
+                .forGetter(GuiPlacement::width),
+            LoggedOptionalField.of("height", Expression.INT_OR_EXPR, Expression.constant(defaultHeight))
+                .forGetter(GuiPlacement::height),
             LoggedOptionalField.of("gui_scale_lock", ExtraCodecs.NON_NEGATIVE_INT, 0).forGetter(GuiPlacement::guiScaleLock),
-            LoggedOptionalField.strict("condition", EntityCondition.CODEC).forGetter(GuiPlacement::condition)
+            LoggedOptionalField.strict("condition", EntityCondition.CODEC).forGetter(GuiPlacement::condition),
+            LoggedOptionalField.of("tooltip", LINES, List.of()).forGetter(GuiPlacement::tooltip)
         ).apply(i, GuiPlacement::new));
     }
 
-    public int anchorX(int boxWidth) {
-        return anchor.x(boxWidth);
+    public GuiPlacement sized(int width, int height) {
+        return new GuiPlacement(x, y, anchor, Expression.constant(width), Expression.constant(height), guiScaleLock,
+            condition, tooltip);
     }
 
-    public int anchorY(int boxHeight) {
-        return anchor.y(boxHeight);
+    public GuiBox box(GuiValues values) {
+        return new GuiBox(values.round(x), values.round(y), anchor, Math.max(0, values.round(width)),
+            Math.max(0, values.round(height)), guiScaleLock);
     }
 
-    public int left(int boxWidth) {
-        return anchor.x(boxWidth) - anchor.x(width) + x;
-    }
-
-    public int top(int boxHeight) {
-        return anchor.y(boxHeight) - anchor.y(height) + y;
-    }
-
-    public int offsetX() {
-        return x - anchor.x(width);
-    }
-
-    public int offsetY() {
-        return y - anchor.y(height);
+    public void expressions(Consumer<Expression> out) {
+        out.accept(x);
+        out.accept(y);
+        out.accept(width);
+        out.accept(height);
     }
 }

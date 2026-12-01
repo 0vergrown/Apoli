@@ -3,7 +3,9 @@ package dev.overgrown.apoli.gui;
 import dev.overgrown.apoli.Apoli;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.MenuConstructor;
 import net.minecraft.world.inventory.MenuType;
@@ -27,6 +29,21 @@ public final class ApoliMenus {
 
     public static void register(IEventBus modBus) {
         MENUS.register(modBus);
+    }
+
+    public static void open(ServerPlayer player, MenuProvider provider) {
+        open(player, () -> player.openMenu(provider));
+    }
+
+    public static void open(ServerPlayer player, Runnable opener) {
+        if (player.containerMenu instanceof GuiMenu menu && menu.closing()) {
+            player.server.tell(new TickTask(player.server.getTickCount(), () -> {
+                if (player.isAlive() && !player.hasDisconnected()) open(player, opener);
+            }));
+            return;
+        }
+        if (player.containerMenu != player.inventoryMenu) player.doCloseContainer();
+        opener.run();
     }
 
     public static void openGui(ServerPlayer player, Component title, GuiOpenData data, MenuConstructor factory) {

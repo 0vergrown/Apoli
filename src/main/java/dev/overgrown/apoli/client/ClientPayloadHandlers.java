@@ -102,6 +102,10 @@ public final class ClientPayloadHandlers {
         dev.overgrown.apoli.client.possession.ClientPossession.apply(msg.possessorId(), msg.hostId());
     }
 
+    public static void onGuiState(dev.overgrown.apoli.network.payload.GuiStateS2C msg) {
+        dev.overgrown.apoli.client.gui.GuiNet.applyState(msg);
+    }
+
     public static void onForceKey(dev.overgrown.apoli.network.payload.ForceKeyS2C msg) {
         ForcedKeys.force(msg.key(), msg.duration(), msg.release());
     }
