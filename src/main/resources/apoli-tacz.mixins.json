@@ -5,7 +5,8 @@
   "plugin": "dev.overgrown.apoli.compat.TargetPresentMixinPlugin",
   "mixins": [
     "GunDataMixin",
-    "LivingEntityAimMixin"
+    "LivingEntityAimMixin",
+    "ModernKineticGunScriptAPIMixin"
   ],
   "client": [
     "CameraSetupEventMixin",

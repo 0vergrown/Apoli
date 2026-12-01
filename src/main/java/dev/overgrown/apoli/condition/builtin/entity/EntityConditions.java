@@ -175,6 +175,7 @@ public final class EntityConditions {
 
         if (ModCompat.anyGunMod()) {
             ConditionTypes.ENTITY.register(Apoli.id("aiming"), new dev.overgrown.apoli.compat.gun.condition.AimingCondition());
+            ConditionTypes.ENTITY.register(Apoli.id("reloading_gun"), new dev.overgrown.apoli.compat.gun.condition.ReloadingGunCondition());
         }
 
         ConditionTypes.ENTITY.register(
