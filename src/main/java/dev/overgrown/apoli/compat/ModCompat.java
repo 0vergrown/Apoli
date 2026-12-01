@@ -52,6 +52,8 @@ public final class ModCompat {
 
     public static final boolean POINT_BLANK = FabricLoader.getInstance().isModLoaded("pointblank");
 
+    public static final boolean EXPOSURE = FabricLoader.getInstance().isModLoaded("exposure");
+
     public static boolean anyGunMod() {
         return POINT_BLANK;
     }

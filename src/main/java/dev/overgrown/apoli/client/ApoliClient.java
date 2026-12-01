@@ -273,6 +273,10 @@ public final class ApoliClient implements ClientModInitializer {
         if (dev.overgrown.apoli.compat.ModCompat.LAMBDYNLIGHTS) {
             dev.overgrown.apoli.compat.lambdynlights.LambDynamicLightsCompat.init();
         }
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.client.PictureTemplate.register();
+            dev.overgrown.apoli.compat.exposure.client.PictureClicks.init();
+        }
         if (dev.overgrown.apoli.compat.ModCompat.EARS) {
             dev.overgrown.apoli.compat.ears.EarsCompat.init();
         }

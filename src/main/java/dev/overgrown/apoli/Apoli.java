@@ -99,6 +99,9 @@ public final class Apoli implements ModInitializer {
         if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) {
             dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.init();
         }
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.ExposureCompat.init();
+        }
         dev.overgrown.apoli.entity.ApoliEntities.register();
         dev.overgrown.apoli.gui.ApoliMenus.register();
         dev.overgrown.apoli.particle.ApoliParticles.register();
@@ -190,6 +193,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.block.RedstonePulses.clear();
             dev.overgrown.apoli.station.StationStorage.clear();
             DelayedActionQueue.clear();
+            if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.clear();
             dev.overgrown.apoli.rope.RopeManager.clear();
             dev.overgrown.apoli.power.builtin.ModifyPlayerSpawnHandler.clearCache();
             dev.overgrown.apoli.mount.MountOffsets.clearServer();
@@ -314,6 +318,26 @@ public final class Apoli implements ModInitializer {
                 context.server().execute(() ->
                     dev.overgrown.apoli.power.builtin.ActionOnMouseMovementPower.moved(
                         mover, payload.yaw(), payload.pitch()));
+            });
+
+        ServerPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.PictureClickC2S.TYPE, (payload, context) -> {
+                ServerPlayer clicker = context.player();
+                context.server().execute(() -> {
+                    if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+                        dev.overgrown.apoli.compat.exposure.PictureClickPower.click(clicker, payload.picture(), payload.x(), payload.y(), payload.button());
+                    }
+                });
+            });
+
+        ServerPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.PictureUnchangedC2S.TYPE, (payload, context) -> {
+                ServerPlayer renderer = context.player();
+                context.server().execute(() -> {
+                    if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+                        dev.overgrown.apoli.compat.exposure.PictureRequests.unchanged(renderer, payload.picture());
+                    }
+                });
             });
 
         ServerPlayNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsResponsePayload.TYPE, (payload, context) ->
@@ -548,6 +572,7 @@ public final class Apoli implements ModInitializer {
 
     private static void onServerTick(MinecraftServer server) {
         DelayedActionQueue.tick();
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.tick(server);
         dev.overgrown.apoli.keybind.HeldKeys.tickForced(server);
         dev.overgrown.apoli.rope.RopeManager.tick(server);
         dev.overgrown.apoli.entity.GrabManager.tick(server);
