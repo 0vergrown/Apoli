@@ -9,6 +9,7 @@ import dev.overgrown.apoli.data.ExprVector;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.Space;
 import dev.overgrown.apoli.network.VelocityUpdater;
+import dev.overgrown.apoli.power.builtin.VelocityImmunityPower;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
@@ -59,7 +60,7 @@ public final class AddVelocityAction implements ActionType<BiEntityCtx, AddVeloc
     public void run(Cfg cfg, BiEntityCtx ctx) {
         Entity actor = ctx.actor();
         Entity target = ctx.target();
-        if (actor == null || target == null) return;
+        if (actor == null || target == null || VelocityImmunityPower.blocks(actor, target)) return;
         Vec3 amount = cfg.vector.isPresent()
             ? cfg.vector.get().resolveVec3(actor)
             : new Vec3(cfg.x.eval(actor), cfg.y.eval(actor), cfg.z.eval(actor));
