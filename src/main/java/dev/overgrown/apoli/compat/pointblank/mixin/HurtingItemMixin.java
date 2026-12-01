@@ -3,6 +3,7 @@ package dev.overgrown.apoli.compat.pointblank.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.vicmatskiv.pointblank.item.HurtingItem;
+import dev.overgrown.apoli.compat.gun.GunConfigs;
 import dev.overgrown.apoli.compat.gun.GunHit;
 import dev.overgrown.apoli.compat.gun.GunPowers;
 import dev.overgrown.apoli.compat.pointblank.PointBlankGuns;
@@ -44,11 +45,26 @@ public abstract class HurtingItemMixin {
         GunHit.begin(PointBlankGuns.hurtingGun((Item) (Object) this, gunStack), isHeadshot, player, null);
     }
 
-    @Inject(method = "hurtEntity", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z", shift = At.Shift.AFTER))
-    private void apoli$endGunHit(LivingEntity player, EntityHitResult hit, Entity projectile, ItemStack gunStack,
-                                 CallbackInfoReturnable<Float> cir) {
+    @ModifyExpressionValue(method = "hurtEntity", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"))
+    private boolean apoli$endGunHit(boolean hurt, LivingEntity player, EntityHitResult hit, Entity projectile, ItemStack gunStack,
+                                    @Local(name = "isHeadshot") boolean isHeadshot) {
         GunHit.end();
+        if (hurt) {
+            Entity target = hit.getEntity();
+            GunPowers.onHit(player, target, PointBlankGuns.hurtingGun((Item) (Object) this, gunStack), isHeadshot,
+                target instanceof LivingEntity living && living.isDeadOrDying());
+        }
+        return hurt;
+    }
+
+    // How fast damage falls off follows the range too, or hits past the old range would do nothing.
+    @ModifyExpressionValue(method = "hurtEntity", at = @At(value = "FIELD",
+        target = "Lcom/vicmatskiv/pointblank/item/HurtingItem;maxShootingDistance:D", opcode = Opcodes.GETFIELD))
+    private double apoli$modifyRange(double distance, LivingEntity player, EntityHitResult hit, Entity projectile, ItemStack gunStack) {
+        double modified = GunPowers.modifyGun(player, PointBlankGuns.hurtingGun((Item) (Object) this, gunStack),
+            GunConfigs.ModifyGun::effectiveRange, distance);
+        return modified > 0.0 ? modified : distance;
     }
 
     @Inject(method = "handleBlockHit", at = @At("HEAD"))
