@@ -378,6 +378,14 @@ public final class Apoli {
     }
 
     @SubscribeEvent
+    public void onSetSpawn(net.neoforged.neoforge.event.entity.player.PlayerSetSpawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && dev.overgrown.apoli.power.builtin.PreventSpawnPointPower.blocks(player, event.getSpawnLevel(), event.getNewSpawn())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         Entity e = event.getEntity();
