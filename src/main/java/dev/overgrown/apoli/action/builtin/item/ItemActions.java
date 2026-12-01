@@ -17,6 +17,9 @@ public final class ItemActions {
         );
         ActionTypes.ITEM.register(Apoli.id("merge_nbt"), new MergeNbtItemAction());
         ActionTypes.ITEM.register(Apoli.id("modify"), new ModifyItemAction());
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.PicturePowers.registerItemActions();
+        }
         ActionTypes.ITEM.register(Apoli.id("store_data"), new StoreDataItemAction());
         ActionTypes.ITEM.register(Apoli.id("remove_enchantment"), new RemoveEnchantmentItemAction());
 

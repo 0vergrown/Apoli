@@ -367,6 +367,10 @@ public final class PowerTypes {
             PowerTypeRegistry.register(Apoli.id("modify_spell"), new dev.overgrown.apoli.compat.spellengine.power.ModifySpellPower());
         }
 
+        if (ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.PicturePowers.registerPowers();
+        }
+
         if (ModCompat.anyGunMod()) {
             dev.overgrown.apoli.compat.gun.GunPowers.registerPowers();
         }
