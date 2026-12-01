@@ -222,6 +222,7 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("prevent_item_pickup"), new PreventItemPickupPower());
         PowerTypeRegistry.register(Apoli.id("prevent_item_use"), new PreventItemUsePower());
         PowerTypeRegistry.register(Apoli.id("prevent_sleep"), new PreventSleepPower());
+        PowerTypeRegistry.register(Apoli.id("prevent_spawn_point"), new PreventSpawnPointPower());
         PowerTypeRegistry.register(Apoli.id("prevent_key_press"), new PreventKeyPressPower());
         PowerTypeRegistry.register(Apoli.id("prevent_sprinting"), new PreventSprintingPower());
         PowerTypeRegistry.register(Apoli.id("scale"), new ScalePower(),
