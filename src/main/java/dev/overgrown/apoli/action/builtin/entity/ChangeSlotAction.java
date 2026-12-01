@@ -71,7 +71,7 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
         runOnEntity(cfg, entity);
     }
 
-    private static SlotAccess accessFor(Entity entity, ItemSlot slot) {
+    public static SlotAccess accessFor(Entity entity, ItemSlot slot) {
         if (entity instanceof LivingEntity living) {
             net.minecraft.world.entity.EquipmentSlot equipment = switch (slot.index()) {
                 case ItemSlot.MAINHAND -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;

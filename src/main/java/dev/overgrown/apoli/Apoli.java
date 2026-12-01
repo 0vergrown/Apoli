@@ -97,6 +97,9 @@ public final class Apoli {
         if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) {
             dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.init();
         }
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+            dev.overgrown.apoli.compat.exposure.ExposureCompat.init();
+        }
         if (dev.overgrown.apoli.compat.ModCompat.TACZ) {
             dev.overgrown.apoli.compat.tacz.TaczCompat.init();
         }
@@ -498,6 +501,7 @@ public final class Apoli {
         dev.overgrown.apoli.entity.PlayerModelTypes.clear();
             dev.overgrown.apoli.tick.TickRates.clear();
         DelayedActionQueue.clear();
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.clear();
         dev.overgrown.apoli.rope.RopeManager.clear();
         dev.overgrown.apoli.power.builtin.ModifyPlayerSpawnHandler.clearCache();
         dev.overgrown.apoli.mount.MountOffsets.clearServer();
@@ -547,6 +551,7 @@ public final class Apoli {
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
         DelayedActionQueue.tick();
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.tick(event.getServer());
         CustomEffectRegistry.tick(event.getServer());
         dev.overgrown.apoli.keybind.HeldKeys.tickForced(event.getServer());
         dev.overgrown.apoli.rope.RopeManager.tick(event.getServer());

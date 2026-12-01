@@ -76,6 +76,9 @@ config="${mod_id}-fastsuite.mixins.json"
 config="${mod_id}-spellengine.mixins.json"
 
 [[mixins]]
+config="${mod_id}-exposure.mixins.json"
+
+[[mixins]]
 config="${mod_id}-pointblank.mixins.json"
 
 [[mixins]]

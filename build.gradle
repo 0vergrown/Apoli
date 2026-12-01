@@ -151,6 +151,7 @@ dependencies {
     compileOnly "maven.modrinth:spell-engine:${project.spell_engine_version}"
     compileOnly "maven.modrinth:spell-power:${project.spell_power_version}"
 
+    compileOnly "maven.modrinth:exposure:${project.exposure_version}"
     compileOnly "maven.modrinth:vics-point-blank:${project.point_blank_version}"
     compileOnly "maven.modrinth:geckolib:${project.geckolib_version}"
     compileOnly "maven.modrinth:timeless-and-classics-zero:${project.tacz_version}"
