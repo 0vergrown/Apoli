@@ -156,6 +156,7 @@ dependencies {
     compileOnly "maven.modrinth:geckolib:${project.geckolib_version}"
     compileOnly "maven.modrinth:timeless-and-classics-zero:${project.tacz_version}"
 
+    compileOnly "maven.modrinth:prometheus-api:${project.prometheus_version}"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
