@@ -158,6 +158,10 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("attached_to_rope"), new AttachedToRopeCondition());
         ConditionTypes.ENTITY.register(Apoli.id("disguised"), new DisguisedCondition());
 
+        ConditionTypes.ENTITY.register(Apoli.id("real_time"), new RealTimeCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());
+
         if (ModCompat.anyAccessory()) {
             ConditionTypes.ENTITY.register(Apoli.id("accessory_equipped_count"), new AccessoryEquippedCountCondition(),
                 AliasingOptions.builder().addTypeAlias(Apoli.id("equipped_trinket_count")).build());
