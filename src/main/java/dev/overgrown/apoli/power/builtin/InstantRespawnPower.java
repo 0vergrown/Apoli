@@ -9,9 +9,6 @@ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 
-// Skips the death screen for whoever has it, like the doImmediateRespawn gamerule but for one player. The client
-// keeps that setting per player and the server sends it on its own, so it's sent again right before each death
-// with this player's value.
 public final class InstantRespawnPower extends PowerType<EmptyCfg> {
     @Override
     public MapCodec<EmptyCfg> configCodec() {

@@ -121,6 +121,11 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
     }
 
     @Override
+    public boolean mirrorsCooldown() {
+        return true;
+    }
+
+    @Override
 
     public boolean isCooldown() {
 

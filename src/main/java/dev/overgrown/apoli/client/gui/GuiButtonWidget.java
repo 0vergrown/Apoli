@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.client.gui;
 
+import net.minecraft.client.gui.navigation.CommonInputs;
+import net.minecraft.client.gui.Font;
 import dev.overgrown.apoli.gui.GuiBox;
 import dev.overgrown.apoli.gui.GuiElement;
 import dev.overgrown.apoli.gui.GuiMenu;
@@ -57,21 +59,39 @@ public final class GuiButtonWidget extends AbstractWidget {
 
     public void draw(GuiGraphics graphics, int mouseX, int mouseY) {
         GuiBox box = menu.box(button.placement());
-        boolean hovered = isMouseOver(mouseX, mouseY);
+        Minecraft minecraft = Minecraft.getInstance();
+        boolean hovered = isMouseOver(mouseX, mouseY) || isFocused() && minecraft.getLastInputType().isKeyboard();
+        GuiElement.ButtonStyle style = button.style();
         int x = box.offsetX();
         int y = box.offsetY();
         int width = box.width();
         int height = box.height();
         screen.begin(graphics, box);
         Optional<ResourceLocation> texture = pick(hovered);
-        if (texture.isPresent()) {
-            GuiDraw.texture(graphics, texture.get(), x, y, width, height);
-        } else {
+        if (texture.isEmpty()) {
             GuiDraw.button(graphics, x, y, width, height, active, hovered || pressed);
+        } else if (style.textureWidth().isPresent() || style.textureHeight().isPresent()) {
+            int sheetWidth = style.textureWidth().orElse(width);
+            int sheetHeight = style.textureHeight().orElse(height);
+            int drawWidth = Math.min(width, sheetWidth);
+            int drawHeight = Math.min(height, sheetHeight);
+            GuiDraw.region(graphics, texture.get(), x, y, drawWidth, drawHeight, 0, 0, drawWidth, drawHeight,
+                sheetWidth, sheetHeight);
+        } else {
+            GuiDraw.texture(graphics, texture.get(), x, y, width, height);
         }
         if (button.text().isPresent()) {
-            graphics.drawCenteredString(Minecraft.getInstance().font, label, x + width / 2,
-                y + (height - 8) / 2, active ? button.textColor() : 0xA0A0A0);
+            Font font = minecraft.font;
+            int textWidth = font.width(label);
+            int textX = x + style.textX() + switch (style.textAlign()) {
+                case LEFT -> 0;
+                case CENTER -> width / 2 - textWidth / 2;
+                case RIGHT -> width - textWidth;
+            };
+            int textY = y + style.textY().orElse((height - 8) / 2);
+            int color = !active ? style.disabledTextColor()
+                : hovered || pressed ? style.hoverTextColor().orElse(button.textColor()) : button.textColor();
+            graphics.drawString(font, label, textX, textY, color, style.textShadow());
         }
         screen.end(graphics);
     }
@@ -90,6 +110,15 @@ public final class GuiButtonWidget extends AbstractWidget {
         pressed = true;
         playDownSound(Minecraft.getInstance().getSoundManager());
         screen.sendButton(ordinal, false);
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!active || !visible || !CommonInputs.selected(keyCode)) return false;
+        playDownSound(Minecraft.getInstance().getSoundManager());
+        screen.sendButton(ordinal, false);
+        screen.sendButton(ordinal, true);
         return true;
     }
 

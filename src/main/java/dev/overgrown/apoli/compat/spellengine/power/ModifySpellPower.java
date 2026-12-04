@@ -20,8 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-// Changes the cast time and cooldown (in seconds) and range (in blocks) of the holder's spells. Applied on top of what
-// Spell Engine works out, after spell haste. The client needs it too, for the cast bar and targeting.
 public final class ModifySpellPower extends PowerType<ModifySpellPower.Cfg> {
     public static final ResourceLocation CANONICAL = Apoli.id("modify_spell");
     private static final PowerTypeUsage.Handle HELD = PowerTypeUsage.handle(CANONICAL);
@@ -56,7 +54,6 @@ public final class ModifySpellPower extends PowerType<ModifySpellPower.Cfg> {
         return true;
     }
 
-    // Spell Engine asks for these a lot (every frame on the client), so they return early unless the caster has the type.
     public static float castTime(@Nullable LivingEntity caster, @Nullable Spell spell, float value) {
         if (!holds(caster) || spell == null) return value;
         return apply(caster, SpellRegistry.from(caster.level()).wrapAsHolder(spell), value, CAST_TIME);
@@ -76,21 +73,10 @@ public final class ModifySpellPower extends PowerType<ModifySpellPower.Cfg> {
     }
 
     private static float apply(LivingEntity caster, Holder<Spell> spell, float value, Function<Cfg, List<AttributeModifier>> field) {
-        List<AttributeModifier>[] mods = new List[1];
-        boolean[] merged = {false};
-        PowerLookup.forEach(caster, CANONICAL, Cfg.class, cfg -> {
-            List<AttributeModifier> m = field.apply(cfg);
-            if (m.isEmpty() || (!cfg.filter().isAny() && !cfg.filter().test(spell))) return;
-            if (mods[0] == null) {
-                mods[0] = m;
-                return;
-            }
-            if (!merged[0]) mods[0] = new ArrayList<>(mods[0]);
-            merged[0] = true;
-            mods[0].addAll(m);
-        });
-        if (mods[0] == null) return value;
-        List<AttributeModifier> list = merged[0] ? AttributeModifierHelper.ensureSorted(mods[0]) : mods[0];
-        return (float) Math.max(0, AttributeModifierHelper.apply((double) value, list, caster));
+        return (float) Math.max(0, PowerLookup.modifyResolved(caster, CANONICAL, Cfg.class, field, ModifySpellPower::casts, spell, value));
+    }
+
+    private static boolean casts(Cfg cfg, Holder<Spell> spell) {
+        return cfg.filter().isAny() || cfg.filter().test(spell);
     }
 }

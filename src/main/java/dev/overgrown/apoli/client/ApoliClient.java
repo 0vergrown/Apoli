@@ -75,6 +75,8 @@ public final class ApoliClient implements ClientModInitializer {
                 ? ClientPowerState.getCooldown(powerId)
                 : 0);
 
+        dev.overgrown.apoli.condition.builtin.entity.FpsCondition.setClientFps(() -> net.minecraft.client.Minecraft.getInstance().getFps());
+
         HeldKeys.setClientLookup((entity, key, grace) ->
             entity == net.minecraft.client.Minecraft.getInstance().player && KeyPressWatcher.isLocalHeld(key, grace));
         KeyPressWatcher.setSender(keys -> ClientPlayNetworking.send(new KeyHeldC2S(keys)));

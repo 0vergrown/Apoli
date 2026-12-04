@@ -26,8 +26,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-// Data pack textures: PNG files under data/<namespace>/textures/ are sent to every player and registered on their
-// game as <namespace>:textures/..., so powers can use them without a resource pack.
 public final class PackTextures {
     private PackTextures() {}
 
@@ -58,7 +56,6 @@ public final class PackTextures {
                 load(manager);
             }
         });
-        // Fires when a player joins and after /reload. An empty list tells the client to drop what it had.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> sendManifest(player));
         ServerTickEvents.END_SERVER_TICK.register(server -> OUTBOX.tick(server.getPlayerList().getPlayers(), generation));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

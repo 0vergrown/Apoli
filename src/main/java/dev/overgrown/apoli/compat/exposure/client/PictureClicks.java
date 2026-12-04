@@ -18,7 +18,6 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 public final class PictureClicks {
-    // The picture inside of the photograph's paper.
     private static final double BORDER = 0.0625;
     private static final double INSIDE = 0.875;
     private static final double PAPER_HEIGHT = 0.8;

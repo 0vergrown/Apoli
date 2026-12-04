@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -25,6 +26,8 @@ import net.minecraft.world.flag.FeatureFlagSet;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,12 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
-// Client side of data pack assets. Files are cached under their hash, so each is downloaded once. When every file of
-// the server's list is there, they're offered to the game as an always-on resource pack and resources reload.
-//
-// Reloading is the slow part, so it only happens when the set of files changes. The pack stays loaded after the
-// player leaves and is remembered on disk, so the next game start loads it with everything else.
 @Environment(EnvType.CLIENT)
 public final class ClientPackAssets {
     private ClientPackAssets() {}
@@ -65,38 +64,32 @@ public final class ClientPackAssets {
     private static List<AssetNetwork.Listed> pending = List.of();
     private static String pendingHash = "";
     private static final Map<String, Incoming> INCOMING = new HashMap<>();
-    // The files of the pack the game is using now, or null when there is none.
     private static volatile Map<ResourceLocation, Path> active;
     private static String activeHash = "";
-    // Whether that pack replaces files of another pack. Such a pack must not outlive the server it came from.
     private static boolean activeOverrides;
     private static boolean restored;
-    // A pack that made a resource reload fail. It isn't applied again this game session.
     private static String rejectedHash = "";
-    // Ticks since joining while waiting for the server's list; -1 when not waiting.
     private static int waitingForList = -1;
+    private static int manifestToken;
     private static final int LIST_TIMEOUT_TICKS = 200;
 
     public static void init() {
         restore();
         ClientPlayNetworking.registerGlobalReceiver(AssetNetwork.Manifest.TYPE, (manifest, context) -> onManifestPart(manifest));
         ClientPlayNetworking.registerGlobalReceiver(AssetNetwork.Chunk.TYPE, (chunk, context) -> onChunk(chunk));
-        // The pack is kept when the player leaves; only a download in progress stops.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             generation = -1;
+            manifestToken++;
             arriving = new ArrayList<>();
             pending = List.of();
             INCOMING.clear();
             waitingForList = -1;
         }));
-        // A server without Apoli sends no list. A pack that replaces other packs' files must not follow the player
-        // there, so it's dropped when no list has arrived a few seconds after joining.
-        // Set right away, not through client.execute: that would run after the list when it's already queued.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> waitingForList = 0);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (waitingForList >= 0 && ++waitingForList > LIST_TIMEOUT_TICKS) {
                 waitingForList = -1;
-                if (active != null && activeOverrides) {
+                if (active != null && overridesOthers(active)) {
                     Apoli.LOGGER.info("[Apoli] This server sends no data pack assets; removing the pack from the previous server.");
                     apply(null, "", false, null);
                 }
@@ -104,8 +97,6 @@ public final class ClientPackAssets {
         });
     }
 
-    // Called when a resource reload fails. The pack is always on, so the game can't drop it by itself: drop it here
-    // and don't take it again.
     public static void onReloadFailed() {
         if (active == null) return;
         Apoli.LOGGER.error("[Apoli] Resources failed to reload with the server's data pack assets loaded; the pack was removed.");
@@ -116,7 +107,6 @@ public final class ClientPackAssets {
         remember(null);
     }
 
-    // The always-on resource pack made of the downloaded files, or null. Called on every pack scan.
     @Nullable
     public static Pack profile() {
         restore();
@@ -143,7 +133,6 @@ public final class ClientPackAssets {
         return cacheDir().resolve(hash);
     }
 
-    // Brings back the pack that was loaded when the game last closed, so it loads with the rest at startup.
     private static synchronized void restore() {
         if (restored) return;
         restored = true;
@@ -158,7 +147,6 @@ public final class ClientPackAssets {
                 if (tab < 0) return;
                 String path = line.substring(0, tab);
                 String hash = line.substring(tab + 1);
-                // A missing file means the cache was cleared: start without the pack and let the server send it again.
                 if (!PackAssets.valid(path) || !PackTextures.hex40(hash) || !Files.isRegularFile(cacheFile(hash))) return;
                 ResourceLocation id = id(path);
                 if (id != null) files.put(id, cacheFile(hash));
@@ -213,11 +201,11 @@ public final class ClientPackAssets {
     private static void onManifest(int newGeneration, String packHash, List<AssetNetwork.Listed> files) {
         waitingForList = -1;
         generation = newGeneration;
+        manifestToken++;
         INCOMING.clear();
         pending = List.of();
         if (files.isEmpty()) {
-            // A pack left over from another server stays unless it replaces other packs' files.
-            if (active != null && activeOverrides) apply(null, "", false, null);
+            if (active != null && overridesOthers(active)) apply(null, "", false, null);
             return;
         }
         long total = 0;
@@ -229,7 +217,83 @@ public final class ClientPackAssets {
                 return;
             }
         }
-        if (!PackTextures.hex40(packHash) || packHash.equals(activeHash)) return;
+        if (!PackTextures.hex40(packHash)) return;
+        ResourceManager manager = Minecraft.getInstance().getResourceManager();
+        int token = ++manifestToken;
+        CompletableFuture.supplyAsync(() -> findInstalled(manager, files), Util.backgroundExecutor())
+            .handleAsync((installed, error) -> {
+                if (token == manifestToken) accept(files, packHash, installed == null ? Set.of() : installed);
+                return null;
+            }, Minecraft.getInstance());
+    }
+
+    private static Set<String> findInstalled(ResourceManager manager, List<AssetNetwork.Listed> files) {
+        Set<String> same = new HashSet<>();
+        for (AssetNetwork.Listed f : files) {
+            Resource top = topElsewhere(manager, f.path());
+            if (top != null && sameBytes(top, f)) same.add(f.path());
+        }
+        if (same.isEmpty()) return same;
+        Set<String> listed = new HashSet<>(files.size() * 2);
+        for (AssetNetwork.Listed f : files) listed.add(f.path());
+        for (AssetNetwork.Listed f : files) {
+            String path = f.path();
+            if (!path.endsWith(".mcmeta") || !same.contains(path)) continue;
+            String base = path.substring(0, path.length() - ".mcmeta".length());
+            if (listed.contains(base) && !same.contains(base)) same.remove(path);
+        }
+        return same;
+    }
+
+    private static @Nullable Resource topElsewhere(ResourceManager manager, String path) {
+        ResourceLocation id = id(path);
+        if (id == null) return null;
+        try {
+            List<Resource> stack = manager.getResourceStack(id);
+            for (int i = stack.size() - 1; i >= 0; i--) {
+                Resource resource = stack.get(i);
+                if (!PACK_NAME.equals(resource.sourcePackId())) return resource;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
+    }
+
+    private static boolean sameBytes(Resource resource, AssetNetwork.Listed f) {
+        try (InputStream in = resource.open()) {
+            byte[] data = in.readNBytes(f.size() + 1);
+            return data.length == f.size() && PackTextures.sha1(data).equals(f.hash());
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static void accept(List<AssetNetwork.Listed> all, String packHash, Set<String> installed) {
+        if (installed.isEmpty()) {
+            accept(all, packHash);
+            return;
+        }
+        Apoli.LOGGER.info("[Apoli] {} of {} data pack asset file(s) are already installed by a mod or resource pack and are not downloaded.",
+            installed.size(), all.size());
+        List<AssetNetwork.Listed> files = new ArrayList<>(all.size() - installed.size());
+        for (AssetNetwork.Listed f : all) {
+            if (!installed.contains(f.path())) files.add(f);
+        }
+        if (files.isEmpty()) {
+            if (active != null && overridesOthers(active)) apply(null, "", false, null);
+            return;
+        }
+        accept(files, listHash(files));
+    }
+
+    private static String listHash(List<AssetNetwork.Listed> files) {
+        StringBuilder all = new StringBuilder();
+        for (AssetNetwork.Listed f : files) all.append(f.path()).append('\0').append(f.hash()).append('\n');
+        return PackTextures.sha1(all.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void accept(List<AssetNetwork.Listed> files, String packHash) {
+        if (packHash.equals(activeHash)) return;
         if (packHash.equals(rejectedHash)) {
             Apoli.LOGGER.warn("[Apoli] The server's data pack assets broke a resource reload earlier and are not applied again until the game restarts.");
             return;
@@ -243,9 +307,7 @@ public final class ClientPackAssets {
             try {
                 if (Files.isRegularFile(file) && Files.size(file) == f.size()) continue;
             } catch (IOException ignored) {
-                // Treated as missing.
             }
-            // Two paths can share one file; it's only downloaded once.
             if (requestedHashes.add(f.hash())) {
                 INCOMING.put(f.path(), new Incoming(f));
                 missing.add(f.path());
@@ -268,7 +330,6 @@ public final class ClientPackAssets {
         if (incoming == null) return;
         byte[] slice = chunk.data();
         if (incoming.data == null) incoming.data = new byte[incoming.listed.size()];
-        // Chunks arrive in order; anything else means the two sides disagree, so the download is abandoned.
         if (chunk.offset() != incoming.received || slice.length > incoming.data.length - incoming.received) {
             abandon("out of order");
             return;
@@ -311,8 +372,6 @@ public final class ClientPackAssets {
         apply(files, hash, overridesOthers(files), list);
     }
 
-    // Whether the pack changes anything that exists without it: a file another pack has, or a language file
-    // (every pack's translations are merged, so any language file can change any text).
     private static boolean overridesOthers(Map<ResourceLocation, Path> files) {
         ResourceManager manager = Minecraft.getInstance().getResourceManager();
         for (ResourceLocation id : files.keySet()) {
@@ -330,14 +389,11 @@ public final class ClientPackAssets {
         active = files;
         activeHash = hash;
         activeOverrides = overrides;
-        // Forget the old pack now; the new one is only remembered once it has loaded without errors.
         remember(null);
         Apoli.LOGGER.info("[Apoli] {} data pack assets; reloading resources.", files == null ? "Removing" : "Applying " + files.size());
         reloadUntilApplied(hash, list, 2);
     }
 
-    // Reloads resources and remembers the pack once that finished without errors. If another reload was already
-    // running it finished without this change, so the check is repeated after one more reload.
     private static void reloadUntilApplied(String hash, @Nullable List<AssetNetwork.Listed> list, int attempts) {
         Minecraft client = Minecraft.getInstance();
         client.reloadResourcePacks().thenRun(() -> client.execute(() -> {

@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.data;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.util.KnownMotion;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -36,10 +37,10 @@ public enum Space implements StringRepresentable {
             case LOCAL -> { forward = entity.getLookAngle(); normalize = false; }
             case LOCAL_HORIZONTAL -> { forward = horizontal(entity.getLookAngle()); normalize = false; }
             case LOCAL_HORIZONTAL_NORMALIZED -> { return rotateByYaw(input, entity.getYRot()); }
-            case VELOCITY -> { forward = entity.getDeltaMovement(); normalize = false; }
-            case VELOCITY_NORMALIZED -> { forward = entity.getDeltaMovement(); normalize = true; }
-            case VELOCITY_HORIZONTAL -> { forward = horizontal(entity.getDeltaMovement()); normalize = false; }
-            case VELOCITY_HORIZONTAL_NORMALIZED -> { forward = horizontal(entity.getDeltaMovement()); normalize = true; }
+            case VELOCITY -> { forward = KnownMotion.of(entity); normalize = false; }
+            case VELOCITY_NORMALIZED -> { forward = KnownMotion.of(entity); normalize = true; }
+            case VELOCITY_HORIZONTAL -> { forward = horizontal(KnownMotion.of(entity)); normalize = false; }
+            case VELOCITY_HORIZONTAL_NORMALIZED -> { forward = horizontal(KnownMotion.of(entity)); normalize = true; }
             default -> { return input; }
         }
         return transformVectorToBase(forward, input, entity.getYRot(), normalize);

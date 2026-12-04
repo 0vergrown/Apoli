@@ -271,15 +271,16 @@ public final class GuiMenu extends AbstractContainerMenu {
     }
 
     private void sendState() {
-        Map<Integer, Double> changed = new HashMap<>();
-        double[] now = layout.evaluate(owner);
-        for (int k = 0; k < now.length; k++) {
-            if (now[k] == values[k]) continue;
-            values[k] = now[k];
-            changed.put(k, now[k]);
+        Map<Integer, Double> changed = null;
+        for (int k = 0; k < values.length; k++) {
+            double now = layout.value(k, owner);
+            if (now == values[k]) continue;
+            values[k] = now;
+            if (changed == null) changed = new HashMap<>();
+            changed.put(k, now);
         }
-        if (changed.isEmpty() && staleTexts.isEmpty()) return;
-        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed, Map.copyOf(staleTexts)));
+        if (changed == null && staleTexts.isEmpty()) return;
+        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed == null ? Map.of() : changed, Map.copyOf(staleTexts)));
         staleTexts.clear();
     }
 

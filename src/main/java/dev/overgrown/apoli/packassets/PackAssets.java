@@ -30,9 +30,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-// Data pack assets: the assets/ folder of every data pack in the world's datapacks folder is sent to players and
-// loaded on their game as a resource pack. This reloads the player's resources, so unlike data pack textures it also
-// covers models, sounds, fonts, language files and animated textures.
 public final class PackAssets {
     private PackAssets() {}
 
@@ -45,7 +42,6 @@ public final class PackAssets {
     private static volatile Map<String, Stored> stored = Map.of();
     private static volatile String packHash = "";
     private static volatile int generation;
-    // Set when data packs reload; the files are read again the next time a list is sent.
     private static volatile boolean stale = true;
     private static volatile long storedBytes;
     private static final Outbox<String> OUTBOX = new Outbox<>("data pack assets", AssetNetwork.Chunk::new);
@@ -65,7 +61,6 @@ public final class PackAssets {
                 stale = true;
             }
         });
-        // Fires when a player joins and after /reload. An empty list tells the client to drop what it had.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> sendManifest(player));
         ServerTickEvents.END_SERVER_TICK.register(server -> OUTBOX.tick(server.getPlayerList().getPlayers(), generation));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -84,7 +79,6 @@ public final class PackAssets {
     private static void load(MinecraftServer server) {
         Map<String, Stored> found = new TreeMap<>();
         Path packs = server.getWorldPath(LevelResource.DATAPACK_DIR);
-        // Later packs win, as they do for data.
         for (Pack pack : PackAssetsConfig.get().dataPackAssets()
             ? server.getPackRepository().getSelectedPacks() : List.<Pack>of()) {
             String name = pack.getId();
@@ -152,7 +146,6 @@ public final class PackAssets {
         }
     }
 
-    // path is <namespace>/<path inside the namespace>, both made of characters an ID allows.
     public static boolean valid(String path) {
         int slash = path.indexOf('/');
         return slash > 0 && slash < path.length() - 1 && path.length() <= AssetNetwork.MAX_PATH
