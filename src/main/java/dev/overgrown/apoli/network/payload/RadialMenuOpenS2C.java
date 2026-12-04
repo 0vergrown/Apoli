@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, List<Entry> entries) implements CustomPacketPayload {
+public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, List<Entry> entries, boolean closeable) implements CustomPacketPayload {
 
     public record Entry(
         ItemStack item,
@@ -43,6 +43,7 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
     private static void write(RegistryFriendlyByteBuf buf, RadialMenuOpenS2C payload) {
         buf.writeVarInt(payload.nonce);
         buf.writeOptional(payload.sprite, (b, v) -> b.writeResourceLocation(v));
+        buf.writeBoolean(payload.closeable);
         buf.writeVarInt(payload.entries.size());
         for (Entry e : payload.entries) {
             ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, e.item);
@@ -73,6 +74,7 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
     private static RadialMenuOpenS2C read(RegistryFriendlyByteBuf buf) {
         int nonce = buf.readVarInt();
         Optional<ResourceLocation> sprite = buf.readOptional(b -> b.readResourceLocation());
+        boolean closeable = buf.readBoolean();
         int n = buf.readVarInt();
         List<Entry> entries = new ArrayList<>(Math.min(n, 256));
         for (int i = 0; i < n; i++) {
@@ -99,7 +101,7 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
                 tooltip, distance, velocity, buttonWidth, buttonHeight, iconWidth, iconHeight, itemWidth, itemHeight,
                 offsetX, offsetY, angle));
         }
-        return new RadialMenuOpenS2C(nonce, sprite, entries);
+        return new RadialMenuOpenS2C(nonce, sprite, entries, closeable);
     }
 
     @Override
