@@ -9,8 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.UUID;
 
-// The server added rounds to the Point Blank gun in the player's hand. Point Blank's client keeps its own count and
-// would only notice a few seconds later.
 public record GunAmmoS2C(UUID gun, int added) {
     public static final ResourceLocation CHANNEL = Apoli.id("gun_ammo");
 

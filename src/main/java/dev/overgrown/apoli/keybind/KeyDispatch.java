@@ -41,18 +41,19 @@ public final class KeyDispatch {
         if (key == null || key.isEmpty()) return;
         if (!release && PreventKeyPressPower.blocksForcedKeys(entity, key)) return;
 
-        if (entity instanceof ServerPlayer player) {
-            ApoliNetwork.sendForceKey(player, new ForceKeyS2C(key, Math.max(1, duration), release));
+        boolean client = clientDriven(entity);
+        if (client) {
+            ApoliNetwork.sendForceKey((ServerPlayer) entity, new ForceKeyS2C(key, Math.max(1, duration), release));
         }
 
         if (release) {
             HeldKeys.release(entity.getUUID(), key);
-            if (!(entity instanceof ServerPlayer)) releaseKey(entity, key);
+            if (!client) releaseKey(entity, key);
             return;
         }
 
         HeldKeys.force(entity.getUUID(), key, Math.max(1, duration));
-        if (!(entity instanceof ServerPlayer)) press(entity, key);
+        if (!client) press(entity, key);
     }
 
     public static void releaseExpired(MinecraftServer server, UUID entityId, String key) {
@@ -63,7 +64,7 @@ public final class KeyDispatch {
             active.forget(entityId);
             return;
         }
-        if (entity instanceof ServerPlayer) return;
+        if (clientDriven(entity)) return;
         releaseKey(entity, key);
     }
 
@@ -95,8 +96,12 @@ public final class KeyDispatch {
             ? active : null;
     }
 
+    private static boolean clientDriven(Entity entity) {
+        return entity instanceof ServerPlayer && !dev.overgrown.apoli.compat.FakePlayers.isBot(entity);
+    }
+
     public static void tickForcedNonPlayer(Entity entity) {
-        if (entity instanceof ServerPlayer) return;
+        if (clientDriven(entity)) return;
         Set<String> forced = HeldKeys.forcedKeys(entity.getUUID());
         if (forced.isEmpty()) return;
         for (String key : forced) dispatch(entity, key, true);

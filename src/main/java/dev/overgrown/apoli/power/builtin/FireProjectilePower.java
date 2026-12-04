@@ -338,6 +338,11 @@ public final class FireProjectilePower extends PowerType<FireProjectilePower.Con
     }
 
     @Override
+    public boolean mirrorsCooldown() {
+        return true;
+    }
+
+    @Override
 
     public boolean isCooldown() {
 
@@ -520,6 +525,10 @@ public final class FireProjectilePower extends PowerType<FireProjectilePower.Con
             merged.merge(nbt.tag());
             projectile.load(merged);
         });
+        if (projectile instanceof dev.overgrown.apoli.entity.FireworkFlight rocket
+            && p.tag().map(nbt -> !nbt.tag().contains("LifeTime")).orElse(true)) {
+            rocket.apoli$defaultFlight(level.random);
+        }
 
         level.addFreshEntity(projectile);
 

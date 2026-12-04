@@ -15,8 +15,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// apoli:see_invisible. Vanilla draws an invisible entity the viewer may see at a fixed alpha; this uses the power's
-// opacity instead.
 @Mixin(LivingEntityRenderer.class)
 @Environment(EnvType.CLIENT)
 public abstract class LivingEntityRendererSeeInvisibleMixin {
@@ -41,7 +39,6 @@ public abstract class LivingEntityRendererSeeInvisibleMixin {
         float wanted = apoli$seeAlpha;
         apoli$seeAlpha = -1.0F;
         if (wanted < 0.0F || alpha > VANILLA_SEE_THROUGH + 0.0001F) return alpha;
-        // Scaled rather than replaced, so a model_color alpha still applies.
         return Math.min(1.0F, alpha / VANILLA_SEE_THROUGH * wanted);
     }
 }

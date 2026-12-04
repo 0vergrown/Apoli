@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.mixin.possession;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.overgrown.apoli.entity.possession.Possession;
 import dev.overgrown.apoli.entity.possession.PossessionManager;
 import net.minecraft.tags.DamageTypeTags;
@@ -23,7 +24,7 @@ public abstract class PlayerPossessionMixin {
         Player self = (Player) (Object) this;
         Entity host = Possession.hostOf(self);
         if (host == null || self.level().isClientSide() || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        if (source.getEntity() != host) host.hurt(source, amount);
+        if (!(host instanceof Player) && source.getEntity() != host) host.hurt(source, amount);
         cir.setReturnValue(false);
     }
 
@@ -32,7 +33,7 @@ public abstract class PlayerPossessionMixin {
         Player self = (Player) (Object) this;
         Entity host = Possession.hostOf(self);
         if (host == null) return;
-        if (target == host) {
+        if (target == host || host instanceof Player) {
             ci.cancel();
             return;
         }
@@ -48,8 +49,14 @@ public abstract class PlayerPossessionMixin {
 
     @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
     private void apoli$leaveOwnHostAlone(Entity target, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
-        if (target != null && target == Possession.hostOf((Player) (Object) this)) {
+        Entity host = Possession.hostOf((Player) (Object) this);
+        if (host != null && (target == host || host instanceof Player)) {
             cir.setReturnValue(InteractionResult.PASS);
         }
+    }
+
+    @ModifyReturnValue(method = "wantsToStopRiding", at = @At("RETURN"))
+    private boolean apoli$keepWatching(boolean original) {
+        return original && !(Possession.hostOf((Player) (Object) this) instanceof Player);
     }
 }

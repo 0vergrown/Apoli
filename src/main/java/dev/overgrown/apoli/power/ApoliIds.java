@@ -101,6 +101,7 @@ public final class ApoliIds {
     public static final ResourceLocation PREVENT_LEVEL_EVENT = Apoli.id("prevent_level_event");
     public static final ResourceLocation ACTION_ON_ADVANCEMENT = Apoli.id("action_on_advancement");
     public static final ResourceLocation PREVENT_BEE_ANGER = Apoli.id("prevent_bee_anger");
+    public static final ResourceLocation MOBS_IGNORE = Apoli.id("mobs_ignore");
     public static final ResourceLocation GUI = Apoli.id("gui");
 
     private ApoliIds() {}

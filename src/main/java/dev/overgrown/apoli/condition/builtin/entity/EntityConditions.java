@@ -159,6 +159,7 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("disguised"), new DisguisedCondition());
 
         ConditionTypes.ENTITY.register(Apoli.id("real_time"), new RealTimeCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("fire_type"), new FireTypeCondition());
         ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());
         ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());
 

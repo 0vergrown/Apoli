@@ -7,8 +7,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-// Data pack assets on the wire: the server lists its files, the client asks for the ones it lacks, and the server
-// sends them in chunks.
 public final class AssetNetwork {
     private AssetNetwork() {}
 
@@ -19,11 +17,8 @@ public final class AssetNetwork {
     public static final int MANIFEST_BATCH = 1000;
     public static final int REQUEST_BATCH = 60;
 
-    // One file: its path under assets/, the SHA-1 of its contents and its size in bytes.
     public record Listed(String path, String hash, int size) {}
 
-    // packHash names the whole set, so a client that already has it does nothing. first starts a new list and last
-    // completes it.
     public record Manifest(int generation, String packHash, boolean first, boolean last, List<Listed> files) {
         public void write(FriendlyByteBuf buf) {
             buf.writeVarInt(generation);
@@ -70,7 +65,6 @@ public final class AssetNetwork {
         }
     }
 
-    // data is the slice of the file that starts at offset.
     public record Chunk(int generation, String path, int offset, byte[] data) {
         public void write(FriendlyByteBuf buf) {
             buf.writeVarInt(generation);

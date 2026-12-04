@@ -1,0 +1,29 @@
+package dev.overgrown.apoli.compat.fire;
+
+import dev.overgrown.apoli.compat.ModCompat;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
+
+public final class FireTypes {
+    public static final ResourceLocation FIRE = new ResourceLocation("fire");
+    static final String DEFAULT = "minecraft:";
+
+    private FireTypes() {}
+
+    public static String key(ResourceLocation type) {
+        return type.equals(FIRE) ? DEFAULT : type.toString();
+    }
+
+    public static String current(Entity entity) {
+        return ModCompat.SOUL_FIRE_D ? SoulFireTypes.current(entity) : DEFAULT;
+    }
+
+    public static void ignite(Entity entity, int seconds, @Nullable ResourceLocation type) {
+        if (type != null && ModCompat.SOUL_FIRE_D && !entity.level().isClientSide()) {
+            SoulFireTypes.ignite(entity, seconds, type);
+        } else {
+            entity.setSecondsOnFire(seconds);
+        }
+    }
+}

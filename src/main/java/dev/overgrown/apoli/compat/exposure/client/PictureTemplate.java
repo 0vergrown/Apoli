@@ -20,6 +20,8 @@ import io.github.mortuusars.exposure.world.camera.capture.CaptureParameters;
 import io.github.mortuusars.exposure.world.level.storage.ExposureData;
 import io.github.mortuusars.exposure.world.level.storage.RequestedExposureStatus;
 import io.github.mortuusars.exposure.world.level.storage.RequestedPalettedExposure;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
@@ -29,8 +31,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 public final class PictureTemplate implements CaptureTemplate {
     private static final double NEAR = 8.0;
@@ -61,7 +61,7 @@ public final class PictureTemplate implements CaptureTemplate {
             ? new PictureView(new Vec3(tag.getDouble("x"), tag.getDouble("y"), tag.getDouble("z")), tag.getFloat("yaw"),
                 tag.getFloat("pitch"))
             : null;
-        Set<Integer> hidden = Arrays.stream(tag.getIntArray("hidden")).boxed().collect(Collectors.toSet());
+        IntSet hidden = new IntOpenHashSet(tag.getIntArray("hidden"));
 
         Holder<ColorPalette> palette = getColorPalette(parameters);
         return Capture.of(Capture.screenshot(),
@@ -101,13 +101,13 @@ public final class PictureTemplate implements CaptureTemplate {
 
     private static final class ViewAction implements CaptureAction {
         private final @Nullable PictureView view;
-        private final Set<Integer> hidden;
+        private final IntSet hidden;
         private final boolean update;
         private int ticks;
         private int drawInterval = 1;
         private final PictureDraw draw = new PictureDraw();
 
-        private ViewAction(@Nullable PictureView view, Set<Integer> hidden, boolean update) {
+        private ViewAction(@Nullable PictureView view, IntSet hidden, boolean update) {
             this.view = view;
             this.hidden = hidden;
             this.update = update;
@@ -122,7 +122,6 @@ public final class PictureTemplate implements CaptureTemplate {
             return distance <= NEAR ? NEAR_TICKS : FAR_TICKS;
         }
 
-        // Draws the view first, so the terrain in it has time to load. An update was drawn before, so it needs less.
         @Override
         public void delayTick(int left) {
             if (ticks++ % drawInterval != 0) return;

@@ -29,6 +29,22 @@ public final class PowerResources {
         return clientCooldowns.remaining(holder.rawOwner(), powerId);
     }
 
+    public static void resendCooldowns(net.minecraft.server.level.ServerPlayer player) {
+        PowerContainer container = PowerContainer.of(player);
+        if (container == null || container.isEmpty()) return;
+        for (ResourceLocation powerId : container.allPowers()) {
+            Power loaded = ApoliPowers.get(powerId);
+            if (loaded == null) continue;
+            PowerType<?> type = PowerTypeRegistry.get(loaded.typeId());
+            if (type == null || !type.mirrorsCooldown()) continue;
+            OptionalDouble remaining = invokeRead(type, powerId, loaded.config(), container);
+            if (remaining.isPresent() && remaining.getAsDouble() > 0) {
+                dev.overgrown.apoli.ApoliNetwork.sendActivated(player,
+                    new dev.overgrown.apoli.network.payload.PowerActivatedS2C(powerId, (int) remaining.getAsDouble()));
+            }
+        }
+    }
+
     public static int cooldownTicks(Expression cooldown, @Nullable PowerContainer holder) {
         if (cooldown == null) return 0;
         return cooldown.evalIntWith(holder == null ? null : holder.rawOwner(), holder, 0.0);

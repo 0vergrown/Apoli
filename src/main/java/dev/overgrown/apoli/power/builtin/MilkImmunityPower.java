@@ -49,11 +49,18 @@ public final class MilkImmunityPower extends PowerType<MilkImmunityPower.Config>
     }
 
     public static Map<MobEffect, MobEffectInstance> protectedEffects(LivingEntity entity, Map<MobEffect, MobEffectInstance> active) {
-        if (active.isEmpty() || !IN_USE.inUse()) return Map.of();
-        Map<MobEffect, MobEffectInstance> kept = new HashMap<>();
-        active.forEach((effect, instance) -> {
-            if (PowerLookup.anyActive(entity, CANONICAL, Config.class, Config::protects, effect)) kept.put(effect, instance);
-        });
-        return kept;
+        if (active.isEmpty() || !IN_USE.inUse() || !PowerLookup.holdsType(entity, CANONICAL)) return Map.of();
+        List<Config> configs = PowerLookup.active(entity, CANONICAL, Config.class);
+        if (configs.isEmpty()) return Map.of();
+        Map<MobEffect, MobEffectInstance> kept = null;
+        for (Map.Entry<MobEffect, MobEffectInstance> entry : active.entrySet()) {
+            for (int i = 0; i < configs.size(); i++) {
+                if (!configs.get(i).protects(entry.getKey())) continue;
+                if (kept == null) kept = new HashMap<>();
+                kept.put(entry.getKey(), entry.getValue());
+                break;
+            }
+        }
+        return kept == null ? Map.of() : kept;
     }
 }
