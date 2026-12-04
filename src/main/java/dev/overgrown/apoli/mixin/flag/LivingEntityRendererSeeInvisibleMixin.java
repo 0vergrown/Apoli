@@ -15,15 +15,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// apoli:see_invisible. Vanilla draws an invisible entity the viewer may see at a fixed alpha; this uses the power's
-// opacity instead.
 @Mixin(LivingEntityRenderer.class)
 @OnlyIn(Dist.CLIENT)
 public abstract class LivingEntityRendererSeeInvisibleMixin {
     private static final String RENDER = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
     private static final String RENDER_TO_BUFFER = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V";
 
-    // Vanilla's alpha for an invisible entity the viewer may see (0x26 of 0xFF).
     @Unique
     private static final int VANILLA_SEE_THROUGH = 0x26;
 
@@ -43,7 +40,6 @@ public abstract class LivingEntityRendererSeeInvisibleMixin {
         apoli$seeAlpha = -1.0F;
         int alpha = color >>> 24;
         if (wanted < 0.0F || alpha > VANILLA_SEE_THROUGH) return color;
-        // Scaled rather than replaced, so a model_color alpha still applies.
         int scaled = Math.min(255, Math.round(alpha * 255.0F / VANILLA_SEE_THROUGH * wanted));
         return scaled << 24 | (color & 0xFFFFFF);
     }

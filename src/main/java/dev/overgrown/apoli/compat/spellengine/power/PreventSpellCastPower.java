@@ -18,7 +18,6 @@ import java.util.Optional;
 public final class PreventSpellCastPower extends PowerType<PreventSpellCastPower.Cfg> {
     public static final ResourceLocation CANONICAL = Apoli.id("prevent_spell_cast");
 
-    // message: shown above the hotbar when a cast is blocked.
     public record Cfg(SpellFilter filter, Optional<Component> message) {}
 
     private static final MapCodec<Cfg> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(

@@ -29,9 +29,9 @@ public final class MilkImmunityPower extends PowerType<MilkImmunityPower.Config>
                          Optional<List<MobEffectCategory>> effectType, boolean inverted) {
         private boolean protects(Holder<MobEffect> target) {
             if (effect.isEmpty() && effects.isEmpty() && effectType.isEmpty()) return !inverted;
-            ResourceLocation id = target.unwrapKey().map(ResourceKey::location).orElse(null);
-            boolean listed = effect.isPresent() && effect.get().equals(id) || effects.contains(id)
+            boolean listed = effect.isPresent() && target.is(effect.get())
                 || effectType.isPresent() && effectType.get().contains(target.value().getCategory());
+            for (int i = 0; !listed && i < effects.size(); i++) listed = target.is(effects.get(i));
             return inverted != listed;
         }
     }
@@ -47,6 +47,7 @@ public final class MilkImmunityPower extends PowerType<MilkImmunityPower.Config>
     }
 
     public static boolean protects(LivingEntity entity, Holder<MobEffect> effect) {
-        return IN_USE.inUse() && PowerLookup.anyActive(entity, CANONICAL, Config.class, Config::protects, effect);
+        return IN_USE.inUse() && PowerLookup.holdsType(entity, CANONICAL)
+            && PowerLookup.anyActive(entity, CANONICAL, Config.class, Config::protects, effect);
     }
 }

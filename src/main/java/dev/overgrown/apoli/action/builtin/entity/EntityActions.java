@@ -186,11 +186,7 @@ public final class EntityActions {
             ActionTypes.ENTITY.register(Apoli.id("revive"), new ReviveAction());
         }
 
-        if (ModCompat.PROMETHEUS) {
-            ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnPrometheusFireAction());
-        } else {
-            ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnFireAction());
-        }
+        ActionTypes.ENTITY.register(Apoli.id("set_on_fire"), new SetOnFireAction());
 
         if (ModCompat.EXPOSURE) {
             dev.overgrown.apoli.compat.exposure.PicturePowers.registerActions();

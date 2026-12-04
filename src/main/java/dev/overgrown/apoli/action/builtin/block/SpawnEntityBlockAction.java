@@ -46,11 +46,12 @@ public final class SpawnEntityBlockAction implements ActionType<BlockCtx, SpawnE
             return loaded;
         });
         if (entity == null) return;
-        if (entity instanceof net.minecraft.world.entity.Mob mob) {
+        if (entity instanceof net.minecraft.world.entity.Mob mob
+            && dev.overgrown.apoli.action.builtin.entity.SpawnEntityAction.randomizes(cfg.tag)) {
             mob.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(ctx.pos()),
                 MobSpawnType.MOB_SUMMONED, null);
         }
-        serverLevel.addFreshEntity(entity);
+        if (!serverLevel.tryAddFreshEntityWithPassengers(entity)) return;
         if (cfg.entityAction.isPresent()) {
             cfg.entityAction.get().run(new EntityCtx(entity, serverLevel));
         }

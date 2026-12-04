@@ -60,12 +60,16 @@ public final class SpawnEntityAction implements ActionType<EntityCtx, SpawnEntit
             return e;
         });
         if (spawned == null) return;
-        if (spawned instanceof net.minecraft.world.entity.Mob mob) {
+        if (spawned instanceof net.minecraft.world.entity.Mob mob && randomizes(cfg.tag)) {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()),
                 MobSpawnType.MOB_SUMMONED, null);
         }
-        level.addFreshEntity(spawned);
+        if (!level.tryAddFreshEntityWithPassengers(spawned)) return;
         cfg.entityAction.ifPresent(a -> a.run(new EntityCtx(spawned, level)));
         cfg.bientityAction.ifPresent(a -> a.run(new BiEntityCtx(actor, spawned, level)));
+    }
+
+    public static boolean randomizes(Optional<Nbt> tag) {
+        return tag.isEmpty() || tag.get().tag().isEmpty();
     }
 }
