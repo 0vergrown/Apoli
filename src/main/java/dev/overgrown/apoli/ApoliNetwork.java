@@ -1,5 +1,6 @@
 package dev.overgrown.apoli;
 
+import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.network.payload.ApplyVelocityS2C;
 import dev.overgrown.apoli.network.payload.DisguiseUpdateS2C;
 import dev.overgrown.apoli.network.payload.PowerActivatedS2C;
@@ -12,7 +13,6 @@ import dev.overgrown.apoli.network.payload.RopeDeleteS2C;
 import dev.overgrown.apoli.network.payload.RopeVerletLengthS2C;
 import dev.overgrown.apoli.network.payload.SyncEntityPowersS2C;
 import dev.overgrown.apoli.network.payload.SyncKeybindsS2C;
-import dev.overgrown.apoli.network.payload.SyncPowersS2C;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -318,12 +318,14 @@ public final class ApoliNetwork {
     public static void openRadialMenu(ServerPlayer player,
                                       java.util.Optional<ResourceLocation> sprite,
                                       java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display,
-                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions) {
+                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions,
+                                      java.util.Optional<EntityAction> onClose,
+                                      boolean closeable) {
         if (!connected(player)) return;
         if (!ServerPlayNetworking.canSend(player, dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.CHANNEL)) return;
-        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions);
+        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
         dev.overgrown.apoli.network.payload.RadialMenuOpenS2C payload =
-            new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display);
+            new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display, closeable);
         send(player, dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.CHANNEL, payload::write);
     }
 

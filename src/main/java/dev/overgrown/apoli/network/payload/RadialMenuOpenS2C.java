@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, List<Entry> entries) {
+public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, List<Entry> entries, boolean closeable) {
 
     public record Entry(
         ItemStack item,
@@ -62,6 +62,7 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
     public static RadialMenuOpenS2C read(FriendlyByteBuf buf) {
         int nonce = buf.readVarInt();
         Optional<ResourceLocation> sprite = buf.readOptional(FriendlyByteBuf::readResourceLocation);
+        boolean closeable = buf.readBoolean();
         int n = buf.readVarInt();
         List<Entry> entries = new ArrayList<>(Math.min(n, 256));
         for (int i = 0; i < n; i++) {
@@ -86,6 +87,6 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
                 tooltip, distance, velocity, buttonWidth, buttonHeight, iconWidth, iconHeight, itemWidth, itemHeight,
                 offsetX, offsetY, angle));
         }
-        return new RadialMenuOpenS2C(nonce, sprite, entries);
+        return new RadialMenuOpenS2C(nonce, sprite, entries, closeable);
     }
 }
