@@ -24,22 +24,38 @@ public final class MovingCondition implements ConditionType<EntityCtx, MovingCon
 
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
-        Vec3 v = movement(ctx.raw());
-        boolean h = v.x * v.x + v.z * v.z > 1.0e-6;
-        boolean ve = Math.abs(v.y) > 1.0e-3;
+        double[] movement = movement(ctx.raw());
+        double dx = movement[0];
+        double dy = movement[1];
+        double dz = movement[2];
+        boolean h = dx * dx + dz * dz > 1.0e-6;
+        boolean ve = Math.abs(dy) > 1.0e-3;
         return (cfg.horizontally && h) || (cfg.vertically && ve);
     }
 
-    static Vec3 movement(Entity entity) {
-        if (entity.level().isClientSide()) {
-            return entity.isControlledByLocalInstance()
-                ? entity.getDeltaMovement()
-                : new Vec3(entity.getX() - entity.xo, entity.getY() - entity.yo, entity.getZ() - entity.zo);
+    private static final double[][] MOVEMENT = new double[2][3];
+
+    static double[] movement(Entity entity) {
+        boolean client = entity.level().isClientSide();
+        double[] out = MOVEMENT[client ? 1 : 0];
+        if (client && !entity.isControlledByLocalInstance()) {
+            out[0] = entity.getX() - entity.xo;
+            out[1] = entity.getY() - entity.yo;
+            out[2] = entity.getZ() - entity.zo;
+            return out;
         }
-        if (!entity.isPassenger() && entity instanceof KnownMovement known
+        Vec3 v;
+        if (client) {
+            v = entity.getDeltaMovement();
+        } else if (!entity.isPassenger() && entity instanceof KnownMovement known
             && entity.level().getGameTime() - known.apoli$knownMovementTime() > STALE_TICKS) {
-            return Vec3.ZERO;
+            v = Vec3.ZERO;
+        } else {
+            v = entity.getKnownMovement();
         }
-        return entity.getKnownMovement();
+        out[0] = v.x;
+        out[1] = v.y;
+        out[2] = v.z;
+        return out;
     }
 }

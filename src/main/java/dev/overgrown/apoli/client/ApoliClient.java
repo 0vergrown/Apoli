@@ -108,6 +108,7 @@ public final class ApoliClient {
                 owner == Minecraft.getInstance().player ? ClientPowerState.getCooldown(powerId) : 0);
             dev.overgrown.apoli.power.builtin.InventoryPower.setClientLookup((holder, powerId) ->
                 holder == Minecraft.getInstance().player ? ClientPowerState.powerInventory(powerId) : null);
+            dev.overgrown.apoli.condition.builtin.entity.FpsCondition.setClientFps(() -> net.minecraft.client.Minecraft.getInstance().getFps());
             HeldKeys.setClientLookup((entity, key, grace) ->
                 entity == Minecraft.getInstance().player && KeyPressWatcher.isLocalHeld(key, grace));
             KeyPressWatcher.setSender(keys -> PacketDistributor.sendToServer(new KeyHeldC2S(keys)));

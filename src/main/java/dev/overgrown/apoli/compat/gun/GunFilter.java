@@ -12,7 +12,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 
-// Which guns something applies to, by gun ID and by the gun mod's own types. With both, a gun has to match both.
 public record GunFilter(List<ResourceLocation> guns, List<String> types) {
 
     public static final MapCodec<GunFilter> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(

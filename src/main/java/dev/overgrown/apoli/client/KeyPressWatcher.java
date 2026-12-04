@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.client;
 
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.Minecraft;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
@@ -24,6 +26,7 @@ import java.util.function.Consumer;
 @OnlyIn(Dist.CLIENT)
 public final class KeyPressWatcher {
     private static volatile Set<String> watched = Set.of();
+    private static volatile boolean watchCollision;
     private static volatile Set<String> heldSnapshot = Set.of();
     private static final Set<String> UNCONFIRMED = new HashSet<>();
     private static final Map<String, Long> RELEASED = new HashMap<>();
@@ -44,6 +47,7 @@ public final class KeyPressWatcher {
 
     public static void reset() {
         watched = Set.of();
+        watchCollision = false;
         heldSnapshot = Set.of();
         UNCONFIRMED.clear();
         RELEASED.clear();
@@ -67,13 +71,15 @@ public final class KeyPressWatcher {
             } catch (RuntimeException ignored) {
             }
         }
+        watchCollision = next.remove(HeldKeys.HORIZONTAL_COLLISION);
         watched = Set.copyOf(next);
     }
 
     public static void tick() {
         tickCount++;
         Set<String> keys = watched;
-        if (keys.isEmpty()) {
+        boolean colliding = watchCollision && collidingNow();
+        if (keys.isEmpty() && !colliding) {
             if (!heldSnapshot.isEmpty()) heldSnapshot = Set.of();
             UNCONFIRMED.clear();
             LAST_RELEASES.clear();
@@ -105,6 +111,7 @@ public final class KeyPressWatcher {
                 held.add(key);
             }
         }
+        if (colliding) raw.add(HeldKeys.HORIZONTAL_COLLISION);
         UNCONFIRMED.retainAll(held);
         for (String key : previous) {
             if (!held.contains(key)) RELEASED.put(key, tickCount);
@@ -123,6 +130,11 @@ public final class KeyPressWatcher {
         lastSent = raw;
     }
 
+    private static boolean collidingNow() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && player.horizontalCollision;
+    }
+
     private static void pruneReleased() {
         if (RELEASED.isEmpty()) return;
         for (Iterator<Map.Entry<String, Long>> it = RELEASED.entrySet().iterator(); it.hasNext(); ) {
@@ -139,6 +151,8 @@ public final class KeyPressWatcher {
                     out.add(extractKey(data));
                 } else if (isKeySequenceType(type)) {
                     collectSequenceKeys(data, out);
+                } else if (isCollisionType(type)) {
+                    out.add(HeldKeys.HORIZONTAL_COLLISION);
                 }
             }
             for (Dynamic<T> value : fields.values()) collect(value, out);
@@ -151,6 +165,12 @@ public final class KeyPressWatcher {
         ResourceLocation id = ResourceLocation.tryParse(type);
         String path = id != null ? id.getPath() : type;
         return path.equals("key_pressed") || path.equals("key_held") || path.equals("held_key");
+    }
+
+    private static boolean isCollisionType(String type) {
+        ResourceLocation id = ResourceLocation.tryParse(type);
+        String path = id != null ? id.getPath() : type;
+        return path.equals("collided_horizontally");
     }
 
     private static boolean isKeySequenceType(String type) {

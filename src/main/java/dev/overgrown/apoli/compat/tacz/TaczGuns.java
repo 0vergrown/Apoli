@@ -22,7 +22,6 @@ public final class TaczGuns {
         return gun == null ? null : gun.getGunId(stack);
     }
 
-    // The type in the gun pack's index file, such as "sniper".
     public static @Nullable String gunType(ResourceLocation gun) {
         return TimelessAPI.getCommonGunIndex(gun).map(index -> index.getType()).orElse(null);
     }

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 public final class ClientPossession {
     private static final Int2IntOpenHashMap PAIRS = new Int2IntOpenHashMap();
@@ -58,9 +59,15 @@ public final class ClientPossession {
             }
             if (host == null) continue;
             resolve(possessor, host);
-            follow(possessor, host);
+            if (!(host instanceof Player)) follow(possessor, host);
         }
         active = !PAIRS.isEmpty();
+    }
+
+    public static boolean watching() {
+        if (!active) return false;
+        Player player = Minecraft.getInstance().player;
+        return player != null && Possession.hostOf(player) instanceof Player;
     }
 
     public static boolean isCameraHost(Entity entity) {

@@ -156,6 +156,11 @@ public final class ActionOnScrollWheelPower extends PowerType<ActionOnScrollWhee
     }
 
     @Override
+    public boolean mirrorsCooldown() {
+        return true;
+    }
+
+    @Override
 
     public boolean isCooldown() {
 

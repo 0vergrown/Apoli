@@ -11,7 +11,9 @@ import dev.overgrown.apoli.power.PowerType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -75,6 +77,12 @@ public final class RestrictArmorPower extends PowerType<RestrictArmorPower.Confi
             if (blocks(cfg, slot, ctx)) hit[0] = true;
         });
         return hit[0];
+    }
+
+    public static boolean refuses(Slot slot, ItemStack stack) {
+        if (!(slot.container instanceof Inventory inventory)) return false;
+        EquipmentSlot armorSlot = armorSlotOf(slot.getContainerSlot());
+        return armorSlot != null && restricts(inventory.player, armorSlot, stack);
     }
 
     public static @Nullable EquipmentSlot armorSlotOf(int containerIndex) {

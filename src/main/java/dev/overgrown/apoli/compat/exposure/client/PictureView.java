@@ -1,14 +1,14 @@
 package dev.overgrown.apoli.compat.exposure.client;
 
+import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntSets;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Set;
 
 public record PictureView(Vec3 pos, float yaw, float pitch) {
     @Nullable
     private static PictureView active;
-    private static Set<Integer> hidden = Set.of();
+    private static IntSet hidden = IntSets.EMPTY_SET;
 
     @Nullable
     public static PictureView active() {
@@ -19,13 +19,13 @@ public record PictureView(Vec3 pos, float yaw, float pitch) {
         return hidden.contains(entityId);
     }
 
-    public static void begin(@Nullable PictureView view, Set<Integer> hiddenEntities) {
+    public static void begin(@Nullable PictureView view, IntSet hiddenEntities) {
         active = view;
         hidden = hiddenEntities;
     }
 
     public static void end() {
         active = null;
-        hidden = Set.of();
+        hidden = IntSets.EMPTY_SET;
     }
 }

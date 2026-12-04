@@ -25,13 +25,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// Client side of data pack textures. Files are taken from a disk cache when the same file was downloaded before, and
-// requested otherwise. A texture a resource pack already has is left to the resource pack.
 public final class ClientPackTextures {
     private ClientPackTextures() {}
 
     private static final int MAX_DIMENSION = 4096;
-    // Most pixels all registered textures may add up to (about 190 MB of video memory).
     private static final long MAX_PIXELS = 48L * 1024 * 1024;
     private static long pixels;
     private static final Map<ResourceLocation, Long> PIXELS_OF = new HashMap<>();
@@ -47,7 +44,6 @@ public final class ClientPackTextures {
     }
 
     private static int generation = -1;
-    // Textures registered here, with the hash of the file each came from.
     private static final Map<ResourceLocation, String> REGISTERED = new HashMap<>();
     private static final Map<ResourceLocation, String> WANTED = new HashMap<>();
     private static final Map<ResourceLocation, Incoming> INCOMING = new HashMap<>();
@@ -56,7 +52,6 @@ public final class ClientPackTextures {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> clear());
     }
 
-    // Whether a data pack texture is loaded under this id.
     public static boolean has(ResourceLocation id) {
         return REGISTERED.containsKey(id);
     }
@@ -87,7 +82,6 @@ public final class ClientPackTextures {
             total += t.size();
             WANTED.put(t.id(), t.hash());
         }
-        // Drop what the server no longer lists, or lists with different contents.
         for (ResourceLocation id : new ArrayList<>(REGISTERED.keySet())) {
             if (!REGISTERED.get(id).equals(WANTED.get(id))) release(id);
         }
@@ -126,7 +120,6 @@ public final class ClientPackTextures {
         if (incoming == null) return;
         byte[] slice = chunk.data();
         if (incoming.data == null) incoming.data = new byte[incoming.listed.size()];
-        // Chunks arrive in order; anything else means the two sides disagree, so the file is abandoned.
         if (chunk.offset() != incoming.received || slice.length > incoming.data.length - incoming.received) {
             INCOMING.remove(chunk.id());
             return;
@@ -153,7 +146,6 @@ public final class ClientPackTextures {
         decode(chunk.id(), hash, data);
     }
 
-    // Width and height from the PNG header, or null when it isn't a PNG.
     private static int[] pngSize(byte[] data) {
         if (data.length < 24 || (data[0] & 0xFF) != 0x89 || data[1] != 'P' || data[2] != 'N' || data[3] != 'G') return null;
         int width = ((data[16] & 0xFF) << 24) | ((data[17] & 0xFF) << 16) | ((data[18] & 0xFF) << 8) | (data[19] & 0xFF);
@@ -161,7 +153,6 @@ public final class ClientPackTextures {
         return new int[]{width, height};
     }
 
-    // Decodes off the main thread, then registers the texture on it.
     private static void decode(ResourceLocation id, String hash, byte[] data) {
         int[] size = pngSize(data);
         if (size == null || size[0] < 1 || size[1] < 1 || size[0] > MAX_DIMENSION || size[1] > MAX_DIMENSION) {
@@ -178,7 +169,6 @@ public final class ClientPackTextures {
                 return;
             }
             Minecraft.getInstance().execute(() -> {
-                // The server may have reloaded, or the player left, while this was decoding.
                 if (!hash.equals(WANTED.get(id)) || takenByGame(id)) {
                     image.close();
                     return;
@@ -197,8 +187,6 @@ public final class ClientPackTextures {
         });
     }
 
-    // Whether the game already has its own texture under this id (an atlas, a font page...). Those are never
-    // replaced. A missing-texture placeholder from an earlier failed lookup doesn't count.
     private static boolean takenByGame(ResourceLocation id) {
         if (REGISTERED.containsKey(id)) return false;
         AbstractTexture existing = Minecraft.getInstance().getTextureManager().getTexture(id, null);
