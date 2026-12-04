@@ -91,8 +91,6 @@ public final class SpellEngineCompat {
         cast(caster, spellEntry, null, false);
     }
 
-    // forcedTarget: cast at that entity instead of searching. useCost: a normal cast that uses the spell's cost and starts
-    // its cooldown (players only).
     public static void cast(LivingEntity caster, Holder<Spell> spellEntry, @Nullable Entity forcedTarget, boolean useCost) {
         Spell spell = spellEntry.value();
         if (spell.active == null) {
@@ -125,8 +123,6 @@ public final class SpellEngineCompat {
         });
     }
 
-    // Goes through Spell Engine's own release, which takes the cost and starts the cooldown. Spell Engine only performs
-    // spells the player has from some source, so one is lent for the cast if needed.
     private static void castWithCost(Player player, Holder<Spell> spellEntry, SpellTarget.SearchResult targets) {
         ResourceLocation id = spellEntry.unwrapKey().map(net.minecraft.resources.ResourceKey::location).orElse(null);
         if (id == null) return;

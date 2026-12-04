@@ -2,13 +2,14 @@ package dev.overgrown.apoli.mixin.item;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.overgrown.apoli.power.builtin.DisableSlotPower;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
-
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(AbstractContainerMenu.class)
@@ -22,9 +23,17 @@ public abstract class AbstractContainerMenuDisableSlotMixin {
     @WrapOperation(method = {DO_CLICK, MOVE_ITEM_STACK_TO}, at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/inventory/Slot;mayPlace(Lnet/minecraft/world/item/ItemStack;)Z"))
     private boolean apoli$refuseDisabledSlot(Slot slot, ItemStack stack, Operation<Boolean> original) {
-        if (!original.call(slot, stack)) return false;
-        if (!(slot.container instanceof Inventory inventory)) return true;
-        if (!DisableSlotPower.has(inventory.player)) return true;
-        return !DisableSlotPower.disabled(inventory.player, slot.getContainerSlot(), stack);
+        return original.call(slot, stack) && !DisableSlotPower.refuses(slot, stack);
+    }
+
+    @WrapOperation(method = DO_CLICK, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/inventory/Slot;mayPickup(Lnet/minecraft/world/entity/player/Player;)Z"))
+    private boolean apoli$refuseSwapIntoDisabledSlot(Slot slot, Player player, Operation<Boolean> original,
+                                                     @Local(argsOnly = true) ClickType clickType,
+                                                     @Local(argsOnly = true, ordinal = 1) int button) {
+        if (!original.call(slot, player)) return false;
+        if (clickType != ClickType.SWAP || !DisableSlotPower.has(player)) return true;
+        ItemStack moving = slot.getItem();
+        return moving.isEmpty() || !DisableSlotPower.disabled(player, button, moving);
     }
 }

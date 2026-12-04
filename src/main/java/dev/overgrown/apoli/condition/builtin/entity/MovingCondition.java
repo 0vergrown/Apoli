@@ -25,20 +25,37 @@ public final class MovingCondition implements ConditionType<EntityCtx, MovingCon
 
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
-        Vec3 v = movement(ctx.raw());
-        boolean h = v.x * v.x + v.z * v.z > 1.0e-6;
-        boolean ve = Math.abs(v.y) > 1.0e-3;
+        double[] movement = movement(ctx.raw());
+        double dx = movement[0];
+        double dy = movement[1];
+        double dz = movement[2];
+        boolean h = dx * dx + dz * dz > 1.0e-6;
+        boolean ve = Math.abs(dy) > 1.0e-3;
         return (cfg.horizontally && h) || (cfg.vertically && ve);
     }
 
-    static Vec3 movement(Entity entity) {
-        if (entity.level().isClientSide() && !entity.isControlledByLocalInstance()) {
-            return new Vec3(entity.getX() - entity.xo, entity.getY() - entity.yo, entity.getZ() - entity.zo);
+    private static final double[][] MOVEMENT = new double[2][3];
+
+    static double[] movement(Entity entity) {
+        boolean client = entity.level().isClientSide();
+        double[] out = MOVEMENT[client ? 1 : 0];
+        if (client && !entity.isControlledByLocalInstance()) {
+            out[0] = entity.getX() - entity.xo;
+            out[1] = entity.getY() - entity.yo;
+            out[2] = entity.getZ() - entity.zo;
+            return out;
         }
         if (entity instanceof ServerPlayer && entity instanceof KnownMovement known && !entity.isPassenger()) {
             boolean fresh = entity.level().getGameTime() - known.apoli$knownMovementTime() <= STALE_TICKS;
-            return fresh ? new Vec3(known.apoli$knownX(), known.apoli$knownY(), known.apoli$knownZ()) : Vec3.ZERO;
+            out[0] = fresh ? known.apoli$knownX() : 0.0;
+            out[1] = fresh ? known.apoli$knownY() : 0.0;
+            out[2] = fresh ? known.apoli$knownZ() : 0.0;
+            return out;
         }
-        return entity.getDeltaMovement();
+        Vec3 v = entity.getDeltaMovement();
+        out[0] = v.x;
+        out[1] = v.y;
+        out[2] = v.z;
+        return out;
     }
 }

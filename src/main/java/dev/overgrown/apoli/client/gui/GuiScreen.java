@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.client.gui;
 
+import net.minecraft.client.gui.components.AbstractWidget;
 import dev.overgrown.apoli.data.ColorCodecs;
 import dev.overgrown.apoli.gui.GuiBox;
 import dev.overgrown.apoli.gui.GuiElement;
@@ -85,11 +86,11 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
     }
 
     public int anchorX(GuiBox box) {
-        return leftPos + box.anchorX(imageWidth);
+        return box.screen() ? box.anchorX(width) : leftPos + box.anchorX(imageWidth);
     }
 
     public int anchorY(GuiBox box) {
-        return topPos + box.anchorY(imageHeight);
+        return box.screen() ? box.anchorY(height) : topPos + box.anchorY(imageHeight);
     }
 
     public double localX(GuiBox box, double mouseX) {
@@ -161,6 +162,7 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
         for (GuiButtonWidget button : buttons) button.sync();
         for (GuiSliderWidget slider : sliders) slider.sync();
         for (GuiTextBoxWidget textBox : textBoxes) textBox.sync();
+        if (getFocused() instanceof AbstractWidget widget && !widget.visible) setFocused(null);
         moveSlots();
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
@@ -173,8 +175,8 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
             GuiLayout.SlotDef def = layout.slot(k);
             GuiBox box = menu.box(layout.element(def.element()).placement());
             SlotPositionAccessor slot = (SlotPositionAccessor) menu.getSlot(k);
-            slot.apoli$setX(box.left(imageWidth) + def.x());
-            slot.apoli$setY(box.top(imageHeight) + def.y());
+            slot.apoli$setX((box.screen() ? box.left(width) - leftPos : box.left(imageWidth)) + def.x());
+            slot.apoli$setY((box.screen() ? box.top(height) - topPos : box.top(imageHeight)) + def.y());
         }
     }
 

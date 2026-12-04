@@ -29,6 +29,8 @@ public final class PowerSyncCache {
 
     private static final int LEGACY_MAX_CHARS = 32767;
 
+    private static final long LEGACY_MAX_BYTES = 1048576 - 1024;
+
     private static final Set<UUID> DEFERRED = ConcurrentHashMap.newKeySet();
 
     private static int builtGeneration = -1;
@@ -40,11 +42,19 @@ public final class PowerSyncCache {
     public static void broadcast(MinecraftServer server) {
         ensureCurrent();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            sendTo(p);
+            try {
+                sendTo(p);
+            } catch (RuntimeException e) {
+                Apoli.LOGGER.error("[Apoli] Couldn't send the power set to {}: {}", p.getName().getString(), e.toString());
+            }
         }
     }
 
     public static void sendTo(ServerPlayer player) {
+        if (dev.overgrown.apoli.compat.FakePlayers.isBot(player)) {
+            DEFERRED.remove(player.getUUID());
+            return;
+        }
         ensureCurrent();
         if (ServerPlayNetworking.canSend(player, SyncPowersChunkS2C.CHANNEL)) {
             DEFERRED.remove(player.getUUID());
@@ -99,6 +109,7 @@ public final class PowerSyncCache {
         }
         Map<ResourceLocation, String> raw = new HashMap<>();
         boolean legacyEncodable = true;
+        long legacyBytes = 5;
         for (Map.Entry<ResourceLocation, Power> e : ApoliPowers.view().entrySet()) {
             var encoded = Power.CODEC.encodeStart(JsonOps.INSTANCE, e.getValue());
             var json = encoded.result();
@@ -113,6 +124,10 @@ public final class PowerSyncCache {
             if (s.length() > LEGACY_MAX_CHARS) {
                 legacyEncodable = false;
             }
+            legacyBytes += utfBytes(e.getKey().toString()) + utfBytes(s);
+        }
+        if (legacyBytes > LEGACY_MAX_BYTES) {
+            legacyEncodable = false;
         }
 
         byte[] gz = SyncPowersChunkS2C.encodeBlob(raw);
@@ -129,5 +144,29 @@ public final class PowerSyncCache {
             Apoli.LOGGER.info("[Apoli] Power sync exceeds the legacy packet format ({} power(s), {} gz slice(s)); "
                 + "clients on pre-chunk Apoli builds will be asked to update.", raw.size(), total);
         }
+    }
+
+    private static long utfBytes(String s) {
+        long bytes = 0;
+        for (int i = 0, n = s.length(); i < n; i++) {
+            char c = s.charAt(i);
+            if (c < 0x80) {
+                bytes++;
+            } else if (c < 0x800) {
+                bytes += 2;
+            } else if (Character.isHighSurrogate(c) && i + 1 < n && Character.isLowSurrogate(s.charAt(i + 1))) {
+                bytes += 4;
+                i++;
+            } else {
+                bytes += 3;
+            }
+        }
+        return bytes + varIntBytes(bytes);
+    }
+
+    private static int varIntBytes(long value) {
+        int bytes = 1;
+        while ((value >>>= 7) != 0) bytes++;
+        return bytes;
     }
 }

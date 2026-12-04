@@ -34,13 +34,22 @@ public final class RecipePower extends PowerType<RecipePower.Config> {
     }
 
     private static Config build(Dynamic<?> recipe) {
-        return new Config(stripPowerFields(recipe), extractId(recipe), extractResultPowers(recipe));
+        return new Config(legacyResult(stripPowerFields(recipe)), extractId(recipe), extractResultPowers(recipe));
     }
 
     private static <T> Dynamic<T> stripPowerFields(Dynamic<T> recipe) {
         Dynamic<T> result = recipe.get("result").result().orElse(null);
         if (result == null || result.getMapValues().result().isEmpty()) return recipe;
         return recipe.set("result", result.remove("power").remove("powers"));
+    }
+
+    private static <T> Dynamic<T> legacyResult(Dynamic<T> recipe) {
+        Dynamic<T> result = recipe.get("result").result().orElse(null);
+        if (result == null || result.getMapValues().result().isEmpty()) return recipe;
+        if (result.get("item").result().isPresent()) return recipe;
+        Dynamic<T> id = result.get("id").result().orElse(null);
+        if (id == null) return recipe;
+        return recipe.set("result", result.remove("id").set("item", id));
     }
 
     private static @Nullable ResourceLocation extractId(Dynamic<?> recipe) {

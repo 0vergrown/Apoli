@@ -149,6 +149,21 @@ public abstract class ProjectileHitActionsMixin implements ProjectileHitActions 
     }
 
     @Override
+    public void apoli$burstInAir() {
+        FireProjectilePower.Config config = this.apoli$fireConfig;
+        if (config == null || this.apoli$missFired) return;
+        Projectile self = (Projectile) (Object) this;
+        if (self.level().isClientSide() || self.isRemoved()) return;
+        this.apoli$missFired = true;
+        ModifyProjectileDamageHandler.beginProjectileContext(self);
+        try {
+            apoli$runOwnerAction(self, config.hooks().bientityActionOnMiss());
+        } finally {
+            ModifyProjectileDamageHandler.endProjectileContext();
+        }
+    }
+
+    @Override
     public void apoli$caught() {
         FireProjectilePower.Config config = this.apoli$fireConfig;
         if (config == null) return;
@@ -289,6 +304,7 @@ public abstract class ProjectileHitActionsMixin implements ProjectileHitActions 
     @Inject(method = "onHit(Lnet/minecraft/world/phys/HitResult;)V", at = @At("HEAD"), cancellable = true)
     private void apoli$runHitHooks(HitResult result, CallbackInfo ci) {
         this.apoli$keepsFlying = false;
+        if (result.getType() == HitResult.Type.MISS) return;
         FireProjectilePower.Config config = apoli$fireConfig;
         if (config == null) return;
         Projectile self = (Projectile) (Object) this;

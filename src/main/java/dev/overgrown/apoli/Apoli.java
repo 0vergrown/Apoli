@@ -206,6 +206,7 @@ public final class Apoli implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> {
             ApoliPowerCommand.register(dispatcher);
             ApoliResourceCommand.register(dispatcher);
+            dev.overgrown.apoli.gamerule.DataGameRules.registerCommand(dispatcher);
             dev.overgrown.apoli.command.ApoliSkillTreeCommand.register(dispatcher);
             dev.overgrown.apoli.command.ApoliDisguiseCommand.register(dispatcher);
             dev.overgrown.apoli.command.ApoliCloneCommand.register(dispatcher);
@@ -484,6 +485,7 @@ public final class Apoli implements ModInitializer {
                     ApoliNetwork.sendKeybinds(sp, SyncKeybindsS2C.fromCurrent());
                     ApoliNetwork.sendPowers(sp);
                     sendEntitySync(sp);
+                    dev.overgrown.apoli.power.PowerResources.resendCooldowns(sp);
                     if (dev.overgrown.apoli.compat.ModCompat.PUFFISH_SKILLS) {
                         dev.overgrown.apoli.compat.skills.SkillsCompat.onJoin(sp);
                     }

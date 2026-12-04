@@ -1,9 +1,13 @@
 package dev.overgrown.apoli.power;
 
 import dev.overgrown.apoli.attribution.PowerCause;
+import dev.overgrown.apoli.client.ClientResolvedPowers;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.data.AttributeModifier;
+import dev.overgrown.apoli.data.AttributeModifierHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -11,6 +15,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public final class PowerLookup {
     private PowerLookup() {}
@@ -191,5 +196,69 @@ public final class PowerLookup {
             result[0].add(c);
         });
         return result[0];
+    }
+
+    private static boolean resolvedLocally(Entity entity) {
+        return entity.level().isClientSide() && entity instanceof Player player && player.isLocalPlayer();
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <C> void forEachResolved(@Nullable Entity entity, ResourceLocation canonicalId,
+                                           Class<C> configClass, Consumer<C> consumer) {
+        if (entity == null) return;
+        if (!resolvedLocally(entity)) {
+            forEach(entity, canonicalId, configClass, consumer);
+            return;
+        }
+        PowerContainer container = PowerContainer.of(entity);
+        if (container == null || container.isEmpty()) return;
+        List<ResourceLocation> powers = container.powersOfType(canonicalId);
+        for (int i = 0; i < powers.size(); i++) {
+            ResourceLocation powerId = powers.get(i);
+            if (container.isSuppressed(powerId) || !ClientResolvedPowers.isActive(powerId)) continue;
+            Power power = ApoliPowers.get(powerId);
+            if (power != null && configClass.isInstance(power.config())) consumer.accept((C) power.config());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <C, A> double modifyResolved(@Nullable Entity entity, ResourceLocation canonicalId, Class<C> configClass,
+                                               Function<C, List<AttributeModifier>> modifiers, BiPredicate<C, A> applies,
+                                               A argument, double value) {
+        if (entity == null) return value;
+        PowerContainer container = PowerContainer.of(entity);
+        if (container == null || container.isEmpty()) return value;
+        List<ResourceLocation> powers = container.powersOfType(canonicalId);
+        if (powers.isEmpty()) return value;
+        boolean resolved = resolvedLocally(entity);
+        List<AttributeModifier> found = null;
+        boolean merged = false;
+        EntityCtx ctx = null;
+        for (int i = 0; i < powers.size(); i++) {
+            ResourceLocation powerId = powers.get(i);
+            if (container.isSuppressed(powerId)) continue;
+            Power power = ApoliPowers.get(powerId);
+            if (power == null || !configClass.isInstance(power.config())) continue;
+            C cfg = (C) power.config();
+            List<AttributeModifier> own = modifiers.apply(cfg);
+            if (own.isEmpty() || !applies.test(cfg, argument)) continue;
+            if (resolved) {
+                if (!ClientResolvedPowers.isActive(powerId)) continue;
+            } else if (power.condition().isPresent()) {
+                if (ctx == null) ctx = EntityCtx.of(entity, entity.level());
+                if (!power.condition().get().test(ctx)) continue;
+            }
+            if (found == null) {
+                found = own;
+                continue;
+            }
+            if (!merged) {
+                found = new ArrayList<>(found);
+                merged = true;
+            }
+            found.addAll(own);
+        }
+        if (found == null) return value;
+        return AttributeModifierHelper.apply(value, merged ? AttributeModifierHelper.ensureSorted(found) : found, entity);
     }
 }

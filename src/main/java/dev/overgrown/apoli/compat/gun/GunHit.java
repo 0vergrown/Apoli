@@ -23,7 +23,6 @@ public final class GunHit {
             return headshot;
         }
 
-        // The bullet that hit, or null for guns whose shots aren't entities.
         public @Nullable Entity bullet() {
             return bullet;
         }

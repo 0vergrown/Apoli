@@ -7,14 +7,12 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-// Data pack textures on the wire. Every message carries the generation of the list it belongs to.
 public final class TextureNetwork {
     private TextureNetwork() {}
 
     public static final ResourceLocation MANIFEST = Apoli.id("textures_manifest");
     public static final ResourceLocation REQUEST = Apoli.id("textures_request");
     public static final ResourceLocation CHUNK = Apoli.id("textures_chunk");
-    // Keeps each request packet well under the 32 KB limit of client packets.
     public static final int REQUEST_BATCH = 100;
 
     public record Listed(ResourceLocation id, String hash, int size) {}

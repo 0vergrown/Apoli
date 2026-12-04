@@ -30,11 +30,13 @@ public final class VelocityImmunityPower extends PowerType<VelocityImmunityPower
     }
 
     public static boolean blocks(Entity entity) {
-        return PowerLookup.anyActive(entity, ApoliIds.VELOCITY_IMMUNITY, Config.class, Config::entity);
+        return PowerLookup.holdsType(entity, ApoliIds.VELOCITY_IMMUNITY)
+            && PowerLookup.anyActive(entity, ApoliIds.VELOCITY_IMMUNITY, Config.class, Config::entity);
     }
 
     public static boolean blocks(Entity actor, Entity target) {
-        return PowerLookup.anyActive(target, ApoliIds.VELOCITY_IMMUNITY, Config.class, Config::blocks,
-            new BiEntityCtx(actor, target, target.level()));
+        return PowerLookup.holdsType(target, ApoliIds.VELOCITY_IMMUNITY)
+            && PowerLookup.anyActive(target, ApoliIds.VELOCITY_IMMUNITY, Config.class, Config::blocks,
+                new BiEntityCtx(actor, target, target.level()));
     }
 }

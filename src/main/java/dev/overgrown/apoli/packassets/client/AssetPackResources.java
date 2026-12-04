@@ -12,7 +12,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-// A resource pack made of the downloaded data pack assets, read straight from the cache folder.
 final class AssetPackResources implements PackResources {
     private final String name;
     private final Map<ResourceLocation, Path> files;

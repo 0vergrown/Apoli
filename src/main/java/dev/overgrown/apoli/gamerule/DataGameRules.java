@@ -1,20 +1,21 @@
 package dev.overgrown.apoli.gamerule;
 
+import com.mojang.datafixers.util.Either;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonPrimitive;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.Unpooled;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.data.expr.ExprParser;
 import dev.overgrown.apoli.data.expr.ExprVars;
@@ -26,9 +27,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import io.netty.buffer.Unpooled;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -50,13 +51,9 @@ import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
-// Data pack gamerules: data/<namespace>/gamerules/<name>.json adds the rule <namespace>:<name>. It is changed with
-// /gamerule and read with the apoli:gamerule condition or the gamerule(...) expression function. Values are saved
-// with the world and sent to players, so conditions checked on the client see them too.
 public final class DataGameRules {
     private DataGameRules() {}
 
@@ -75,24 +72,22 @@ public final class DataGameRules {
         }
     }
 
-    // true/false or a whole number. The JSON itself is checked, since some versions read a number as a boolean.
-    private static final Codec<Either<Boolean, Integer>> DEFAULT = Codec.PASSTHROUGH.comapFlatMap(dynamic -> {
-        JsonElement json = dynamic.convert(JsonOps.INSTANCE).getValue();
-        if (json instanceof JsonPrimitive primitive) {
-            if (primitive.isBoolean()) return DataResult.success(Either.left(primitive.getAsBoolean()));
-            if (primitive.isNumber() && primitive.getAsDouble() == Math.rint(primitive.getAsDouble())) return DataResult.success(Either.right(primitive.getAsInt()));
-        }
-        return DataResult.error(() -> "Not true, false or a whole number: " + json);
-    }, value -> new Dynamic<>(JsonOps.INSTANCE, value.map(JsonPrimitive::new, JsonPrimitive::new)));
-
-    // A rule's definition. Booleans are stored as 1 and 0.
     public record Rule(Type type, int defaultValue, int min, int max) {
-        static final Codec<Rule> CODEC = RecordCodecBuilder.<Raw>create(i -> i.group(
-            Type.CODEC.fieldOf("type").forGetter(Raw::type),
-            DEFAULT.optionalFieldOf("default").forGetter(Raw::def),
-            Codec.INT.optionalFieldOf("min", Integer.MIN_VALUE).forGetter(Raw::min),
-            Codec.INT.optionalFieldOf("max", Integer.MAX_VALUE).forGetter(Raw::max)
-        ).apply(i, Raw::new)).comapFlatMap(Raw::toRule, Raw::of);
+        static final Codec<Integer> DEFAULT_VALUE = Codec.either(Codec.INT, Codec.BOOL)
+            .xmap(either -> either.map(number -> number, flag -> flag ? 1 : 0), Either::left);
+
+        static final Codec<Rule> CODEC = RecordCodecBuilder.<Rule>create(i -> i.group(
+            Type.CODEC.fieldOf("type").forGetter(Rule::type),
+            DEFAULT_VALUE.optionalFieldOf("default", 0).forGetter(Rule::defaultValue),
+            Codec.INT.optionalFieldOf("min", Integer.MIN_VALUE).forGetter(Rule::min),
+            Codec.INT.optionalFieldOf("max", Integer.MAX_VALUE).forGetter(Rule::max)
+        ).apply(i, Rule::new)).flatXmap(Rule::checked, DataResult::success);
+
+        private DataResult<Rule> checked() {
+            if (type == Type.BOOLEAN) return DataResult.success(new Rule(type, defaultValue != 0 ? 1 : 0, 0, 1));
+            if (min > max) return DataResult.error(() -> "min is larger than max");
+            return DataResult.success(new Rule(type, Mth.clamp(defaultValue, min, max), min, max));
+        }
 
         int clamp(int value) {
             return type == Type.BOOLEAN ? (value != 0 ? 1 : 0) : Mth.clamp(value, min, max);
@@ -103,23 +98,42 @@ public final class DataGameRules {
         }
     }
 
-    private record Raw(Type type, Optional<Either<Boolean, Integer>> def, int min, int max) {
-        DataResult<Rule> toRule() {
-            if (min > max) return DataResult.error(() -> "min is larger than max");
-            int value = def.map(e -> e.map(b -> b ? 1 : 0, n -> n)).orElse(0);
-            if (type == Type.BOOLEAN) return DataResult.success(new Rule(type, value != 0 ? 1 : 0, 0, 1));
-            if (def.isPresent() && def.get().left().isPresent()) return DataResult.error(() -> "an integer rule needs a number as its default");
-            return DataResult.success(new Rule(type, Mth.clamp(value, min, max), min, max));
+    public static final class Handle {
+        private final ResourceLocation id;
+        private final String key;
+        private volatile int server;
+        private volatile int client;
+
+        private Handle(ResourceLocation id) {
+            this.id = id;
+            this.key = id.toString();
         }
 
-        static Raw of(Rule rule) {
-            Either<Boolean, Integer> def = rule.type() == Type.BOOLEAN ? Either.left(rule.defaultValue() != 0) : Either.right(rule.defaultValue());
-            return new Raw(rule.type(), Optional.of(def), rule.min(), rule.max());
+        public int value(@Nullable Level level) {
+            return level != null && level.isClientSide() ? client : server;
         }
     }
 
+    private static final Map<ResourceLocation, Handle> HANDLES = new ConcurrentHashMap<>();
+
+    public static Handle handle(ResourceLocation id) {
+        Handle handle = HANDLES.get(id);
+        if (handle != null) return handle;
+        Handle created = HANDLES.computeIfAbsent(id, Handle::new);
+        refresh(created);
+        return created;
+    }
+
+    private static void refresh(Handle handle) {
+        Rule rule = rules.get(handle.id);
+        handle.server = rule == null ? 0 : stored(handle, rule);
+    }
+
+    private static void refreshAll() {
+        for (Handle handle : HANDLES.values()) refresh(handle);
+    }
+
     private static volatile Map<ResourceLocation, Rule> rules = Map.of();
-    private static volatile Map<ResourceLocation, Integer> client = Map.of();
     private static @Nullable Values saved;
     private static @Nullable MinecraftServer server;
 
@@ -128,6 +142,7 @@ public final class DataGameRules {
         ServerLifecycleEvents.SERVER_STARTED.register(started -> {
             server = started;
             saved = started.overworld().getDataStorage().computeIfAbsent(Values::read, Values::new, SAVE_NAME);
+            refreshAll();
             addCommands(started);
         });
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((reloaded, resources, success) -> {
@@ -137,11 +152,14 @@ public final class DataGameRules {
         ServerLifecycleEvents.SERVER_STOPPED.register(stopped -> {
             server = null;
             saved = null;
+            refreshAll();
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> joined.execute(() -> send(handler.getPlayer(), payload())));
-        // gamerule(<namespace>:<name>): the rule's value, with true and false as 1 and 0.
-        ExprParser.registerIdFunction("gamerule", (rule, args, name, at) -> new ExprVars.ResolvedVar(
-            (entity, container, level, value) -> value(rule, level != null ? level : entity != null ? entity.level() : null), false));
+        ExprParser.registerIdFunction("gamerule", (rule, args, name, at) -> {
+            Handle handle = handle(rule);
+            return new ExprVars.ResolvedVar(
+                (entity, container, level, value) -> handle.value(level != null ? level : entity != null ? entity.level() : null), false);
+        });
         GameRuleCondition.register();
     }
 
@@ -172,12 +190,11 @@ public final class DataGameRules {
                     .ifPresent(rule -> found.put(id, rule));
             }
             rules = Map.copyOf(found);
+            refreshAll();
             if (!found.isEmpty()) LOG.info("[Apoli] Loaded {} data pack gamerule(s).", found.size());
         }
     }
 
-    // Adds the rules to the existing /gamerule command, then sends players the new command tree. This runs after
-    // data packs load, since the command tree is built before them.
     private static void addCommands(MinecraftServer s) {
         Map<ResourceLocation, Rule> current = rules;
         if (current.isEmpty()) return;
@@ -196,13 +213,53 @@ public final class DataGameRules {
         for (ServerPlayer player : s.getPlayerList().getPlayers()) s.getCommands().sendCommands(player);
     }
 
+    public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("gamerule").requires(source -> source.hasPermission(2))
+            .then(Commands.argument("rule", ResourceLocationArgument.id())
+                .executes(c -> queryAny(c, ResourceLocationArgument.getId(c, "rule")))
+                .then(Commands.argument("value", StringArgumentType.word())
+                    .executes(c -> setText(c, ResourceLocationArgument.getId(c, "rule"), StringArgumentType.getString(c, "value"))))));
+    }
+
+    private static int queryAny(CommandContext<CommandSourceStack> c, ResourceLocation id) {
+        return rules.containsKey(id) ? query(c, id) : unknown(c, id);
+    }
+
+    private static int setText(CommandContext<CommandSourceStack> c, ResourceLocation id, String text) {
+        Rule rule = rules.get(id);
+        if (rule == null) return unknown(c, id);
+        if (rule.type() == Type.BOOLEAN) {
+            if (text.equals("true")) return set(c, id, 1);
+            if (text.equals("false")) return set(c, id, 0);
+            c.getSource().sendFailure(Component.literal("The gamerule " + id + " takes true or false, not " + text + "."));
+            return 0;
+        }
+        int value;
+        try {
+            value = Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            c.getSource().sendFailure(Component.literal("The gamerule " + id + " takes a whole number, not " + text + "."));
+            return 0;
+        }
+        if (value < rule.min() || value > rule.max()) {
+            c.getSource().sendFailure(Component.literal("The gamerule " + id + " takes a number from " + rule.min() + " to " + rule.max() + "."));
+            return 0;
+        }
+        return set(c, id, value);
+    }
+
+    private static int unknown(CommandContext<CommandSourceStack> c, ResourceLocation id) {
+        c.getSource().sendFailure(Component.literal("Unknown gamerule " + id + "."));
+        return 0;
+    }
+
     private static int query(CommandContext<CommandSourceStack> c, ResourceLocation id) {
         Rule rule = rules.get(id);
         if (rule == null) {
             c.getSource().sendFailure(Component.literal("The gamerule " + id + " is no longer defined by any data pack."));
             return 0;
         }
-        int value = serverValue(id, rule);
+        int value = handle(id).server;
         c.getSource().sendSuccess(() -> Component.translatable("commands.gamerule.query", id.toString(), rule.display(value)), false);
         return value;
     }
@@ -215,34 +272,24 @@ public final class DataGameRules {
             return 0;
         }
         int clamped = rule.clamp(value);
-        values.values.put(id.toString(), clamped);
+        Handle handle = handle(id);
+        values.values.put(handle.key, clamped);
         values.setDirty();
+        handle.server = clamped;
         sendAll(c.getSource().getServer());
         c.getSource().sendSuccess(() -> Component.translatable("commands.gamerule.set", id.toString(), rule.display(clamped)), true);
         return clamped;
     }
 
-    // Saved values are keyed by the id's string; cached so a condition test doesn't build one each time.
-    private static final Map<ResourceLocation, String> KEYS = new ConcurrentHashMap<>();
-
-    private static int serverValue(ResourceLocation id, Rule rule) {
+    private static int stored(Handle handle, Rule rule) {
         Values values = saved;
-        Integer stored = values == null ? null : values.values.get(KEYS.computeIfAbsent(id, ResourceLocation::toString));
+        Integer stored = values == null ? null : values.values.get(handle.key);
         return stored == null ? rule.defaultValue() : rule.clamp(stored);
-    }
-
-    // The value of a data pack gamerule as a number (booleans are 1 and 0), or 0 when no pack defines it.
-    public static int value(ResourceLocation id, @Nullable Level level) {
-        if (level != null && level.isClientSide()) return client.getOrDefault(id, 0);
-        Rule rule = rules.get(id);
-        return rule == null ? 0 : serverValue(id, rule);
     }
 
     private static volatile Map<String, GameRules.Key<?>> vanillaKeys;
 
-    // The value of a vanilla gamerule, such as keepInventory. The player's game only knows a few vanilla rules, so
-    // this is only reliable on the server.
-    public static int vanillaValue(String name, @Nullable Level level) {
+    public static @Nullable GameRules.Key<?> vanillaKey(String name) {
         Map<String, GameRules.Key<?>> keys = vanillaKeys;
         if (keys == null) {
             Map<String, GameRules.Key<?>> found = new HashMap<>();
@@ -254,7 +301,10 @@ public final class DataGameRules {
             });
             vanillaKeys = keys = Map.copyOf(found);
         }
-        GameRules.Key<?> key = keys.get(name);
+        return keys.get(name);
+    }
+
+    public static int vanillaValue(@Nullable GameRules.Key<?> key, @Nullable Level level) {
         if (key == null || level == null) return 0;
         GameRules.Value<?> value = level.getGameRules().getRule(key);
         if (value instanceof GameRules.BooleanValue b) return b.get() ? 1 : 0;
@@ -262,23 +312,26 @@ public final class DataGameRules {
         return 0;
     }
 
-    // The level a static condition reads: the server's overworld, or null on a client with no server.
     static @Nullable Level serverLevel() {
         MinecraftServer s = server;
         return s == null ? null : s.overworld();
     }
 
     public static void applyClient(Map<ResourceLocation, Integer> values) {
-        client = Map.copyOf(values);
+        for (Handle handle : HANDLES.values()) {
+            Integer value = values.get(handle.id);
+            handle.client = value == null ? 0 : value;
+        }
+        values.forEach((id, value) -> handle(id).client = value);
     }
 
     public static void clearClient() {
-        client = Map.of();
+        for (Handle handle : HANDLES.values()) handle.client = 0;
     }
 
     private static GameRulesS2C payload() {
         Map<ResourceLocation, Integer> values = new HashMap<>();
-        rules.forEach((id, rule) -> values.put(id, serverValue(id, rule)));
+        rules.forEach((id, rule) -> values.put(id, handle(id).server));
         return new GameRulesS2C(values);
     }
 
@@ -294,7 +347,6 @@ public final class DataGameRules {
         ServerPlayNetworking.send(player, GameRulesS2C.CHANNEL, buf);
     }
 
-    // The values set with /gamerule, saved with the world. Values of rules no pack defines are kept.
     private static final class Values extends SavedData {
         final Map<String, Integer> values = new HashMap<>();
 

@@ -114,7 +114,6 @@ public final class GunPowers {
             && PowerLookup.anyActive(entity, type, GunFilter.class, filter -> filter.test(gun));
     }
 
-    // Whether one of the entity's prevent_gun_* powers blocks this gun. Shows that power's message if it does.
     public static boolean blocks(@Nullable LivingEntity entity, ResourceLocation type, @Nullable ResourceLocation gun) {
         if (!PowerLookup.holdsType(entity, type)) return false;
         GunConfigs.Prevent[] found = new GunConfigs.Prevent[1];
@@ -128,40 +127,21 @@ public final class GunPowers {
         return true;
     }
 
-    // Runs consumer on the entity's active powers of a type that resolves for the client. On the client only the local
-    // player's are known, and the server has decided which are active.
     public static <C> void active(@Nullable LivingEntity entity, ResourceLocation type, Class<C> configClass, Consumer<C> consumer) {
-        if (entity == null) return;
-        if (!entity.level().isClientSide()) {
-            PowerLookup.forEach(entity, type, configClass, consumer);
-            return;
-        }
-        if (!(entity instanceof Player player) || !player.isLocalPlayer()) return;
-        PowerContainer container = PowerContainer.of(entity);
-        if (container == null || container.isEmpty()) return;
-        List<ResourceLocation> powers = container.powersOfType(type);
-        for (int i = 0; i < powers.size(); i++) {
-            ResourceLocation id = powers.get(i);
-            if (container.isSuppressed(id) || !ClientResolvedPowers.isActive(id)) continue;
-            Power power = ApoliPowers.get(id);
-            if (power != null && configClass.isInstance(power.config())) consumer.accept(configClass.cast(power.config()));
-        }
+        PowerLookup.forEachResolved(entity, type, configClass, consumer);
     }
 
-    // A modify_gun stat. Never goes below 0.
     public static double modifyGun(@Nullable LivingEntity shooter, @Nullable ResourceLocation gun,
                                    Function<GunConfigs.ModifyGun, List<AttributeModifier>> stat, double value) {
         if (!PowerLookup.holdsType(shooter, MODIFY_GUN)) return value;
-        List<AttributeModifier> mods = new ArrayList<>(2);
-        active(shooter, MODIFY_GUN, GunConfigs.ModifyGun.class, cfg -> {
-            List<AttributeModifier> own = stat.apply(cfg);
-            if (!own.isEmpty() && cfg.filter().test(gun)) mods.addAll(own);
-        });
-        if (mods.isEmpty()) return value;
-        return Math.max(0.0, AttributeModifierHelper.apply(value, AttributeModifierHelper.ensureSorted(mods), shooter));
+        return Math.max(0.0, PowerLookup.modifyResolved(shooter, MODIFY_GUN, GunConfigs.ModifyGun.class, stat,
+            GunPowers::aimedAt, gun, value));
     }
 
-    // Rolls the shooter's ammo_save_chance for one round. Several powers are separate chances.
+    private static boolean aimedAt(GunConfigs.ModifyGun cfg, @Nullable ResourceLocation gun) {
+        return cfg.filter().test(gun);
+    }
+
     public static boolean savesAmmo(@Nullable LivingEntity shooter, @Nullable ResourceLocation gun) {
         if (shooter == null || !PowerLookup.holdsType(shooter, MODIFY_GUN)) return false;
         double[] used = {1.0};

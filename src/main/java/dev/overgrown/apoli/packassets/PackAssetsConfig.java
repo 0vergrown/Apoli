@@ -14,8 +14,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-// config/apoli-pack-assets.json: turns data pack textures and data pack assets on or off on the server. Read once;
-// a missing file, or one missing an option, is written with both options in it.
 public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets) {
     private static final Gson PRINTER = new GsonBuilder().setPrettyPrinting().create();
     private static final PackAssetsConfig DEFAULTS = new PackAssetsConfig(true, true);
@@ -67,7 +65,6 @@ public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets)
         try {
             Path path = path();
             Files.createDirectories(path.getParent());
-            // Written by hand: the codec leaves out options that are at their default.
             JsonObject json = new JsonObject();
             json.addProperty("data_pack_textures", dataPackTextures);
             json.addProperty("data_pack_assets", dataPackAssets);

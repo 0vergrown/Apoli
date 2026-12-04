@@ -28,7 +28,7 @@ public record SlotModifier(String slot, ResourceLocation id, double amount, Attr
         return new AttributeModifier(
             java.util.UUID.nameUUIDFromBytes(id.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)),
             id.toString(),
-            amount,
+            operation.vanillaAmount(amount),
             operation.vanillaOperation()
         );
     }

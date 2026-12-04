@@ -1,44 +1,70 @@
 package dev.overgrown.apoli.action.builtin.entity;
 
-import com.google.gson.JsonPrimitive;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
-import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
+import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
+import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.FunctionPower;
 import dev.overgrown.apoli.power.builtin.FunctionWarnings;
-import dev.overgrown.apoli.codec.IdCodecs;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 public final class RunFunctionAction implements ActionType<EntityCtx, RunFunctionAction.Cfg> {
 
     private static final Logger LOG = LogUtils.getLogger();
 
-    public record Cfg(ResourceLocation function, Map<String, Dynamic<?>> arguments, boolean useExpressions) {
+    public record Cfg(ResourceLocation function, Map<String, Dynamic<?>> arguments, boolean useExpressions,
+                      Map<String, Expression> expressions) {
         public Cfg {
             arguments = Map.copyOf(arguments);
+            expressions = Map.copyOf(expressions);
+        }
+
+        static DataResult<Cfg> of(ResourceLocation function, Map<String, Dynamic<?>> arguments, boolean useExpressions) {
+            if (!useExpressions) return DataResult.success(new Cfg(function, arguments, false, Map.of()));
+            Map<String, Dynamic<?>> fixed = new HashMap<>(arguments);
+            Map<String, Expression> expressions = new HashMap<>();
+            for (Map.Entry<String, Dynamic<?>> argument : arguments.entrySet()) {
+                Optional<String> source = argument.getValue().asString().result();
+                if (source.isEmpty()) continue;
+                Expression expression;
+                try {
+                    expression = Expression.of(source.get());
+                } catch (IllegalArgumentException e) {
+                    return DataResult.error(() -> "Argument \"" + argument.getKey() + "\" is not an expression: " + e.getMessage());
+                }
+                OptionalDouble constant = expression.constantValue();
+                if (constant.isPresent()) fixed.put(argument.getKey(), number(argument.getValue(), constant.getAsDouble()));
+                else expressions.put(argument.getKey(), expression);
+            }
+            return DataResult.success(new Cfg(function, fixed, true, expressions));
         }
     }
 
+    private static final MapCodec<Cfg> CODEC = RecordCodecBuilder.<Cfg>mapCodec(i -> i.group(
+        IdCodecs.ID.fieldOf("function").forGetter(Cfg::function),
+        Codec.unboundedMap(Codec.STRING, Codec.PASSTHROUGH).optionalFieldOf("arguments", Map.of()).forGetter(Cfg::arguments),
+        Codec.BOOL.optionalFieldOf("use_expressions", false).forGetter(Cfg::useExpressions)
+    ).apply(i, (function, arguments, useExpressions) -> new Cfg(function, arguments, useExpressions, Map.of())))
+        .flatXmap(cfg -> Cfg.of(cfg.function(), cfg.arguments(), cfg.useExpressions()), DataResult::success);
+
     @Override
     public MapCodec<Cfg> codec() {
-        return RecordCodecBuilder.mapCodec(i -> i.group(
-            IdCodecs.ID.fieldOf("function").forGetter(Cfg::function),
-            Codec.unboundedMap(Codec.STRING, Codec.PASSTHROUGH)
-                .optionalFieldOf("arguments", Map.of()).forGetter(Cfg::arguments),
-            Codec.BOOL.optionalFieldOf("use_expressions", false).forGetter(Cfg::useExpressions)
-        ).apply(i, Cfg::new));
+        return CODEC;
     }
 
     @Override
@@ -57,22 +83,21 @@ public final class RunFunctionAction implements ActionType<EntityCtx, RunFunctio
             return;
         }
         if (power.condition().isPresent() && !power.condition().get().test(ctx)) return;
-        Map<String, Dynamic<?>> finalArgs = new HashMap<>();
+        FunctionPower.run(cfg.function(), function, cfg.expressions().isEmpty() ? cfg.arguments() : evaluate(cfg, ctx), ctx);
+    }
 
-        if (cfg.useExpressions) {
-            cfg.arguments().forEach((str, dynamic) -> {
-                Dynamic<?> dynamicOut = dynamic;
-
-                var dynRes = dynamic.asString().result();
-
-                if (dynRes.isPresent()) {
-                    dynamicOut = new Dynamic<>(JsonOps.INSTANCE, new JsonPrimitive(Expression.of(dynRes.get()).eval(ctx.entity())));
-                }
-
-                finalArgs.put(str, dynamicOut);
-            });
+    private static Map<String, Dynamic<?>> evaluate(Cfg cfg, EntityCtx ctx) {
+        Map<String, Dynamic<?>> arguments = new HashMap<>(cfg.arguments());
+        for (Map.Entry<String, Expression> expression : cfg.expressions().entrySet()) {
+            String name = expression.getKey();
+            arguments.put(name, number(cfg.arguments().get(name), expression.getValue().eval(ctx.entity())));
         }
+        return arguments;
+    }
 
-        FunctionPower.run(cfg.function(), function, cfg.useExpressions() ? finalArgs : cfg.arguments(), ctx);
+    private static Dynamic<?> number(Dynamic<?> like, double value) {
+        double shown = PowerResources.canonical(value);
+        return PowerResources.isWhole(shown) && shown >= Integer.MIN_VALUE && shown <= Integer.MAX_VALUE
+            ? like.createInt((int) shown) : like.createDouble(shown);
     }
 }

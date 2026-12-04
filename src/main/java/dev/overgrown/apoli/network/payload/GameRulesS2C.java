@@ -7,7 +7,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 
-// The current value of every data pack gamerule.
 public record GameRulesS2C(Map<ResourceLocation, Integer> values) {
     public static final ResourceLocation CHANNEL = Apoli.id("gamerules");
     private static final int MAX_RULES = 4096;
