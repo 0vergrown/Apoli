@@ -223,6 +223,7 @@ public final class Apoli implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> {
             ApoliPowerCommand.register(dispatcher);
             ApoliResourceCommand.register(dispatcher);
+            dev.overgrown.apoli.gamerule.DataGameRules.registerCommand(dispatcher);
             dev.overgrown.apoli.command.ApoliSkillTreeCommand.register(dispatcher);
             dev.overgrown.apoli.command.ApoliDisguiseCommand.register(dispatcher);
             dev.overgrown.apoli.command.ApoliCloneCommand.register(dispatcher);
@@ -273,18 +274,17 @@ public final class Apoli implements ModInitializer {
             PowerLookup.hasActive(entity, dev.overgrown.apoli.power.ApoliIds.ELYTRA_FLIGHT));
 
         ServerPlayNetworking.registerGlobalReceiver(PowerActivationC2S.TYPE, (payload, context) ->
-            context.player().server.execute(() -> handleActivation(context.player(), payload)));
+            handleActivation(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiTextC2S.TYPE, (payload, context) ->
             context.player().server.execute(() -> payload.handle(context.player())));
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiSliderC2S.TYPE, (payload, context) ->
             context.player().server.execute(() -> payload.handle(context.player())));
 
         ServerPlayNetworking.registerGlobalReceiver(PowerToggleC2S.TYPE, (payload, context) ->
-            context.player().server.execute(() -> handleToggle(context.player(), payload)));
+            handleToggle(context.player(), payload));
 
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.PowerReleaseC2S.TYPE, (payload, context) ->
-            context.player().server.execute(() ->
-                dev.overgrown.apoli.keybind.KeyDispatch.releasePower(context.player(), payload.power())));
+            dev.overgrown.apoli.keybind.KeyDispatch.releasePower(context.player(), payload.power()));
 
         ServerPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.PlayerModelTypeC2S.TYPE, (payload, context) ->
@@ -299,8 +299,7 @@ public final class Apoli implements ModInitializer {
                 context.player().server.execute(() -> dev.overgrown.apoli.entity.CameraPerspectives.setType(
                     context.player().getUUID(), payload.cameraType())));
         ServerPlayNetworking.registerGlobalReceiver(KeyHeldC2S.TYPE, (payload, context) ->
-            context.player().server.execute(() ->
-                HeldKeys.setServerHeld(context.player(), payload.keys())));
+            HeldKeys.setServerHeld(context.player(), payload.keys()));
 
         ServerPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.ScrollWheelC2S.TYPE, (payload, context) -> {
@@ -412,8 +411,7 @@ public final class Apoli implements ModInitializer {
                 dev.overgrown.apoli.radial.RadialMenuManager.select(context.player(), payload.nonce(), payload.index())));
 
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.JumpC2S.TYPE, (payload, context) ->
-            context.player().server.execute(() ->
-                dev.overgrown.apoli.power.builtin.ModifyJumpHandler.onPlayerJumped(context.player())));
+            dev.overgrown.apoli.power.builtin.ModifyJumpHandler.onPlayerJumped(context.player()));
 
         UseEntityCallback.EVENT.register((player, level, hand, target, hitResult) -> {
             if (dev.overgrown.apoli.power.builtin.PreventUseHandler.isPrevented(player, target, hand)) {
@@ -446,6 +444,7 @@ public final class Apoli implements ModInitializer {
                     ApoliNetwork.sendKeybinds(sp, SyncKeybindsS2C.fromCurrent());
                     ApoliNetwork.sendPowers(sp);
                     sendEntitySync(sp);
+                    dev.overgrown.apoli.power.PowerResources.resendCooldowns(sp);
                     if (dev.overgrown.apoli.compat.ModCompat.PUFFISH_SKILLS) {
                         dev.overgrown.apoli.compat.skills.SkillsCompat.onJoin(sp);
                     }

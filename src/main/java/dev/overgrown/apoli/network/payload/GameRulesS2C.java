@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.HashMap;
 import java.util.Map;
 
-// The current value of every data pack gamerule.
 public record GameRulesS2C(Map<ResourceLocation, Integer> values) implements CustomPacketPayload {
     public static final Type<GameRulesS2C> TYPE = new Type<>(Apoli.id("gamerules"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GameRulesS2C> STREAM_CODEC = StreamCodec.of(

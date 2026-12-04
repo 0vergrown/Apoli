@@ -187,6 +187,10 @@ public final class ExprParser {
                 int at = tokStart;
                 advance();
                 left = arith(op, left, parseUnary(), at);
+            } else if (tokType == T.IDENT && tokText.equals("mod")) {
+                int at = tokStart;
+                advance();
+                left = arith(ExprNodes.Op.MOD, left, parseUnary(), at);
             } else if (tokType == T.NUM || tokType == T.IDENT || tokType == T.GEN || tokType == T.LPAREN) {
                 int at = tokStart;
                 left = arith(ExprNodes.Op.MUL, left, parseUnary(), at);

@@ -15,8 +15,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.spell_engine.api.spell.Spell;
 import org.jetbrains.annotations.Nullable;
 
-// Casts a spell at once. As an entity action it aims where the caster looks; as a bi-entity action it hits the target.
-// use_cost: the cast uses the spell's cost and starts its cooldown, like a normal cast (players only).
 public final class CastSpellAction implements ActionType<EntityCtx, CastSpellAction.Cfg> {
     public record Cfg(ResourceLocation spell, boolean useCost) {}
 

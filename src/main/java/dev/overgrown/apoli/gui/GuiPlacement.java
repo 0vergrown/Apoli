@@ -17,7 +17,8 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public record GuiPlacement(Expression x, Expression y, GuiAnchor anchor, Expression width, Expression height,
-                           int guiScaleLock, Optional<EntityCondition> condition, List<Component> tooltip) {
+                           int guiScaleLock, Optional<EntityCondition> condition, List<Component> tooltip,
+                           GuiSpace relativeTo) {
 
     private static final Expression ZERO = Expression.constant(0);
 
@@ -35,18 +36,19 @@ public record GuiPlacement(Expression x, Expression y, GuiAnchor anchor, Express
                 .forGetter(GuiPlacement::height),
             LoggedOptionalField.of("gui_scale_lock", ExtraCodecs.NON_NEGATIVE_INT, 0).forGetter(GuiPlacement::guiScaleLock),
             LoggedOptionalField.strict("condition", EntityCondition.CODEC).forGetter(GuiPlacement::condition),
-            LoggedOptionalField.of("tooltip", LINES, List.of()).forGetter(GuiPlacement::tooltip)
+            LoggedOptionalField.of("tooltip", LINES, List.of()).forGetter(GuiPlacement::tooltip),
+            LoggedOptionalField.of("relative_to", GuiSpace.CODEC, GuiSpace.PANEL).forGetter(GuiPlacement::relativeTo)
         ).apply(i, GuiPlacement::new));
     }
 
     public GuiPlacement sized(int width, int height) {
         return new GuiPlacement(x, y, anchor, Expression.constant(width), Expression.constant(height), guiScaleLock,
-            condition, tooltip);
+            condition, tooltip, relativeTo);
     }
 
     public GuiBox box(GuiValues values) {
         return new GuiBox(values.round(x), values.round(y), anchor, Math.max(0, values.round(width)),
-            Math.max(0, values.round(height)), guiScaleLock);
+            Math.max(0, values.round(height)), guiScaleLock, relativeTo == GuiSpace.SCREEN);
     }
 
     public void expressions(Consumer<Expression> out) {

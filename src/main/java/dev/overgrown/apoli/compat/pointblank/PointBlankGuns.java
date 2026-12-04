@@ -34,7 +34,6 @@ public final class PointBlankGuns {
         return BuiltInRegistries.ITEM.getKey(item);
     }
 
-    // Point Blank has no gun types, only how a gun is held: "rifle" or "pistol".
     public static @Nullable String gunType(ResourceLocation gun) {
         return BuiltInRegistries.ITEM.get(gun) instanceof GunItem item && item.getAnimationType() != null
             ? item.getAnimationType().name().toLowerCase(Locale.ROOT) : null;
@@ -90,7 +89,6 @@ public final class PointBlankGuns {
         roundsAdded(holder, stack, added);
     }
 
-    // Tells the client of a player holding the gun that it has more rounds than it thinks.
     public static void roundsAdded(@Nullable LivingEntity holder, ItemStack stack, int added) {
         if (!(holder instanceof ServerPlayer player)) return;
         UUID id = GunItem.getItemStackId(stack);

@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.condition.builtin.entity;
 
+import net.minecraft.server.level.ServerPlayer;
+import dev.overgrown.apoli.keybind.HeldKeys;
 import com.mojang.serialization.MapCodec;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -22,7 +24,8 @@ public final class SimpleFlagConditions {
     }
 
     public static ConditionType<EntityCtx, EmptyCfg> climbing()     { return new FlagCondition(e -> e instanceof LivingEntity le && le.onClimbable()); }
-    public static ConditionType<EntityCtx, EmptyCfg> collidedHoriz(){ return new FlagCondition(e -> e.horizontalCollision); }
+    public static ConditionType<EntityCtx, EmptyCfg> collidedHoriz(){ return new FlagCondition(e -> e.horizontalCollision
+            || e instanceof ServerPlayer && HeldKeys.collidingHorizontally(e.getUUID())); }
     public static ConditionType<EntityCtx, EmptyCfg> creativeFly()  { return new FlagCondition(e -> e instanceof Player p && p.getAbilities().flying); }
     public static ConditionType<EntityCtx, EmptyCfg> daytime()      { return new FlagCondition(e -> syncedSky(e.level()).isDay()); }
     public static ConditionType<EntityCtx, EmptyCfg> exists()       {
