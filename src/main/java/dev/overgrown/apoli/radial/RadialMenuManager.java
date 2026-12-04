@@ -12,22 +12,26 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class RadialMenuManager {
 
-    private record Pending(int nonce, List<EntityAction> actions) {}
+    private record Pending(int nonce, List<EntityAction> actions, java.util.Optional<EntityAction> onClose) {}
 
     private static final Map<UUID, Pending> OPEN = new ConcurrentHashMap<>();
     private static final AtomicInteger NONCE = new AtomicInteger();
 
     private RadialMenuManager() {}
 
-    public static int open(ServerPlayer player, List<EntityAction> actions) {
+    public static int open(ServerPlayer player, List<EntityAction> actions, java.util.Optional<EntityAction> onClose) {
         int nonce = NONCE.incrementAndGet();
-        OPEN.put(player.getUUID(), new Pending(nonce, actions));
+        OPEN.put(player.getUUID(), new Pending(nonce, actions, onClose));
         return nonce;
     }
 
     public static void select(ServerPlayer player, int nonce, int index) {
         Pending pending = OPEN.get(player.getUUID());
         if (pending == null || pending.nonce != nonce) return;
+        if (index == -1) {
+            pending.onClose.ifPresent(action -> action.run(new EntityCtx(player, player.level())));
+            return;
+        }
         OPEN.remove(player.getUUID());
         if (index < 0 || index >= pending.actions.size()) return;
         pending.actions.get(index).run(new EntityCtx(player, player.level()));
