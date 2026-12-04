@@ -687,10 +687,12 @@ public final class ApoliNetwork {
     public static void openRadialMenu(ServerPlayer player,
                                       java.util.Optional<net.minecraft.resources.ResourceLocation> sprite,
                                       java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display,
-                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions) {
+                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions,
+                                      java.util.Optional<dev.overgrown.apoli.action.EntityAction> onClose,
+                                      boolean closeable) {
         if (!connected(player)) return;
-        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions);
-        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display));
+        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
+        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display, closeable));
     }
 
     public static void sendSkillDefs(ServerPlayer recipient) {
