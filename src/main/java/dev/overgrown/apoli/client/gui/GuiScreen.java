@@ -440,6 +440,16 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
     }
 
     @Override
+    public boolean shouldCloseOnEsc() {
+        return config.closeable();
+    }
+
+    @Override
+    public void onClose() {
+        if (config.closeable()) super.onClose();
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return config.pauseGame();
     }
