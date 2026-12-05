@@ -217,7 +217,7 @@ public final class KeyDispatch {
             return true;
         }
         if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower && cfg instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config c) {
-            if (continuousOnly) return false;
+            if (continuousOnly || !c.openWithKey()) return false;
             if (player == null) return false;
             if (key != null && !c.key().key().equals(key)) return false;
             return dev.overgrown.apoli.power.builtin.GuiPower.open(id, player);
