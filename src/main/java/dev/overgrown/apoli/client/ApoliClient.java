@@ -123,6 +123,14 @@ public final class ApoliClient implements ClientModInitializer {
                 context.client().execute(() -> dev.overgrown.apoli.client.ClientEntitySets.applyTracked(
                     payload.owner(), payload.powerId(), payload.members())));
 
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE, (payload, context) ->
+            context.client().execute(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.TYPE, (payload, context) ->
+            context.client().execute(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload)));
+        dev.overgrown.apoli.mobai.client.PilotClient.init();
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
+            dev.overgrown.apoli.mobai.PlayerPilot.TYPE, net.minecraft.client.renderer.entity.NoopRenderer::new);
+
         ClientPlayNetworking.registerGlobalReceiver(PowerActivatedS2C.TYPE, (payload, context) ->
             context.client().execute(() -> ClientPowerState.setCooldown(payload.power(), payload.cooldown())));
 
