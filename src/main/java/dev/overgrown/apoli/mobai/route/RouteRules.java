@@ -18,6 +18,8 @@ public final class RouteRules {
     public float maxBreakTicks = 200.0F;
     /** Nodes searched before settling for the closest point. */
     public int maxNodes = 12000;
+    /** Set by the search: it used up {@link #maxNodes}. */
+    public boolean exhausted;
 
     public RouteRules copy() {
         RouteRules r = new RouteRules();

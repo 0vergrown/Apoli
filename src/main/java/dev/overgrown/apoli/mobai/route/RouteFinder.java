@@ -3,9 +3,7 @@ package dev.overgrown.apoli.mobai.route;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * A* over block positions for a player: walking, sprinting, diagonals, steps up and down, drops, gap jumps, ladders,
@@ -22,7 +20,9 @@ public final class RouteFinder {
     private final RouteWorld world;
     private final RouteRules rules;
     private final RouteGoal goal;
-    private final Map<Long, Node> nodes = new HashMap<>();
+    private static final long[] NO_BREAKS = new long[0];
+    private final NodeMap nodes = new NodeMap();
+    private final Breaks scratch = new Breaks();
     private final FlagCache cache = new FlagCache();
     private Node[] heap = new Node[1024];
     private int size;
@@ -70,6 +70,7 @@ public final class RouteFinder {
             if (n.h < best.h || (n.h == best.h && n.g < best.g)) best = n;
             expand(n);
         }
+        rules.exhausted = expanded >= rules.maxNodes;
         // Out of nodes or nowhere left to go: head for the closest point if it is a real step closer.
         if (best != start && start.h - best.h > Costs.SPRINT * 3) return build(sx, sy, sz, best, false);
         return null;
@@ -118,7 +119,7 @@ public final class RouteFinder {
     }
 
     /** Cost to make this cell walkable (0 when it already is), adding it to {@code breaks}; INF when it can't be. */
-    private double clear(int x, int y, int z, List<Long> breaks) {
+    private double clear(int x, int y, int z, Breaks breaks) {
         if (pass(x, y, z)) return 0.0D;
         int v = f(x, y, z);
         if (!rules.breakBlocks || (v & (RouteWorld.UNKNOWN | RouteWorld.LAVA | RouteWorld.WATER | RouteWorld.DANGER)) != 0) return INF;
@@ -137,10 +138,27 @@ public final class RouteFinder {
         return p < 0.0F ? INF : p;
     }
 
-    private static long[] arr(List<Long> list) {
-        long[] a = new long[list.size()];
-        for (int i = 0; i < a.length; i++) a[i] = list.get(i);
-        return a;
+    /** Blocks a move breaks, reused between moves; copied into a step only when the move is kept. */
+    private static final class Breaks {
+        private final long[] buf = new long[8];
+        private int n;
+
+        Breaks reset() {
+            n = 0;
+            return this;
+        }
+
+        void add(long pos) {
+            if (n < buf.length) buf[n++] = pos;
+        }
+
+        boolean isEmpty() {
+            return n == 0;
+        }
+
+        long[] toArray() {
+            return n == 0 ? NO_BREAKS : java.util.Arrays.copyOf(buf, n);
+        }
     }
 
     // ---- moves ----
@@ -163,7 +181,7 @@ public final class RouteFinder {
 
     private void traverse(Node n, int dx, int dz, boolean inWater) {
         int x = n.x + dx, y = n.y, z = n.z + dz;
-        List<Long> breaks = new ArrayList<>(2);
+        Breaks breaks = scratch.reset();
         double c = clear(x, y + 1, z, breaks);
         if (c >= INF) return;
         c += clear(x, y, z, breaks);
@@ -172,17 +190,15 @@ public final class RouteFinder {
         if (inWater || destWater) {
             if (!rules.swim && destWater) return;
             if (!destWater && !floor(x, y - 1, z)) return;
-            offer(n, x, y, z, Costs.SWIM + c, new Step(destWater ? Step.SWIM : Step.WALK, x, y, z, arr(breaks), Step.NONE, Step.NONE, false));
+            offer(n, x, y, z, Costs.SWIM + c, destWater ? Step.SWIM : Step.WALK, breaks, Step.NONE, Step.NONE, false);
             return;
         }
         if (floor(x, y - 1, z) || has(x, y, z, RouteWorld.CLIMB)) {
             boolean sprint = rules.sprint && breaks.isEmpty();
-            offer(n, x, y, z, (sprint ? Costs.SPRINT : Costs.WALK) + c,
-                new Step(Step.WALK, x, y, z, arr(breaks), Step.NONE, Step.NONE, sprint));
+            offer(n, x, y, z, (sprint ? Costs.SPRINT : Costs.WALK) + c, Step.WALK, breaks, Step.NONE, Step.NONE, sprint);
         } else if (rules.canPlace() && replaceable(x, y - 1, z) && !has(x, y - 1, z, RouteWorld.WATER)
             && (floor(n.x, y - 1, n.z) || placedUnder(n))) {
-            offer(n, x, y, z, Costs.WALK + Costs.PLACE + c,
-                new Step(Step.BRIDGE, x, y, z, arr(breaks), Step.pack(x, y - 1, z), Step.pack(n.x, y - 1, n.z), false));
+            offer(n, x, y, z, Costs.WALK + Costs.PLACE + c, Step.BRIDGE, breaks, Step.pack(x, y - 1, z), Step.pack(n.x, y - 1, n.z), false);
         }
     }
 
@@ -193,7 +209,7 @@ public final class RouteFinder {
 
     private void ascend(Node n, int dx, int dz) {
         int x = n.x + dx, y = n.y + 1, z = n.z + dz;
-        List<Long> breaks = new ArrayList<>(3);
+        Breaks breaks = scratch.reset();
         double c = clear(n.x, n.y + 2, n.z, breaks);
         if (c >= INF) return;
         c += clear(x, y + 1, z, breaks);
@@ -207,12 +223,12 @@ public final class RouteFinder {
             against = Step.pack(x, y - 2, z);
             c += Costs.PLACE;
         }
-        offer(n, x, y, z, Costs.WALK + Costs.JUMP + c, new Step(Step.ASCEND, x, y, z, arr(breaks), place, against, false));
+        offer(n, x, y, z, Costs.WALK + Costs.JUMP + c, Step.ASCEND, breaks, place, against, false);
     }
 
     private void dropInto(Node n, int dx, int dz) {
         int x = n.x + dx, z = n.z + dz, y = n.y;
-        List<Long> breaks = new ArrayList<>(2);
+        Breaks breaks = scratch.reset();
         double c = clear(x, y + 1, z, breaks);
         if (c >= INF) return;
         c += clear(x, y, z, breaks);
@@ -222,15 +238,13 @@ public final class RouteFinder {
             int cy = y - k;
             if (water(x, cy, z)) {
                 if (!rules.swim || k - 1 > rules.maxFallWater) return;
-                offer(n, x, cy, z, Costs.WALK * 0.8D + Costs.fall(k) + c,
-                    new Step(k == 1 ? Step.DESCEND : Step.FALL, x, cy, z, arr(breaks), Step.NONE, Step.NONE, false));
+                offer(n, x, cy, z, Costs.WALK * 0.8D + Costs.fall(k) + c, k == 1 ? Step.DESCEND : Step.FALL, breaks, Step.NONE, Step.NONE, false);
                 return;
             }
             if (!pass(x, cy, z)) return;
             if (floor(x, cy - 1, z)) {
                 if (k > rules.maxFall) return;
-                offer(n, x, cy, z, Costs.WALK * 0.8D + Costs.fall(k) + c,
-                    new Step(k == 1 ? Step.DESCEND : Step.FALL, x, cy, z, arr(breaks), Step.NONE, Step.NONE, false));
+                offer(n, x, cy, z, Costs.WALK * 0.8D + Costs.fall(k) + c, k == 1 ? Step.DESCEND : Step.FALL, breaks, Step.NONE, Step.NONE, false);
                 return;
             }
             if (has(x, cy - 1, z, RouteWorld.LAVA | RouteWorld.DANGER | RouteWorld.UNKNOWN)) return;
@@ -249,8 +263,7 @@ public final class RouteFinder {
                 // One gap and a step up: a sprint jump lands on the block.
                 if (i == 2 && rules.sprint && floor(x, y, z) && pass(x, y + 1, z) && pass(x, y + 2, z) && pass(x, y + 3, z)
                     && pass(gx, y + 3, gz) && pass(n.x, y + 3, n.z)) {
-                    offer(n, x, y + 1, z, Costs.WALK * 2 + Costs.JUMP * 2 + penalty(x, y + 1, z),
-                        new Step(Step.PARKOUR, x, y + 1, z, new long[0], Step.NONE, Step.NONE, true));
+                    offer(n, x, y + 1, z, Costs.WALK * 2 + Costs.JUMP * 2 + penalty(x, y + 1, z), Step.PARKOUR, null, Step.NONE, Step.NONE, true);
                 }
                 return;
             }
@@ -258,8 +271,7 @@ public final class RouteFinder {
             if (floor(x, y - 1, z)) {
                 if (i == 4 && !rules.sprint) return;
                 double cost = i == 4 ? Costs.SPRINT * 4 : Costs.WALK * i;
-                offer(n, x, y, z, cost + Costs.JUMP + penalty(x, y, z),
-                    new Step(Step.PARKOUR, x, y, z, new long[0], Step.NONE, Step.NONE, i >= 3 && rules.sprint));
+                offer(n, x, y, z, cost + Costs.JUMP + penalty(x, y, z), Step.PARKOUR, null, Step.NONE, Step.NONE, i >= 3 && rules.sprint);
                 return;
             }
             if (has(x, y - 1, z, RouteWorld.CLIMB | RouteWorld.UNKNOWN)) return;
@@ -275,41 +287,38 @@ public final class RouteFinder {
         boolean b = pass(n.x, y, n.z + dz) && pass(n.x, y + 1, n.z + dz);
         if (!a && !b) return;
         boolean sprint = rules.sprint && a && b;
-        offer(n, x, y, z, (sprint ? Costs.SPRINT : Costs.WALK) * Math.sqrt(2.0D) + (a && b ? 0.0D : 1.0D),
-            new Step(Step.DIAGONAL, x, y, z, new long[0], Step.NONE, Step.NONE, sprint));
+        offer(n, x, y, z, (sprint ? Costs.SPRINT : Costs.WALK) * Math.sqrt(2.0D) + (a && b ? 0.0D : 1.0D), Step.DIAGONAL, null, Step.NONE, Step.NONE, sprint);
     }
 
     private void vertical(Node n, boolean inWater, boolean onClimb) {
         int x = n.x, y = n.y, z = n.z;
         // Up.
         if (onClimb && pass(x, y + 1, z) && pass(x, y + 2, z)) {
-            offer(n, x, y + 1, z, Costs.LADDER_UP, new Step(Step.CLIMB_UP, x, y + 1, z, new long[0], Step.NONE, Step.NONE, false));
+            offer(n, x, y + 1, z, Costs.LADDER_UP, Step.CLIMB_UP, null, Step.NONE, Step.NONE, false);
         } else if (inWater && rules.swim && water(x, y + 1, z)) {
-            offer(n, x, y + 1, z, Costs.SWIM, new Step(Step.SWIM, x, y + 1, z, new long[0], Step.NONE, Step.NONE, false));
+            offer(n, x, y + 1, z, Costs.SWIM, Step.SWIM, null, Step.NONE, Step.NONE, false);
         } else if (!inWater && !onClimb && rules.canPlace() && replaceable(x, y, z) && !has(x, y, z, RouteWorld.WATER)) {
-            List<Long> breaks = new ArrayList<>(1);
+            Breaks breaks = scratch.reset();
             double c = clear(x, y + 2, z, breaks);
             if (c < INF) {
-                offer(n, x, y + 1, z, Costs.PLACE + Costs.JUMP * 2 + c,
-                    new Step(Step.PILLAR, x, y + 1, z, arr(breaks), Step.pack(x, y, z), Step.pack(x, y - 1, z), false));
+                offer(n, x, y + 1, z, Costs.PLACE + Costs.JUMP * 2 + c, Step.PILLAR, breaks, Step.pack(x, y, z), Step.pack(x, y - 1, z), false);
             }
         }
         // Down.
         if (has(x, y - 1, z, RouteWorld.CLIMB) && pass(x, y - 1, z)) {
-            offer(n, x, y - 1, z, Costs.LADDER_DOWN, new Step(Step.CLIMB_DOWN, x, y - 1, z, new long[0], Step.NONE, Step.NONE, false));
+            offer(n, x, y - 1, z, Costs.LADDER_DOWN, Step.CLIMB_DOWN, null, Step.NONE, Step.NONE, false);
         } else if (inWater && rules.swim && water(x, y - 1, z)) {
-            offer(n, x, y - 1, z, Costs.SWIM, new Step(Step.SWIM, x, y - 1, z, new long[0], Step.NONE, Step.NONE, false));
+            offer(n, x, y - 1, z, Costs.SWIM, Step.SWIM, null, Step.NONE, Step.NONE, false);
         } else if (!inWater && rules.breakBlocks && !pass(x, y - 1, z) && floor(x, y - 2, z)) {
-            List<Long> breaks = new ArrayList<>(1);
+            Breaks breaks = scratch.reset();
             double c = clear(x, y - 1, z, breaks);
             if (c < INF) {
-                offer(n, x, y - 1, z, c + Costs.fall(1),
-                    new Step(Step.DIG_DOWN, x, y - 1, z, arr(breaks), Step.NONE, Step.NONE, false));
+                offer(n, x, y - 1, z, c + Costs.fall(1), Step.DIG_DOWN, breaks, Step.NONE, Step.NONE, false);
             }
         }
     }
 
-    private void offer(Node from, int x, int y, int z, double cost, Step step) {
+    private void offer(Node from, int x, int y, int z, double cost, int kind, Breaks breaks, long place, long against, boolean sprint) {
         if (cost >= INF) return;
         double p = penalty(x, y, z);
         if (p >= INF) return;
@@ -325,7 +334,7 @@ public final class RouteFinder {
         }
         n.g = g;
         n.parent = from;
-        n.step = step;
+        n.step = new Step(kind, x, y, z, breaks == null ? NO_BREAKS : breaks.toArray(), place, against, sprint);
         if (n.heapIndex >= 0) up(n.heapIndex);
         else push(n);
     }
@@ -384,6 +393,49 @@ public final class RouteFinder {
         n.heapIndex = i;
     }
 
+    /** Open-addressed long → node map. */
+    private static final class NodeMap {
+        private long[] keys = new long[1 << 14];
+        private Node[] values = new Node[1 << 14];
+        private int count;
+
+        Node get(long key) {
+            int mask = keys.length - 1;
+            int i = FlagCache.mix(key) & mask;
+            Node v;
+            while ((v = values[i]) != null) {
+                if (keys[i] == key) return v;
+                i = (i + 1) & mask;
+            }
+            return null;
+        }
+
+        void put(long key, Node value) {
+            if (count * 2 >= keys.length) grow();
+            int mask = keys.length - 1;
+            int i = FlagCache.mix(key) & mask;
+            while (values[i] != null) {
+                if (keys[i] == key) {
+                    values[i] = value;
+                    return;
+                }
+                i = (i + 1) & mask;
+            }
+            keys[i] = key;
+            values[i] = value;
+            count++;
+        }
+
+        private void grow() {
+            long[] k = keys;
+            Node[] v = values;
+            keys = new long[k.length * 2];
+            values = new Node[k.length * 2];
+            count = 0;
+            for (int i = 0; i < k.length; i++) if (v[i] != null) put(k[i], v[i]);
+        }
+    }
+
     /** Open-addressed long → int map for block flags. */
     private static final class FlagCache {
         static final int MISSING = Integer.MIN_VALUE;
@@ -430,7 +482,7 @@ public final class RouteFinder {
             for (int i = 0; i < k.length; i++) if (u[i]) put(k[i], v[i]);
         }
 
-        private static int mix(long key) {
+        static int mix(long key) {
             long h = key * 0x9E3779B97F4A7C15L;
             return (int) (h ^ (h >>> 32));
         }
