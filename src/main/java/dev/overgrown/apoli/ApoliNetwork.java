@@ -58,6 +58,10 @@ public final class ApoliNetwork {
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.STREAM_CODEC, ApoliNetwork::onSyncTrackedEntitySet);
         registrar.playToClient(PowerActivatedS2C.TYPE, PowerActivatedS2C.STREAM_CODEC, ApoliNetwork::onPowerActivated);
+        registrar.playToClient(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.CODEC, ApoliNetwork::onPilot);
+        registrar.playToClient(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.CODEC, ApoliNetwork::onPilot);
         registrar.playToClient(SyncKeybindsS2C.TYPE, SyncKeybindsS2C.STREAM_CODEC, ApoliNetwork::onSyncKeybinds);
         registrar.playToClient(dev.overgrown.apoli.network.payload.GunAmmoS2C.TYPE,
             dev.overgrown.apoli.network.payload.GunAmmoS2C.STREAM_CODEC, ApoliNetwork::onGunAmmo);
@@ -198,6 +202,10 @@ public final class ApoliNetwork {
                                                IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientEntitySets.applyTracked(
             payload.owner(), payload.powerId(), payload.members()));
+    }
+
+    private static void onPilot(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload));
     }
 
     private static void onPowerActivated(PowerActivatedS2C payload, IPayloadContext ctx) {

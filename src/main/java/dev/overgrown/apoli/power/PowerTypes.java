@@ -269,6 +269,7 @@ public final class PowerTypes {
 
         PowerTypeRegistry.register(Apoli.id("effect_immunity"), new EffectImmunityPower());
         PowerTypeRegistry.register(Apoli.id("milk_immunity"), new MilkImmunityPower());
+        dev.overgrown.apoli.mobai.MobAi.register();
         PowerTypeRegistry.register(
             Apoli.id("ignore_fluid"),
             new IgnoreFluidPower(),

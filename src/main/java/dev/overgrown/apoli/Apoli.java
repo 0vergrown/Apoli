@@ -112,6 +112,7 @@ public final class Apoli {
         dev.overgrown.apoli.skill.SkillDataAttachment.register(modBus);
         dev.overgrown.apoli.advancement.ApoliCriteria.register(modBus);
         dev.overgrown.apoli.entity.ApoliEntities.register(modBus);
+        dev.overgrown.apoli.mobai.PlayerPilot.register(modBus);
         dev.overgrown.apoli.gui.ApoliMenus.register(modBus);
         dev.overgrown.apoli.particle.ApoliParticles.register(modBus);
         modBus.addListener(dev.overgrown.apoli.entity.ApoliEntities::registerAttributes);

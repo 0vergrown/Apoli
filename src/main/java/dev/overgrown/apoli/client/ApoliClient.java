@@ -64,6 +64,7 @@ public final class ApoliClient {
         event.registerEntityRenderer(ApoliEntities.CUSTOM_PROJECTILE.get(), CustomProjectileRenderer::new);
         event.registerEntityRenderer(ApoliEntities.MINION.get(), dev.overgrown.apoli.client.summon.MinionRenderer::new);
         event.registerEntityRenderer(ApoliEntities.CLONE.get(), dev.overgrown.apoli.client.summon.CloneRenderer::new);
+        event.registerEntityRenderer(dev.overgrown.apoli.mobai.PlayerPilot.TYPE.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
     }
 
     @SubscribeEvent
@@ -101,6 +102,7 @@ public final class ApoliClient {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        dev.overgrown.apoli.mobai.client.PilotClient.init();
         event.enqueueWork(() -> {
             PowerContainerAttachment.setClientLookup(ClientPowerState::containerFor);
             dev.overgrown.apoli.power.builtin.EntitySetPower.setClientView(dev.overgrown.apoli.client.ClientEntitySets.VIEW);

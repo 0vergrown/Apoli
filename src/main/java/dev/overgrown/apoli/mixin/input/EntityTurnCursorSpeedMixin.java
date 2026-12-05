@@ -16,6 +16,7 @@ public abstract class EntityTurnCursorSpeedMixin {
     @WrapMethod(method = "turn(DD)V")
     private void apoli$turn(double yRot, double xRot, Operation<Void> original) {
         Entity self = (Entity) (Object) this;
+        if (dev.overgrown.apoli.mobai.client.PilotClient.blocksTurn(self)) return;
         MouseMovementWatcher.onTurn(self, yRot, xRot);
         if (!CursorSpeedState.appliesTo(self)) {
             original.call(yRot, xRot);
