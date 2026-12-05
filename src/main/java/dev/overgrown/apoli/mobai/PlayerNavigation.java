@@ -38,6 +38,11 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
     private int lastIndex = -1;
     private int still;
     private long failedAt = Long.MIN_VALUE;
+    /** After a search that used up its nodes and found nothing: where it went from and to, and when to try again. */
+    @Nullable
+    private BlockPos failFrom, failTo;
+    private long retryAt;
+    private int backoff;
 
     PlayerNavigation(PlayerPilot pilot, Level level) {
         super(pilot, level);
@@ -156,9 +161,12 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         }
         // One search per player every few ticks, and only a few in all each tick.
         if (searches >= SEARCHES_PER_TICK || now - lastSearch < 4) return fallback;
+        BlockPos feet = feet(player);
+        // A long search just found nothing from about here to about there: give it a while before trying again.
+        boolean sameAsFailed = failFrom != null && failFrom.distManhattan(feet) <= 2 && failTo.distManhattan(target) <= 2;
+        if (sameAsFailed && now < retryAt) return fallback;
         searches++;
         lastSearch = now;
-        BlockPos feet = feet(player);
         if (goal.isEnd(feet.getX(), feet.getY(), feet.getZ())) {
             return new RoutePath(new Route(feet.getX(), feet.getY(), feet.getZ(), List.of(), true), goal, target, accuracy, now);
         }
@@ -175,8 +183,16 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         }
         if (r == null) {
             failedAt = now;
+            if (rules.exhausted) {
+                backoff = sameAsFailed ? Math.min(100, backoff * 2) : 20;
+                failFrom = feet;
+                failTo = target.immutable();
+                retryAt = now + backoff;
+            }
             return null;
         }
+        failFrom = null;
+        failTo = null;
         lastIndex = -1;
         still = 0;
         return new RoutePath(r, goal, target, accuracy, now);
