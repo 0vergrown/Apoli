@@ -72,6 +72,7 @@ public final class GuiMenu extends AbstractContainerMenu {
     private boolean[] parsed;
     private boolean closing;
     private boolean closed;
+    private boolean closeRequested;
     private long lastTick = Long.MIN_VALUE;
     private int entityRefresh;
 
@@ -195,6 +196,10 @@ public final class GuiMenu extends AbstractContainerMenu {
 
     public boolean closing() {
         return closing;
+    }
+
+    public void requestClose() {
+        closeRequested = true;
     }
 
     public boolean named(ResourceLocation gui) {
@@ -557,7 +562,7 @@ public final class GuiMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player viewer) {
-        return owner == null || !closed && GuiPower.stillValid(viewer, powerId);
+        return owner == null || !closed && !closeRequested && GuiPower.stillValid(viewer, powerId);
     }
 
     @Override

@@ -51,6 +51,7 @@ public final class ApoliKeyHandler {
                 ScreenCloseKeys.expect(km);
             } else if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower) {
                 if (!(power.config() instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config cfg)) continue;
+                if (!cfg.openWithKey()) continue;
                 KeyMapping km = ApoliKeyMappings.resolve(cfg.key().key());
                 if (km == null || !ApoliKeyMappings.consumePress(km, cfg.key().continuous())) continue;
                 ClientPlayNetworking.send(new PowerActivationC2S(powerId));

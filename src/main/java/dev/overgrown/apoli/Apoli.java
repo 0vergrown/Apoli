@@ -718,7 +718,8 @@ public final class Apoli implements ModInitializer {
             inv.open(payload.power(), cfg, player, impl);
         } else if (type instanceof StationPower<?>) {
             StationPower.open(payload.power(), player);
-        } else if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower) {
+        } else if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower && loaded.config() instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config gui
+            && gui.openWithKey()) {
             dev.overgrown.apoli.power.builtin.GuiPower.open(payload.power(), player);
         }
     }

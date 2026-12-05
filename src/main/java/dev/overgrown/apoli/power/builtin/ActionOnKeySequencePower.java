@@ -60,6 +60,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         int holdLeft;
         boolean pending;
         boolean completedNow;
+        boolean available;
     }
 
     private static final class PlayerState {
@@ -204,7 +205,11 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
                 st.cooldown--;
                 continue;
             }
-            if (!conditionHolds(id, ctx)) continue;
+            st.available = conditionHolds(id, ctx);
+            if (!st.available) {
+                expireWhileUnavailable(cfg, st);
+                continue;
+            }
 
             for (int k = 0; k < cfg.keys.size(); k++) {
                 FunctionalKey fk = cfg.keys.get(k);
@@ -266,6 +271,16 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         arbitrate(player, ps, ctx);
     }
 
+    private static void expireWhileUnavailable(Config cfg, SeqState st) {
+        if (cfg.timeout <= 0 || st.progress == 0 && st.holdLeft == 0 && !st.pending) return;
+        if (++st.idle < cfg.timeout) return;
+        st.progress = 0;
+        st.holdLeft = 0;
+        st.idle = 0;
+        st.sinceAdvance = 0;
+        st.pending = false;
+    }
+
     private static void breakRun(Config cfg, SeqState st, EntityCtx ctx) {
         st.progress = 0;
         st.holdLeft = 0;
@@ -277,7 +292,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
     private void arbitrate(ServerPlayer player, PlayerState ps, EntityCtx ctx) {
         for (int i = 0; i < ps.ids.size(); i++) {
             SeqState st = ps.seqs.get(ps.ids.get(i));
-            if (st == null || !st.pending) continue;
+            if (st == null || !st.pending || !st.available) continue;
             ResourceLocation id = ps.ids.get(i);
             Config cfg = ps.configs.get(id);
             if (subsumedByLongerCompletion(ps, id, cfg)) {
@@ -307,7 +322,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
             ResourceLocation other = ps.ids.get(i);
             if (other.equals(self)) continue;
             SeqState st = ps.seqs.get(other);
-            if (st == null || st.cooldown > 0) continue;
+            if (st == null || st.cooldown > 0 || !st.available) continue;
             if (st.progress < len && st.holdLeft == 0) continue;
             if (isProperInfix(cfg.atomKeys, ps.configs.get(other).atomKeys)) return true;
         }
