@@ -157,6 +157,18 @@ public final class ApoliClient implements ClientModInitializer {
                 mc.execute(() -> dev.overgrown.apoli.client.glow.ClientBlockGlows.apply(glows));
             });
 
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload payload = dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload payload = dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload));
+        });
+        dev.overgrown.apoli.mobai.client.PilotClient.init();
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
+            dev.overgrown.apoli.mobai.PlayerPilot.TYPE, net.minecraft.client.renderer.entity.NoopRenderer::new);
+
         ClientPlayNetworking.registerGlobalReceiver(PowerActivatedS2C.CHANNEL, (mc, handler, buf, sender) -> {
             PowerActivatedS2C payload = PowerActivatedS2C.read(buf);
             mc.execute(() -> ClientPowerState.setCooldown(payload.power(), payload.cooldown()));

@@ -101,6 +101,7 @@ public final class Apoli implements ModInitializer {
         }
         dev.overgrown.apoli.attribute.ApoliAttributes.register();
         dev.overgrown.apoli.entity.ApoliEntities.register();
+        dev.overgrown.apoli.mobai.PlayerPilot.register();
         dev.overgrown.apoli.gui.ApoliMenus.register();
         dev.overgrown.apoli.particle.ApoliParticles.register();
         dev.overgrown.apoli.item.ApoliLootFunctions.register();
