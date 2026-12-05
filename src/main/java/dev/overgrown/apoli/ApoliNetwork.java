@@ -55,6 +55,10 @@ public final class ApoliNetwork {
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(PowerActivatedS2C.TYPE, PowerActivatedS2C.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncKeybindsS2C.TYPE, SyncKeybindsS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.GunAmmoS2C.TYPE,
             dev.overgrown.apoli.network.payload.GunAmmoS2C.STREAM_CODEC);
