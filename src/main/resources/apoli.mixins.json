@@ -164,6 +164,18 @@
     "power.ServerLevelLevelEventMixin"
   ],
   "client": [
+    "retexture.RenderSystemRetextureMixin",
+    "retexture.ItemRendererRetextureMixin",
+    "retexture.BlockModelShaperRetextureMixin",
+    "retexture.BlockRetextureMixin",
+    "retexture.LevelRendererRetextureMixin",
+    "retexture.MaterialRetextureMixin",
+    "retexture.TextureAtlasHolderRetextureMixin",
+    "retexture.TextureSheetParticleRetextureMixin",
+    "retexture.RenderTypeRetextureMixin",
+    "retexture.EntityRenderDispatcherRetextureMixin",
+    "retexture.BlockEntityRenderDispatcherRetextureMixin",
+    "retexture.BlockStateRetextureMixin",
     "packassets.PackRepositoryAssetsMixin",
     "packassets.ReloadFailureMixin",
     "glow.ClientLevelBlockGlowMixin",

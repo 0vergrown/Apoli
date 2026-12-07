@@ -263,6 +263,7 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("action_on_collision"), new ActionOnCollisionPower());
         PowerTypeRegistry.register(Apoli.id("replace_sound_emission"), new ReplaceSoundEmissionPower());
         PowerTypeRegistry.register(Apoli.id("replace_sound_reception"), new ReplaceSoundReceptionPower());
+        PowerTypeRegistry.register(Apoli.id("replace_texture"), new ReplaceTexturePower());
         PowerTypeRegistry.register(Apoli.id("action_on_wake_up"), new ActionOnWakeUpPower());
 
         PowerTypeRegistry.register(Apoli.id("shaking"), new ShakingPower());
