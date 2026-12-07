@@ -269,6 +269,7 @@ public final class ApoliClient implements ClientModInitializer {
             .registerReloadListener(dev.overgrown.apoli.client.render.AnimationManager.INSTANCE);
         dev.overgrown.apoli.packassets.client.ClientPackTextures.init();
         dev.overgrown.apoli.packassets.client.ClientPackAssets.init();
+        dev.overgrown.apoli.client.retexture.RetextureClient.init();
 
         net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.registerKeyBinding(SKILL_TREE_KEY);
 
