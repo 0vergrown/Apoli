@@ -11,18 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * One set of swaps applied to quads: each quad that uses a swapped texture is copied once with its texture
- * coordinates moved onto the replacement's spot in the atlas. An overlay keeps the original quad and adds the copy
- * right after it, so the new texture is drawn on top. Quads of baked models never change, so the copies are kept, up to
- * a limit for models that make new quads every time.
- * Chunk building runs on several threads, hence the concurrent maps.
- */
 final class Remap {
-    /** What a sprite is drawn as: the same sprite, a replacement, or the original with a replacement over it. */
-    record Entry(TextureAtlasSprite to, boolean overlay) {}
+    record Entry(TextureAtlasSprite to, boolean overlay, boolean seeThrough) {}
 
-    /** Ints per vertex in the block vertex format, and where its texture coordinates start. */
     private static final int STRIDE = 8, UV0 = 4;
 
     private final Retexture owner;
@@ -44,15 +35,13 @@ final class Remap {
         if (known != null) return known;
         return sprites.computeIfAbsent(from, s -> {
             Retexture.Hit hit = owner.sprite(s.contents().name(), item, state, mask);
-            if (hit == null || hit.to().equals(s.contents().name())) return new Entry(s, false);
+            if (hit == null || hit.to().equals(s.contents().name())) return new Entry(s, false, false);
             TextureAtlasSprite sprite = Retexture.atlasSprite(hit.to());
-            if (sprite == null) return new Entry(s, false);
-            // An overlay with no clear pixels would hide the original completely, so it's drawn as a plain swap.
-            return new Entry(sprite, hit.overlay() && SeeThrough.hasClearPixels(sprite));
+            if (sprite == null) return new Entry(s, false, false);
+            return new Entry(sprite, hit.overlay() && SeeThrough.hasClearPixels(sprite), hit.seeThrough());
         });
     }
 
-    /** The sprite to use where only one can be shown (particles): an overlay keeps the original. */
     TextureAtlasSprite sprite(TextureAtlasSprite from) {
         Entry e = entry(from);
         return e.overlay ? from : e.to;
@@ -74,7 +63,6 @@ final class Remap {
             BakedQuad moved = quads.get(q);
             if (moved == null) {
                 moved = move(q, q.getSprite(), e.to, e.overlay);
-                // Models that make new quads every time (connected textures) would fill this up forever.
                 if (quads.size() > Retexture.CACHE_LIMIT) quads.clear();
                 quads.put(q, moved);
             }
@@ -88,15 +76,34 @@ final class Remap {
         int[] v = q.getVertices().clone();
         float fu = from.getU1() - from.getU0(), fv = from.getV1() - from.getV0();
         float tu = to.getU1() - to.getU0(), tv = to.getV1() - to.getV0();
-        for (int base = 0; base + STRIDE <= v.length; base += STRIDE) {
-            float u = Float.intBitsToFloat(v[base + UV0]);
-            float w = Float.intBitsToFloat(v[base + UV0 + 1]);
-            float nu = to.getU0() + (fu == 0 ? 0 : (u - from.getU0()) / fu) * tu;
-            float nw = to.getV0() + (fv == 0 ? 0 : (w - from.getV0()) / fv) * tv;
-            v[base + UV0] = Float.floatToRawIntBits(nu);
-            v[base + UV0 + 1] = Float.floatToRawIntBits(nw);
+        int n = v.length / STRIDE;
+        float[] ru = new float[n], rw = new float[n];
+        float minU = Float.MAX_VALUE, maxU = -Float.MAX_VALUE, minW = Float.MAX_VALUE, maxW = -Float.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            int base = i * STRIDE;
+            ru[i] = fu == 0 ? 0 : (Float.intBitsToFloat(v[base + UV0]) - from.getU0()) / fu;
+            rw[i] = fv == 0 ? 0 : (Float.intBitsToFloat(v[base + UV0 + 1]) - from.getV0()) / fv;
+            minU = Math.min(minU, ru[i]);
+            maxU = Math.max(maxU, ru[i]);
+            minW = Math.min(minW, rw[i]);
+            maxW = Math.max(maxW, rw[i]);
         }
-        // An overlay brings its own colors, so it isn't tinted like grass or leaves underneath it.
+        float su = tileShift(minU, maxU), sw = tileShift(minW, maxW);
+        for (int i = 0; i < n; i++) {
+            int base = i * STRIDE;
+            v[base + UV0] = Float.floatToRawIntBits(to.getU0() + onto(ru[i], su) * tu);
+            v[base + UV0 + 1] = Float.floatToRawIntBits(to.getV0() + onto(rw[i], sw) * tv);
+        }
         return new BakedQuad(v, overlay ? -1 : q.getTintIndex(), q.getDirection(), to, q.isShade());
+    }
+
+    static float tileShift(float min, float max) {
+        return min < -EDGE || max > 1 + EDGE ? (float) Math.floor(min + EDGE) : 0;
+    }
+
+    private static final float EDGE = 1e-3F;
+
+    static float onto(float fraction, float shift) {
+        return Math.min(1, Math.max(0, fraction - shift));
     }
 }

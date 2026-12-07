@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: a solid block given a texture with clear pixels is drawn in the cutout layer. */
 @Mixin(ItemBlockRenderTypes.class)
 public abstract class ItemBlockRenderTypesRetextureMixin {
     @ModifyReturnValue(method = "getChunkRenderType", at = @At("RETURN"))

@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** apoli:replace_texture: textures bound by id (entities, armor, the sun and moon, GUI images) as they're bound. */
 @Mixin(RenderSystem.class)
 public abstract class RenderSystemRetextureMixin {
     @ModifyVariable(method = "_setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V", at = @At("HEAD"), argsOnly = true)

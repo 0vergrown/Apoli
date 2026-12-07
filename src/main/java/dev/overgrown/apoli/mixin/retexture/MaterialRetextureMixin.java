@@ -7,7 +7,6 @@ import net.minecraft.client.resources.model.Material;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: sprites drawn by name, like chests, signs, beds, banners, shulker boxes and shields. */
 @Mixin(Material.class)
 public abstract class MaterialRetextureMixin {
     @ModifyReturnValue(method = "sprite", at = @At("RETURN"))

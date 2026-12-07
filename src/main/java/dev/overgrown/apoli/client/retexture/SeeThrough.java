@@ -11,21 +11,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * A solid block given a texture with clear pixels (a sword on a plank) would show black there, since the solid layer
- * ignores alpha. Such a block is moved to the cutout layer, the way items are drawn, so the clear pixels stay clear.
- * A replaced texture then lets the blocks behind show through; an overlay lets the original texture show through, so
- * the block still looks solid and its neighbors don't need to change.
- */
 final class SeeThrough {
-    /** Not see-through: the block draws in its own layer. */
     static final SeeThrough NO = new SeeThrough(false, false);
 
     private static final Map<TextureAtlasSprite, Boolean> CLEAR = new ConcurrentHashMap<>();
 
-    /** Whether the block moves from the solid layer to the cutout layer. */
     private final boolean any;
-    /** Whether the blocks behind it show through, rather than only its original texture. */
     private final boolean seeThrough;
 
     private SeeThrough(boolean any, boolean seeThrough) {
@@ -45,26 +36,23 @@ final class SeeThrough {
         CLEAR.clear();
     }
 
-    /** The layer the block is drawn in without the swaps; blocks not listed there are solid. */
     static RenderType ownLayer(BlockState state) {
         RenderType type = ItemBlockRenderTypesAccessor.apoli$typeByBlock().get(state.getBlock());
         return type != null ? type : RenderType.solid();
     }
 
-    /** Whether the swaps in remap give this solid block model a texture with clear pixels. */
     static SeeThrough of(BakedModel original, BlockState state, Remap remap) {
         if (ownLayer(state) != RenderType.solid()) return NO;
         try {
             boolean clear = false, seeThrough = false;
             for (BakedQuad q : Retexture.sampleQuads(original, state)) {
                 Remap.Entry e = remap.entry(q.getSprite());
-                if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
+                if (e.to() == q.getSprite() || !e.overlay() && !e.seeThrough() || !hasClearPixels(e.to())) continue;
                 clear = true;
                 if (!e.overlay()) seeThrough = true;
             }
             if (clear) return new SeeThrough(true, seeThrough);
         } catch (RuntimeException ignored) {
-            // A model that can't be asked without a world: leave its layer alone.
         }
         return NO;
     }

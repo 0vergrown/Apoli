@@ -19,11 +19,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
-/**
- * A placed block whose swaps have block conditions. The renderer hands the model its position while the chunk is
- * built, so the conditions are checked once per position there and the block is drawn with the swaps that pass.
- * Renderers that skip the Fabric renderer API (Sodium without Indium) only use the swaps without a condition.
- */
 final class ConditionalBlockModel implements BakedModel {
     private final BakedModel original;
     private final Retexture owner;
@@ -46,7 +41,6 @@ final class ConditionalBlockModel implements BakedModel {
         return known != null ? known : byMask.computeIfAbsent(mask, m -> new RetexturedModel(original, owner.remap(null, state, m)));
     }
 
-    /** What some position could draw this block as; its layer and its neighbors' faces go by this. */
     SeeThrough seeThrough() {
         return withSwaps(always | conditional) instanceof RetexturedModel r ? r.seeThrough(state) : SeeThrough.NO;
     }

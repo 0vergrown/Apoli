@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** apoli:replace_texture: particles, including each frame of animated ones. */
 @Mixin(TextureSheetParticle.class)
 public abstract class TextureSheetParticleRetextureMixin {
     @ModifyVariable(method = "setSprite", at = @At("HEAD"), argsOnly = true)

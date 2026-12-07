@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: which placed block entity is being drawn, for block conditions. */
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class BlockEntityRenderDispatcherRetextureMixin {
     @WrapOperation(method = "setupAndRender", at = @At(value = "INVOKE",
