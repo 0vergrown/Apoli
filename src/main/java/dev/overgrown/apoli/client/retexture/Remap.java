@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * One set of swaps applied to quads: each quad that uses a swapped texture is copied once with its texture
  * coordinates moved onto the replacement's spot in the atlas. An overlay keeps the original quad and adds the copy
- * right after it, so the new texture is drawn on top. Quads of baked models never change, so the copies are kept.
+ * right after it, so the new texture is drawn on top. Quads of baked models never change, so the copies are kept, up to
+ * a limit for models that make new quads every time.
  * Chunk building runs on several threads, hence the concurrent maps.
  */
 final class Remap {
@@ -39,6 +40,8 @@ final class Remap {
     }
 
     Entry entry(TextureAtlasSprite from) {
+        Entry known = sprites.get(from);
+        if (known != null) return known;
         return sprites.computeIfAbsent(from, s -> {
             Retexture.Hit hit = owner.sprite(s.contents().name(), item, state, mask);
             if (hit == null || hit.to().equals(s.contents().name())) return new Entry(s, false);
@@ -68,7 +71,13 @@ final class Remap {
                 out = new ArrayList<>(in.size() + 4);
                 for (int j = 0; j < i; j++) out.add(in.get(j));
             }
-            BakedQuad moved = quads.computeIfAbsent(q, k -> move(k, k.getSprite(), e.to, e.overlay));
+            BakedQuad moved = quads.get(q);
+            if (moved == null) {
+                moved = move(q, q.getSprite(), e.to, e.overlay);
+                // Models that make new quads every time (connected textures) would fill this up forever.
+                if (quads.size() > Retexture.CACHE_LIMIT) quads.clear();
+                quads.put(q, moved);
+            }
             if (e.overlay) out.add(q);
             out.add(moved);
         }
