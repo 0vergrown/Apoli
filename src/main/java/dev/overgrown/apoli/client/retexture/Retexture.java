@@ -6,6 +6,7 @@ import dev.overgrown.apoli.data.TextureKey;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class Retexture {
     static final int MAX_SWAPS = 64;
+    /** Caches keyed by quads or models are cleared past this size, for models that make new ones every time. */
+    static final int CACHE_LIMIT = 4096;
+    private static volatile boolean warnedMax;
 
     record Swap(TextureKey key, ReplaceTexturePower.Target target, ReplaceTexturePower.Rule rule, boolean overlay) {}
 
@@ -56,8 +61,6 @@ final class Retexture {
     final long blockConditional;
     /** Swaps for items: no condition, an item condition or a bi-entity condition. */
     final long itemSwaps;
-    /** Swaps by texture for entity textures: no condition or a bi-entity condition. */
-    final long entitySwaps;
     /** Swaps by texture with no condition, for textures drawn with no item, block or entity known. */
     final long plainSwaps;
     /** Swaps by texture with a condition, for textures drawn while an entity, item or block entity is known. */
@@ -66,6 +69,14 @@ final class Retexture {
     final List<Swap> blockSwapList;
 
     private final Map<ResourceLocation, ResourceLocation> plainCache = new ConcurrentHashMap<>();
+    /** When a replacement was last found missing, so it isn't looked for again on every bind. */
+    private final Map<Object, Long> missedAt = new ConcurrentHashMap<>();
+
+    // Render thread only: the condition mask of the current draw, and atlas sprites under the condition-free swaps.
+    int maskGeneration = -1;
+    long lastMask;
+    final Map<TextureAtlasSprite, TextureAtlasSprite> plainSprites = new HashMap<>();
+    boolean pendingAtlas;
     private final Map<Object, BakedModel> blockModels = new ConcurrentHashMap<>();
     private final Map<ModelKey, BakedModel> itemModels = new ConcurrentHashMap<>();
     private final Map<ModelKey, Long> itemStatic = new ConcurrentHashMap<>();
@@ -83,11 +94,12 @@ final class Retexture {
             }
         }
         if (list.size() > MAX_SWAPS) {
-            Apoli.LOGGER.warn("[Apoli] apoli:replace_texture: {} swaps are active at once; only the first {} are used.", list.size(), MAX_SWAPS);
+            if (!warnedMax) Apoli.LOGGER.warn("[Apoli] apoli:replace_texture: {} swaps are active at once; only the first {} are used.", list.size(), MAX_SWAPS);
+            warnedMax = true;
             list = list.subList(0, MAX_SWAPS);
         }
         swaps = list.toArray(Swap[]::new);
-        long block = 0, blockCond = 0, item = 0, entity = 0, plain = 0, context = 0;
+        long block = 0, blockCond = 0, item = 0, plain = 0, context = 0;
         for (int i = 0; i < swaps.length; i++) {
             ReplaceTexturePower.Rule r = swaps[i].rule;
             long bit = 1L << i;
@@ -95,14 +107,12 @@ final class Retexture {
             if (noItem && noBi) block |= bit;
             if (noItem && noBi && !noBlock) blockCond |= bit;
             if (noBlock) item |= bit;
-            if (noItem && noBlock && swaps[i].key.byTexture()) entity |= bit;
             if (r.unconditional() && swaps[i].key.byTexture()) plain |= bit;
             if (!r.unconditional() && swaps[i].key.byTexture()) context |= bit;
         }
         blockSwaps = block;
         blockConditional = blockCond;
         itemSwaps = item;
-        entitySwaps = entity;
         plainSwaps = plain;
         contextSwaps = context;
         List<Swap> forBlocks = new ArrayList<>();
@@ -121,17 +131,26 @@ final class Retexture {
         if (plainSwaps == 0) return texture;
         ResourceLocation cached = plainCache.get(texture);
         if (cached != null) return cached;
+        if (recentlyMissed(texture)) return texture;
         String path = texture.getPath();
         ResourceLocation out = !path.startsWith("textures/") || path.startsWith("textures/atlas/")
             ? null : byTexture(TextureKey.shorten(texture), plainSwaps, true);
         // A replacement that hasn't arrived yet (data pack textures come after joining) is looked up again later.
-        if (out == MISSING) return texture;
+        if (out == MISSING) {
+            missedAt.put(texture, Util.getMillis());
+            return texture;
+        }
         if (out == null) out = texture;
         plainCache.put(texture, out);
         return out;
     }
 
     private static final ResourceLocation MISSING = Apoli.id("missing_replacement");
+
+    private boolean recentlyMissed(Object key) {
+        Long at = missedAt.get(key);
+        return at != null && Util.getMillis() - at < 1000;
+    }
 
     /**
      * The swaps by texture that apply to something drawn for this entity, item or block entity: the ones without a
@@ -166,11 +185,26 @@ final class Retexture {
     @Nullable
     ResourceLocation standalone(ResourceLocation texture, long mask) {
         if (mask == 0) return null;
-        ResourceLocation out = byTexture(TextureKey.shorten(texture), mask, true);
-        return out == MISSING ? null : out;
+        TextureMask key = new TextureMask(texture, mask);
+        ResourceLocation cached = standaloneCache.get(key);
+        if (cached != null) return cached == UNCHANGED ? null : cached;
+        if (recentlyMissed(key)) return null;
+        String path = texture.getPath();
+        ResourceLocation out = !path.startsWith("textures/") || path.startsWith("textures/atlas/")
+            ? null : byTexture(TextureKey.shorten(texture), mask, true);
+        // A replacement that hasn't arrived yet is looked up again later.
+        if (out == MISSING) {
+            missedAt.put(key, Util.getMillis());
+            return null;
+        }
+        if (standaloneCache.size() > CACHE_LIMIT) standaloneCache.clear();
+        standaloneCache.put(key, out == null ? UNCHANGED : out);
+        return out;
     }
 
     private record TextureMask(ResourceLocation texture, long mask) {}
+
+    private final Map<TextureMask, ResourceLocation> standaloneCache = new ConcurrentHashMap<>();
 
     private static final ResourceLocation UNCHANGED = Apoli.id("unchanged");
     private final Map<TextureMask, ResourceLocation> atlasCache = new ConcurrentHashMap<>();
@@ -179,10 +213,14 @@ final class Retexture {
     @Nullable
     ResourceLocation inAtlas(ResourceLocation texture, long mask) {
         if (mask == 0) return null;
-        ResourceLocation out = atlasCache.computeIfAbsent(new TextureMask(texture, mask), k -> {
+        TextureMask key = new TextureMask(texture, mask);
+        ResourceLocation out = atlasCache.get(key);
+        if (out == null) {
             ResourceLocation r = byTexture(texture, mask, false);
-            return r == null ? UNCHANGED : r;
-        });
+            out = r == null ? UNCHANGED : r;
+            if (atlasCache.size() > CACHE_LIMIT) atlasCache.clear();
+            atlasCache.put(key, out);
+        }
         return out == UNCHANGED ? null : out;
     }
 
@@ -227,9 +265,10 @@ final class Retexture {
             boolean named = item != null ? s.key.names(item) : state != null && s.key.names(state);
             if (!named) continue;
             if (s.target.single().isPresent()) return new Hit(s.target.single().get(), s.overlay);
-            Map<String, ResourceLocation> names = item != null ? ModelTextures.of(item) : ModelTextures.of(state.getBlock());
+            Map<String, Set<ResourceLocation>> names = item != null ? ModelTextures.of(item) : ModelTextures.of(state.getBlock());
             for (Map.Entry<String, ResourceLocation> e : s.target.byName().entrySet()) {
-                if (sprite.equals(names.get(e.getKey()))) return new Hit(e.getValue(), s.overlay);
+                Set<ResourceLocation> used = names.get(e.getKey());
+                if (used != null && used.contains(sprite)) return new Hit(e.getValue(), s.overlay);
             }
         }
         return null;
@@ -259,11 +298,14 @@ final class Retexture {
         if (owner != null) {
             for (int i = 0; i < swaps.length; i++) {
                 if ((mask & (1L << i)) != 0 && !swaps[i].key.byTexture()) {
-                    return remapsByOwner.computeIfAbsent(new OwnerMask(owner, mask), k -> new Remap(this, item, state, mask));
+                    OwnerMask key = new OwnerMask(owner, mask);
+                    Remap known = remapsByOwner.get(key);
+                    return known != null ? known : remapsByOwner.computeIfAbsent(key, k -> new Remap(this, item, state, mask));
                 }
             }
         }
-        return remaps.computeIfAbsent(mask, k -> new Remap(this, null, null, mask));
+        Remap known = remaps.get(mask);
+        return known != null ? known : remaps.computeIfAbsent(mask, k -> new Remap(this, null, null, mask));
     }
 
     private record OwnerMask(Object owner, long mask) {}
@@ -273,6 +315,8 @@ final class Retexture {
     /** A placed block's model, retextured for this holder's swaps; the same model when none apply. */
     BakedModel block(BlockState state, BakedModel model) {
         if (blockSwaps == 0) return model;
+        BakedModel known = blockModels.get(state);
+        if (known != null) return known;
         return blockModels.computeIfAbsent(state, s -> {
             long relevant = relevant(model, null, state, blockSwaps);
             if (relevant == 0) return model;
@@ -287,6 +331,7 @@ final class Retexture {
 
     /** Whether this block may be drawn see-through, so the faces of blocks behind it have to stay. */
     boolean seeThrough(BlockState state) {
+        if (!maySeeThrough()) return false;
         Boolean known = seeThroughStates.get(state);
         if (known != null) return known;
         BakedModel model = block(state, rawModel(state));
@@ -294,6 +339,34 @@ final class Retexture {
             : model instanceof ConditionalBlockModel c && c.maySeeThrough();
         seeThroughStates.put(state, out);
         return out;
+    }
+
+    /** 1 when some block swap's replacement has clear pixels, 0 when none has, -1 before it's worked out. */
+    private volatile int maySeeThrough = -1;
+
+    /**
+     * Whether any block could turn see-through. Faces are culled and lit very often, so with replacements that have no
+     * clear pixels (most of them) the see-through checks stop here.
+     */
+    boolean maySeeThrough() {
+        int known = maySeeThrough;
+        if (known >= 0) return known == 1;
+        boolean any = false;
+        for (int i = 0; i < swaps.length && !any; i++) {
+            Swap s = swaps[i];
+            if ((blockSwaps & (1L << i)) == 0 || s.overlay) continue;
+            if (s.target.template().isPresent()) any = true;
+            else if (s.target.single().isPresent()) any = clear(s.target.single().get());
+            else for (ResourceLocation to : s.target.byName().values()) any |= clear(to);
+        }
+        maySeeThrough = any ? 1 : 0;
+        return any;
+    }
+
+    private static boolean clear(ResourceLocation texture) {
+        TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+        TextureAtlasSprite sprite = atlas.getSprite(texture);
+        return !sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation()) && SeeThrough.hasClearPixels(sprite);
     }
 
     /** Whether these swaps change how this block is drawn. */
@@ -319,7 +392,7 @@ final class Retexture {
             if ((mask & bit) == 0) continue;
             var cond = swaps[i].rule.blockCondition();
             if (cond.isEmpty()) continue;
-            if (ctx == null) ctx = new BlockCtx(pos.immutable(), state, level, null, null);
+            if (ctx == null) ctx = new BlockCtx(pos.immutable(), state, level, holder);
             try {
                 if (cond.get().test(ctx)) out |= bit;
             } catch (RuntimeException e) {
@@ -333,7 +406,16 @@ final class Retexture {
     BakedModel item(BakedModel model, ItemStack stack, @Nullable LivingEntity carrier, @Nullable Level level) {
         if (itemSwaps == 0) return model;
         Item item = stack.getItem();
-        long relevant = itemStatic.computeIfAbsent(new ModelKey(model, item), k -> relevant(model, item, null, itemSwaps));
+        ModelKey staticKey = new ModelKey(model, item);
+        Long knownRelevant = itemStatic.get(staticKey);
+        long relevant;
+        if (knownRelevant != null) {
+            relevant = knownRelevant;
+        } else {
+            relevant = relevant(model, item, null, itemSwaps);
+            if (itemStatic.size() > CACHE_LIMIT) itemStatic.clear();
+            itemStatic.put(staticKey, relevant);
+        }
         if (relevant == 0) return model;
         long mask = relevant;
         for (int i = 0; i < swaps.length; i++) {
@@ -357,8 +439,13 @@ final class Retexture {
             if (!pass) mask &= ~bit;
         }
         if (mask == 0) return model;
-        final long m = mask;
-        return itemModels.computeIfAbsent(new ModelKey(model, new OwnerMask(item, m)), k -> new RetexturedModel(model, remap(item, null, m)));
+        ModelKey key = new ModelKey(model, new OwnerMask(item, mask));
+        BakedModel known = itemModels.get(key);
+        if (known != null) return known;
+        if (itemModels.size() > CACHE_LIMIT) itemModels.clear();
+        BakedModel out = new RetexturedModel(model, remap(item, null, mask));
+        itemModels.put(key, out);
+        return out;
     }
 
     // ---- helpers ----
@@ -367,15 +454,36 @@ final class Retexture {
 
     static Set<ResourceLocation> spritesOf(BakedModel model, @Nullable BlockState state) {
         Set<ResourceLocation> out = new HashSet<>();
-        RandomSource random = RandomSource.create(42L);
         try {
-            for (Direction side : SIDES) {
-                random.setSeed(42L);
-                for (BakedQuad q : model.getQuads(state, side, random, ModelData.EMPTY, null)) out.add(q.getSprite().contents().name());
-            }
+            for (BakedQuad q : sampleQuads(model, state)) out.add(q.getSprite().contents().name());
             out.add(model.getParticleIcon(ModelData.EMPTY).contents().name());
         } catch (RuntimeException ignored) {
             // A model that can't be asked without a world: leave it alone.
+        }
+        return out;
+    }
+
+    /**
+     * The model's quads on every side. A model with random variants (weighted models, resource packs with variants)
+     * is asked with several seeds, so every variant's textures are seen; a model that gives the same quads for a
+     * second seed is asked only twice.
+     */
+    static List<BakedQuad> sampleQuads(BakedModel model, @Nullable BlockState state) {
+        List<BakedQuad> out = new ArrayList<>();
+        Set<BakedQuad> seen = new HashSet<>();
+        RandomSource random = RandomSource.create(42L);
+        for (int seed = 0; seed < 16; seed++) {
+            boolean added = false;
+            for (Direction side : SIDES) {
+                random.setSeed(42L + seed);
+                for (BakedQuad q : model.getQuads(state, side, random, ModelData.EMPTY, null)) {
+                    if (seen.add(q)) {
+                        out.add(q);
+                        added = true;
+                    }
+                }
+            }
+            if (seed == 1 && !added) break;
         }
         return out;
     }

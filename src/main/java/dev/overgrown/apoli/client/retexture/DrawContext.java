@@ -15,6 +15,9 @@ import org.jetbrains.annotations.Nullable;
 public final class DrawContext {
     private DrawContext() {}
 
+    /** Changes with every push and pop, so what's worked out for one draw (its condition mask) is known to be stale. */
+    static int generation;
+
     @Nullable static Entity entity;
     @Nullable static ItemStack stack;
     @Nullable static BlockState state;
@@ -24,22 +27,26 @@ public final class DrawContext {
     public static Entity pushEntity(Entity e) {
         Entity old = entity;
         entity = e;
+        generation++;
         return old;
     }
 
     public static void popEntity(@Nullable Entity old) {
         entity = old;
+        generation++;
     }
 
     @Nullable
     public static ItemStack pushStack(ItemStack s) {
         ItemStack old = stack;
         stack = s;
+        generation++;
         return old;
     }
 
     public static void popStack(@Nullable ItemStack old) {
         stack = old;
+        generation++;
     }
 
     /** Returns the previous block, to hand back to popBlock. */
@@ -48,12 +55,14 @@ public final class DrawContext {
         Object[] old = state == null ? null : new Object[] {state, pos};
         state = s;
         pos = p;
+        generation++;
         return old;
     }
 
     public static void popBlock(@Nullable Object[] old) {
         state = old == null ? null : (BlockState) old[0];
         pos = old == null ? null : (BlockPos) old[1];
+        generation++;
     }
 
     static boolean any() {

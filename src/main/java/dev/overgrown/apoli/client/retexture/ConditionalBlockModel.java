@@ -54,8 +54,22 @@ final class ConditionalBlockModel extends BakedModelWrapper<BakedModel> {
     }
 
     private SeeThrough seeThrough(long mask) {
-        return mask == 0 ? SeeThrough.NO
-            : seeThrough.computeIfAbsent(mask, m -> SeeThrough.of(originalModel, state, owner.remap(null, state, m)));
+        if (mask == 0) return SeeThrough.NO;
+        SeeThrough known = seeThrough.get(mask);
+        return known != null ? known : seeThrough.computeIfAbsent(mask, m -> SeeThrough.of(originalModel, state, remap(m)));
+    }
+
+    private record LastRemap(long mask, Remap remap) {}
+
+    /** The last set of swaps drawn; neighboring blocks mostly pass the same conditions, so this is nearly always a hit. */
+    @Nullable private volatile LastRemap lastRemap;
+
+    private Remap remap(long mask) {
+        LastRemap last = lastRemap;
+        if (last != null && last.mask == mask) return last.remap;
+        Remap remap = owner.remap(null, state, mask);
+        lastRemap = new LastRemap(mask, remap);
+        return remap;
     }
 
     /** Whether some position could draw this block see-through; neighbors then keep the faces behind it. */
@@ -72,19 +86,19 @@ final class ConditionalBlockModel extends BakedModelWrapper<BakedModel> {
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand, ModelData data, @Nullable RenderType renderType) {
         long mask = mask(data);
         List<BakedQuad> quads = seeThrough(mask).quads(originalModel, state, side, rand, data, renderType);
-        return mask == 0 ? quads : owner.remap(null, this.state, mask).quads(quads);
+        return mask == 0 ? quads : remap(mask).quads(quads);
     }
 
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand) {
         List<BakedQuad> quads = originalModel.getQuads(state, side, rand);
-        return always == 0 ? quads : owner.remap(null, this.state, always).quads(quads);
+        return always == 0 ? quads : remap(always).quads(quads);
     }
 
     @Override
     public TextureAtlasSprite getParticleIcon(ModelData data) {
         TextureAtlasSprite sprite = originalModel.getParticleIcon(data);
         long mask = mask(data);
-        return mask == 0 ? sprite : owner.remap(null, state, mask).sprite(sprite);
+        return mask == 0 ? sprite : remap(mask).sprite(sprite);
     }
 }

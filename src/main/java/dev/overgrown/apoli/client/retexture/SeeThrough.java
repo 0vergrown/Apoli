@@ -61,14 +61,11 @@ final class SeeThrough {
             ChunkRenderTypeSet types = original.getRenderTypes(state, random, ModelData.EMPTY);
             if (!types.contains(RenderType.solid())) return NO;
             boolean clear = false, seeThrough = false;
-            for (Direction side : Retexture.SIDES) {
-                random.setSeed(42L);
-                for (BakedQuad q : original.getQuads(state, side, random, ModelData.EMPTY, null)) {
-                    Remap.Entry e = remap.entry(q.getSprite());
-                    if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
-                    clear = true;
-                    if (!e.overlay()) seeThrough = true;
-                }
+            for (BakedQuad q : Retexture.sampleQuads(original, state)) {
+                Remap.Entry e = remap.entry(q.getSprite());
+                if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
+                clear = true;
+                if (!e.overlay()) seeThrough = true;
             }
             if (clear) return new SeeThrough(true, seeThrough, types.contains(RenderType.cutout()));
         } catch (RuntimeException ignored) {
@@ -91,13 +88,22 @@ final class SeeThrough {
         });
     }
 
+    private record Layers(ChunkRenderTypeSet in, ChunkRenderTypeSet out) {}
+
+    /** The last layers worked out; a model hands out the same set for every block, so this is nearly always a hit. */
+    @Nullable private volatile Layers lastLayers;
+
     /** The model's chunk layers with solid swapped for cutout. */
     ChunkRenderTypeSet layers(ChunkRenderTypeSet types) {
         if (!any() || !types.contains(RenderType.solid())) return types;
+        Layers last = lastLayers;
+        if (last != null && last.in == types) return last.out;
         List<RenderType> out = new ArrayList<>();
         for (RenderType t : types) if (t != RenderType.solid() && t != RenderType.cutout()) out.add(t);
         out.add(RenderType.cutout());
-        return ChunkRenderTypeSet.of(out);
+        ChunkRenderTypeSet set = ChunkRenderTypeSet.of(out);
+        lastLayers = new Layers(types, set);
+        return set;
     }
 
     /** The original quads for a layer: the cutout layer now holds what was solid, plus any cutout quads it had. */

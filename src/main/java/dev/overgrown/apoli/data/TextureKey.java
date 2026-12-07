@@ -2,11 +2,10 @@ package dev.overgrown.apoli.data;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.power.builtin.ReplaceTexturePower;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,17 +24,23 @@ public final class TextureKey {
     public enum Kind { TEXTURE, PATTERN, OWNER, TAG }
 
     private static final Pattern REGEX = Pattern.compile("[\\\\^$|?*+()\\[\\]{}]");
+    private static final Pattern NAMESPACE = Pattern.compile("^[a-z0-9_.-]+:");
 
     private final String raw;
     private final Kind kind;
     @Nullable private final ResourceLocation id;
     @Nullable private final Pattern pattern;
+    @Nullable private final IdOrTag<Item> item;
+    @Nullable private final IdOrTag<Block> block;
 
-    private TextureKey(String raw, Kind kind, @Nullable ResourceLocation id, @Nullable Pattern pattern) {
+    private TextureKey(String raw, Kind kind, @Nullable ResourceLocation id, @Nullable Pattern pattern,
+                       @Nullable IdOrTag<Item> item, @Nullable IdOrTag<Block> block) {
         this.raw = raw;
         this.kind = kind;
         this.id = id;
         this.pattern = pattern;
+        this.item = item;
+        this.block = block;
     }
 
     public String raw() {
@@ -50,8 +55,7 @@ public final class TextureKey {
     public static final Codec<ResourceLocation> ID_CODEC = Codec.STRING.comapFlatMap(TextureKey::parseId, ResourceLocation::toString);
 
     public static DataResult<ResourceLocation> parseId(String s) {
-        ResourceLocation id = ResourceLocation.tryParse(s.trim());
-        return id == null ? DataResult.error(() -> "Not a texture id: " + s) : DataResult.success(shorten(id));
+        return IdCodecs.readId(s.trim()).map(TextureKey::shorten);
     }
 
     public static ResourceLocation shorten(ResourceLocation id) {
@@ -68,22 +72,26 @@ public final class TextureKey {
     public static DataResult<TextureKey> parse(String raw) {
         String key = raw.trim();
         if (key.startsWith("#")) {
-            ResourceLocation tag = ResourceLocation.tryParse(key.substring(1));
-            return tag == null ? DataResult.error(() -> "Not a tag: " + raw) : DataResult.success(new TextureKey(raw, Kind.TAG, tag, null));
+            return IdCodecs.readTag(key).map(tag -> new TextureKey(raw, Kind.TAG, tag, null,
+                IdOrTag.tag(Registries.ITEM, tag), IdOrTag.tag(Registries.BLOCK, tag)));
         }
         if (REGEX.matcher(key).find()) {
-            String regex = key.indexOf(':') >= 0 ? key : "minecraft:" + key;
+            // Without a namespace the whole pattern is in minecraft's, alternatives included.
+            String regex = NAMESPACE.matcher(key).find() ? key : "minecraft:(?:" + key + ")";
             try {
-                return DataResult.success(new TextureKey(raw, Kind.PATTERN, null, Pattern.compile(regex)));
+                return DataResult.success(new TextureKey(raw, Kind.PATTERN, null, Pattern.compile(regex), null, null));
             } catch (PatternSyntaxException e) {
                 return DataResult.error(() -> "Not a valid pattern: " + raw + " (" + e.getDescription() + ")");
             }
         }
-        ResourceLocation id = ResourceLocation.tryParse(key);
-        if (id == null) return DataResult.error(() -> "Not a texture, item or block id: " + raw);
-        return DataResult.success(id.getPath().indexOf('/') >= 0
-            ? new TextureKey(raw, Kind.TEXTURE, shorten(id), null)
-            : new TextureKey(raw, Kind.OWNER, id, null));
+        return IdCodecs.readId(key).map(id -> id.getPath().indexOf('/') >= 0
+            ? new TextureKey(raw, Kind.TEXTURE, shorten(id), null, null, null)
+            : new TextureKey(raw, Kind.OWNER, id, null, IdOrTag.id(id), IdOrTag.id(id)));
+    }
+
+    /** For PATTERN keys: how many groups a replacement can use. */
+    public int groups() {
+        return pattern == null ? 0 : pattern.matcher("").groupCount();
     }
 
     /** For TEXTURE and PATTERN keys: the replacement for this texture, or null when the key doesn't match it. */
@@ -94,32 +102,21 @@ public final class TextureKey {
         Matcher m = pattern.matcher(texture.toString());
         if (!m.matches()) return null;
         if (target.template().isEmpty()) return target.single().orElse(null);
-        try {
-            // The pattern matched the whole id, so this swaps all of it for the template with its groups filled in.
-            return parseId(m.replaceFirst(target.template().get())).result().orElse(null);
-        } catch (RuntimeException e) {
-            // A group the pattern doesn't have ($3 with two groups).
-            return null;
-        }
+        // The pattern matched the whole id, so the template with its groups filled in is the whole replacement.
+        StringBuilder out = new StringBuilder();
+        m.appendReplacement(out, target.template().get());
+        return parseId(out.toString()).result().orElse(null);
     }
 
     /** For OWNER and TAG keys: whether this key names the item. */
     @SuppressWarnings("deprecation")
     public boolean names(Item item) {
-        if (kind == Kind.OWNER) return BuiltInRegistries.ITEM.getKey(item).equals(id);
-        if (kind == Kind.TAG) return item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, id));
-        return false;
+        return this.item != null && this.item.matches(item.builtInRegistryHolder());
     }
 
     /** For OWNER and TAG keys: whether this key names the block. */
     public boolean names(BlockState state) {
-        if (kind == Kind.OWNER) return BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(id);
-        if (kind == Kind.TAG) return state.is(TagKey.create(Registries.BLOCK, id));
-        return false;
-    }
-
-    public boolean names(Block block) {
-        return names(block.defaultBlockState());
+        return block != null && block.matches(state.getBlockHolder());
     }
 
     public boolean byTexture() {
