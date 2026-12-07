@@ -21,15 +21,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * A model drawn with one fixed set of swaps. A plain model is drawn through its quads (the renderer's vanilla path), so
- * the swapped quads are used for placed blocks and items alike. A model that draws through the Fabric renderer API
- * instead (connected textures, emissive layers) keeps doing so, with each quad moved onto its replacement on the way.
- */
 final class RetexturedModel implements BakedModel {
     final BakedModel original;
     private final Remap remap;
-    /** Worked out the first time a placed block asks; items never do. */
     @Nullable private volatile SeeThrough seeThrough;
 
     RetexturedModel(BakedModel original, Remap remap) {
@@ -37,7 +31,6 @@ final class RetexturedModel implements BakedModel {
         this.remap = remap;
     }
 
-    /** Moves the quads a renderer API model emits; an overlay can't add a quad here, so those keep the original. */
     private final RenderContext.QuadTransform transform = this::move;
 
     private boolean move(MutableQuadView quad) {
@@ -47,10 +40,18 @@ final class RetexturedModel implements BakedModel {
         TextureAtlasSprite to = e.to();
         float fu = from.getU1() - from.getU0(), fv = from.getV1() - from.getV0();
         float tu = to.getU1() - to.getU0(), tv = to.getV1() - to.getV0();
+        float minU = Float.MAX_VALUE, maxU = -Float.MAX_VALUE, minV = Float.MAX_VALUE, maxV = -Float.MAX_VALUE;
         for (int i = 0; i < 4; i++) {
-            float u = to.getU0() + (fu == 0 ? 0 : (quad.u(i) - from.getU0()) / fu) * tu;
-            float v = to.getV0() + (fv == 0 ? 0 : (quad.v(i) - from.getV0()) / fv) * tv;
-            quad.uv(i, u, v);
+            float u = fu == 0 ? 0 : (quad.u(i) - from.getU0()) / fu, v = fv == 0 ? 0 : (quad.v(i) - from.getV0()) / fv;
+            minU = Math.min(minU, u);
+            maxU = Math.max(maxU, u);
+            minV = Math.min(minV, v);
+            maxV = Math.max(maxV, v);
+        }
+        float su = Remap.tileShift(minU, maxU), sv = Remap.tileShift(minV, maxV);
+        for (int i = 0; i < 4; i++) {
+            float u = fu == 0 ? 0 : (quad.u(i) - from.getU0()) / fu, v = fv == 0 ? 0 : (quad.v(i) - from.getV0()) / fv;
+            quad.uv(i, to.getU0() + Remap.onto(u, su) * tu, to.getV0() + Remap.onto(v, sv) * tv);
         }
         return true;
     }

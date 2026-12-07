@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: an item's model, after its overrides, wherever it's drawn, and items with their own renderer. */
 @Mixin(ItemRenderer.class)
 public abstract class ItemRendererRetextureMixin {
     @ModifyReturnValue(method = "getModel", at = @At("RETURN"))

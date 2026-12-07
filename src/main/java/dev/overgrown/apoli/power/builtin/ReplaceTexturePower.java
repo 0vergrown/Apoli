@@ -23,12 +23,6 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * apoli:replace_texture. Draws textures differently: "textures" always, each of "rules" only for the items, blocks or
- * entities that pass its condition. With "seen_by": "holder" only the power holder sees it; with "everyone" everyone
- * sees it on the holder's own body and the items they hold or wear. With "overlay" the new block and item textures are
- * drawn on top of the old ones instead of in their place.
- */
 public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Config> {
     public static final ResourceLocation CANONICAL = Apoli.id("replace_texture");
 
@@ -49,10 +43,6 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         }
     }
 
-    /**
-     * One texture, or the model's own texture names ("layer0", "side", ...) each with its own. A single texture can use
-     * a pattern key's groups ("minecraft:block/$1_log"); "$" can't be in an id, so that one is kept as a template.
-     */
     public record Target(Optional<ResourceLocation> single, Optional<String> template, Map<String, ResourceLocation> byName) {
         static final Pattern GROUP = Pattern.compile("\\$\\d+");
 
@@ -68,7 +58,6 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
             .xmap(e -> e.map(t -> t, m -> new Target(Optional.empty(), Optional.empty(), new LinkedHashMap<>(m))),
                 t -> t.byName.isEmpty() ? Either.left(t) : Either.right(t.byName));
 
-        /** Whether this is one texture for everything the key matches, rather than one per texture name. */
         public boolean isSingle() {
             return single.isPresent() || template.isPresent();
         }
@@ -83,7 +72,7 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         }
     }
 
-    public record Config(List<Rule> rules, SeenBy seenBy, int priority, boolean overlay) {}
+    public record Config(List<Rule> rules, SeenBy seenBy, int priority, boolean overlay, boolean seeThrough) {}
 
     private static final Codec<List<Swap>> SWAPS = Codec.unboundedMap(Codec.STRING, Target.CODEC).comapFlatMap(map -> {
         List<Swap> swaps = new ArrayList<>(map.size());
@@ -133,14 +122,15 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         ? DataResult.error(() -> "A rule with \"block_condition\" only changes placed blocks, so it can't also have \"item_condition\" or \"bientity_condition\"")
         : DataResult.success(rule), DataResult::success);
 
-    private record Raw(List<Swap> textures, List<Rule> rules, SeenBy seenBy, int priority, boolean overlay) {}
+    private record Raw(List<Swap> textures, List<Rule> rules, SeenBy seenBy, int priority, boolean overlay, boolean seeThrough) {}
 
     private static final MapCodec<Config> CODEC = RecordCodecBuilder.<Raw>mapCodec(i -> i.group(
         SWAPS.optionalFieldOf("textures", List.of()).forGetter(Raw::textures),
         RULE.listOf().optionalFieldOf("rules", List.of()).forGetter(Raw::rules),
         SeenBy.CODEC.optionalFieldOf("seen_by", SeenBy.HOLDER).forGetter(Raw::seenBy),
         Codec.INT.optionalFieldOf("priority", 0).forGetter(Raw::priority),
-        Codec.BOOL.optionalFieldOf("overlay", false).forGetter(Raw::overlay)
+        Codec.BOOL.optionalFieldOf("overlay", false).forGetter(Raw::overlay),
+        Codec.BOOL.optionalFieldOf("see_through", true).forGetter(Raw::seeThrough)
     ).apply(i, Raw::new)).flatXmap(ReplaceTexturePower::toConfig, cfg -> DataResult.success(toRaw(cfg)));
 
     private static DataResult<Config> toConfig(Raw raw) {
@@ -150,11 +140,11 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         List<Rule> rules = new ArrayList<>(raw.rules.size() + 1);
         if (!raw.textures.isEmpty()) rules.add(new Rule(raw.textures, Optional.empty(), Optional.empty(), Optional.empty()));
         rules.addAll(raw.rules);
-        return DataResult.success(new Config(List.copyOf(rules), raw.seenBy, raw.priority, raw.overlay));
+        return DataResult.success(new Config(List.copyOf(rules), raw.seenBy, raw.priority, raw.overlay, raw.seeThrough));
     }
 
     private static Raw toRaw(Config cfg) {
-        return new Raw(List.of(), cfg.rules, cfg.seenBy, cfg.priority, cfg.overlay);
+        return new Raw(List.of(), cfg.rules, cfg.seenBy, cfg.priority, cfg.overlay, cfg.seeThrough);
     }
 
     @Override

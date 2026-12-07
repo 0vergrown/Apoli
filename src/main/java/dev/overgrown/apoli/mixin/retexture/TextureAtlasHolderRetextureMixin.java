@@ -7,7 +7,6 @@ import net.minecraft.client.resources.TextureAtlasHolder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: GUI sprites, paintings, effect icons and map icons. */
 @Mixin(TextureAtlasHolder.class)
 public abstract class TextureAtlasHolderRetextureMixin {
     @ModifyReturnValue(method = "getSprite", at = @At("RETURN"))

@@ -7,15 +7,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * What is being drawn right now on the render thread: an entity, an item with its own renderer, or a block entity.
- * Textures picked while one of these draws can then use swaps with conditions. The render hooks set it around the
- * draw call and put the previous value back after, so nested draws (an item frame's item) work.
- */
 public final class DrawContext {
     private DrawContext() {}
 
-    /** Changes with every push and pop, so what's worked out for one draw (its condition mask) is known to be stale. */
     static int generation;
 
     @Nullable static Entity entity;
@@ -49,7 +43,6 @@ public final class DrawContext {
         generation++;
     }
 
-    /** Returns the previous block, to hand back to popBlock. */
     @Nullable
     public static Object[] pushBlock(BlockState s, BlockPos p) {
         Object[] old = state == null ? null : new Object[] {state, pos};

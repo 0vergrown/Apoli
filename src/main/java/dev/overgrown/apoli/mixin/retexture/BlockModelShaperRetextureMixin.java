@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: placed blocks. Chunk building (vanilla's and Sodium's) gets block models here. */
 @Mixin(BlockModelShaper.class)
 public abstract class BlockModelShaperRetextureMixin {
     @ModifyReturnValue(method = "getBlockModel", at = @At("RETURN"))

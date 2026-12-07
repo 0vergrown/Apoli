@@ -9,7 +9,6 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Faces seen through a block apoli:replace_texture made see-through take the light around it, not its own dark inside. */
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererRetextureMixin {
     @ModifyReturnValue(method = "getLightColor(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)I",
