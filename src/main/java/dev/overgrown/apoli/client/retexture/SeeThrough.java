@@ -6,8 +6,6 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Map;
@@ -56,17 +54,13 @@ final class SeeThrough {
     /** Whether the swaps in remap give this solid block model a texture with clear pixels. */
     static SeeThrough of(BakedModel original, BlockState state, Remap remap) {
         if (ownLayer(state) != RenderType.solid()) return NO;
-        RandomSource random = RandomSource.create(42L);
         try {
             boolean clear = false, seeThrough = false;
-            for (Direction side : Retexture.SIDES) {
-                random.setSeed(42L);
-                for (BakedQuad q : original.getQuads(state, side, random)) {
-                    Remap.Entry e = remap.entry(q.getSprite());
-                    if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
-                    clear = true;
-                    if (!e.overlay()) seeThrough = true;
-                }
+            for (BakedQuad q : Retexture.sampleQuads(original, state)) {
+                Remap.Entry e = remap.entry(q.getSprite());
+                if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
+                clear = true;
+                if (!e.overlay()) seeThrough = true;
             }
             if (clear) return new SeeThrough(true, seeThrough);
         } catch (RuntimeException ignored) {

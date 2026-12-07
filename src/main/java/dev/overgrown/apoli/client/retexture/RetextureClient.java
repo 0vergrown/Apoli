@@ -6,6 +6,7 @@ import dev.overgrown.apoli.power.builtin.ReplaceTexturePower;
 import dev.overgrown.apoli.packassets.client.ClientPackTextures;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerTypeGate;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -43,6 +43,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -55,8 +56,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
- * Client side of apoli:replace_texture. The local player's powers decide how everything looks to them; other entities'
- * powers with "seen_by": "everyone" decide how their own body and the items they carry look. The render hooks call in
+ * Client side of apoli:replace_texture. The local player's "seen_by": "holder" powers decide how everything looks to
+ * them; any entity's "seen_by": "everyone" powers (the local player's too) decide how its own body and the items it
+ * carries look. The render hooks call in
  * here and get the original back whenever nothing applies.
  */
 public final class RetextureClient {
@@ -66,6 +68,12 @@ public final class RetextureClient {
     private static volatile Retexture local = Retexture.EMPTY;
     private static final Map<Entity, Others> OTHERS = new WeakHashMap<>();
     private static final Map<ResourceLocation, Boolean> EXISTS = new ConcurrentHashMap<>();
+    /** When a texture was last found missing; data pack textures can still arrive, so it's looked for again later. */
+    private static final Map<ResourceLocation, Long> MISSES = new ConcurrentHashMap<>();
+    /** The last few swap sets of the local player, so a power whose condition flips back and forth keeps its models. */
+    private static final List<Retexture> RECENT = new ArrayList<>();
+    private static final int RECENT_SIZE = 4;
+    private static WeakReference<ClientLevel> othersLevel = new WeakReference<>(null);
     private static final Set<ResourceLocation> WARNED = ConcurrentHashMap.newKeySet();
     private static volatile boolean warnedCondition;
 
@@ -95,23 +103,26 @@ public final class RetextureClient {
     private static void clear() {
         local = Retexture.EMPTY;
         OTHERS.clear();
+        RECENT.clear();
         EXISTS.clear();
+        MISSES.clear();
     }
 
     private static void reloaded() {
         ModelTextures.clear();
         SeeThrough.clear();
         EXISTS.clear();
+        MISSES.clear();
         OTHERS.clear();
+        RECENT.clear();
         Retexture old = local;
         if (!old.isEmpty()) local = new Retexture(old.holder, old.configs);
     }
 
-    private static List<ReplaceTexturePower.Config> configs(Entity entity, boolean everyoneOnly) {
+    private static List<ReplaceTexturePower.Config> configs(Entity entity, ReplaceTexturePower.SeenBy seenBy) {
         List<ReplaceTexturePower.Config> out = new ArrayList<>(2);
-        PowerLookup.forEach(entity, ReplaceTexturePower.CANONICAL, ReplaceTexturePower.Config.class, cfg -> {
-            if (!everyoneOnly || cfg.seenBy() == ReplaceTexturePower.SeenBy.EVERYONE) out.add(cfg);
-        });
+        PowerLookup.collect(entity, ReplaceTexturePower.CANONICAL, ReplaceTexturePower.Config.class, out);
+        out.removeIf(cfg -> cfg.seenBy() != seenBy);
         if (out.size() > 1) out.sort(Comparator.comparingInt(ReplaceTexturePower.Config::priority).reversed());
         return out;
     }
@@ -126,11 +137,41 @@ public final class RetextureClient {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         Retexture old = local;
-        List<ReplaceTexturePower.Config> configs = player == null || !IN_USE.inUse() ? List.of() : configs(player, false);
+        pruneOthers(mc.level);
+        List<ReplaceTexturePower.Config> configs = player == null || !IN_USE.inUse() ? List.of()
+            : configs(player, ReplaceTexturePower.SeenBy.HOLDER);
         if (old.holder == player && same(old.configs, configs)) return;
-        Retexture next = configs.isEmpty() ? Retexture.EMPTY : new Retexture(player, configs);
+        Retexture next = configs.isEmpty() ? Retexture.EMPTY : recent(player, configs);
         local = next;
         if (mc.levelRenderer != null && mc.level != null && !old.blockSwapList.equals(next.blockSwapList)) redraw(mc, old, next);
+    }
+
+    private static Retexture recent(LocalPlayer player, List<ReplaceTexturePower.Config> configs) {
+        for (int i = 0; i < RECENT.size(); i++) {
+            Retexture r = RECENT.get(i);
+            if (r.holder == player && same(r.configs, configs)) {
+                RECENT.remove(i);
+                RECENT.add(0, r);
+                return r;
+            }
+        }
+        Retexture r = new Retexture(player, configs);
+        RECENT.add(0, r);
+        if (RECENT.size() > RECENT_SIZE) RECENT.remove(RECENT.size() - 1);
+        return r;
+    }
+
+    /**
+     * Other entities' swaps are kept while they're around. Each one holds its entity, so they're dropped when the
+     * entity leaves or the world changes, or they'd keep the entity (and its old world) in memory.
+     */
+    private static void pruneOthers(@Nullable ClientLevel level) {
+        if (OTHERS.isEmpty()) return;
+        if (level != othersLevel.get()) {
+            OTHERS.clear();
+        } else if (level != null && level.getGameTime() % 100 == 0) {
+            OTHERS.values().removeIf(o -> o.retexture.holder == null || o.retexture.holder.isRemoved());
+        }
     }
 
     /**
@@ -164,14 +205,15 @@ public final class RetextureClient {
         }
     }
 
-    /** The "seen_by": "everyone" swaps of another entity, looked up at most once a tick. */
+    /** The "seen_by": "everyone" swaps of an entity, for its own body and items, looked up at most once a tick. */
     @Nullable
     private static Retexture others(@Nullable Entity entity) {
-        if (entity == null || entity == Minecraft.getInstance().player || !IN_USE.inUse()) return null;
+        if (entity == null || !IN_USE.inUse()) return null;
         long now = entity.level().getGameTime();
         Others cached = OTHERS.get(entity);
         if (cached != null && cached.tick == now) return cached.retexture.isEmpty() ? null : cached.retexture;
-        List<ReplaceTexturePower.Config> configs = configs(entity, true);
+        if (OTHERS.isEmpty()) othersLevel = new WeakReference<>(Minecraft.getInstance().level);
+        List<ReplaceTexturePower.Config> configs = configs(entity, ReplaceTexturePower.SeenBy.EVERYONE);
         Retexture r = cached != null && same(cached.retexture.configs, configs) ? cached.retexture
             : configs.isEmpty() ? Retexture.EMPTY : new Retexture(entity, configs);
         OTHERS.put(entity, new Others(now, r));
@@ -188,23 +230,32 @@ public final class RetextureClient {
 
     /**
      * A texture an entity, item or block entity picks for drawing while it's being drawn (its skin, armor, saddle, a
-     * chest's model texture). Swaps without a condition are also applied when the texture is bound, so this only has
-     * work to do while something is known to check conditions against.
+     * chest's model texture). The local player's swaps without a condition are applied when the texture is bound, so
+     * here only a swap with a condition wins; applying the others here too would apply them twice (and undo a swap
+     * of two textures with each other).
      */
     public static ResourceLocation drawnTexture(ResourceLocation texture) {
         if (!DrawContext.any()) return texture;
-        Entity e = DrawContext.entity;
         Retexture r = local;
-        if (r.contextSwaps != 0 || r.plainSwaps != 0) {
-            ResourceLocation out = r.standalone(texture, r.contextMask(e, DrawContext.stack, DrawContext.state, DrawContext.pos));
-            if (out != null) return out;
+        if (r.contextSwaps != 0) {
+            ResourceLocation out = r.standalone(texture, maskFor(r));
+            if (out != null) return out.equals(r.plain(texture)) ? texture : out;
         }
-        Retexture theirs = others(e);
+        Retexture theirs = others(DrawContext.entity);
         if (theirs != null) {
-            ResourceLocation out = theirs.standalone(texture, theirs.contextMask(e, DrawContext.stack, DrawContext.state, DrawContext.pos));
+            ResourceLocation out = theirs.standalone(texture, maskFor(theirs));
             if (out != null) return out;
         }
         return texture;
+    }
+
+    /** The swaps whose conditions pass for what's being drawn, worked out once per draw. */
+    private static long maskFor(Retexture r) {
+        if (r.maskGeneration == DrawContext.generation) return r.lastMask;
+        long mask = r.contextMask(DrawContext.entity, DrawContext.stack, DrawContext.state, DrawContext.pos);
+        r.lastMask = mask;
+        r.maskGeneration = DrawContext.generation;
+        return mask;
     }
 
     /** Atlases whose sprites are named without the folder their textures sit in. */
@@ -225,17 +276,23 @@ public final class RetextureClient {
         Retexture r = local;
         boolean context = DrawContext.any();
         Retexture theirs = context ? others(DrawContext.entity) : null;
-        if (r.plainSwaps == 0 && (!context || r.contextSwaps == 0) && theirs == null) return sprite;
-        ResourceLocation name = sprite.contents().name();
-        if (name.equals(MissingTextureAtlasSprite.getLocation())) return sprite;
-        ResourceLocation atlas = sprite.atlasLocation();
-        String folder = ATLAS_FOLDERS.getOrDefault(atlas, "");
-        ResourceLocation texture = folder.isEmpty() ? name : ResourceLocation.fromNamespaceAndPath(name.getNamespace(), folder + name.getPath());
-        TextureAtlasSprite out = swapIn(r, atlas, folder, texture,
-            context ? r.contextMask(DrawContext.entity, DrawContext.stack, DrawContext.state, DrawContext.pos) : r.plainSwaps);
-        if (out == null && theirs != null) {
-            out = swapIn(theirs, atlas, folder, texture, theirs.contextMask(DrawContext.entity, DrawContext.stack, DrawContext.state, DrawContext.pos));
+        boolean localPlain = !context || r.contextSwaps == 0;
+        if (r.plainSwaps == 0 && localPlain && theirs == null) return sprite;
+        if (reloading()) return sprite;
+        TextureAtlasSprite out = null;
+        if (localPlain) {
+            // GUI sprites, chests and so on are asked for every frame; with only condition-free swaps the answer stays.
+            TextureAtlasSprite known = r.plainSprites.get(sprite);
+            if (known != null) {
+                if (known != sprite || theirs == null) return known;
+            } else if (r.plainSwaps != 0) {
+                out = swapIn(r, sprite, r.plainSwaps);
+                if (out != null || !r.pendingAtlas) r.plainSprites.put(sprite, out == null ? sprite : out);
+            }
+        } else {
+            out = swapIn(r, sprite, maskFor(r));
         }
+        if (out == null && theirs != null) out = swapIn(theirs, sprite, maskFor(theirs));
         return out == null ? sprite : out;
     }
 
@@ -245,9 +302,18 @@ public final class RetextureClient {
     }
 
     @Nullable
-    private static TextureAtlasSprite swapIn(Retexture r, ResourceLocation atlas, String folder, ResourceLocation texture, long mask) {
+    private static TextureAtlasSprite swapIn(Retexture r, TextureAtlasSprite sprite, long mask) {
+        r.pendingAtlas = false;
+        if (mask == 0) return null;
+        ResourceLocation name = sprite.contents().name();
+        if (name.equals(MissingTextureAtlasSprite.getLocation())) return null;
+        ResourceLocation atlas = sprite.atlasLocation();
+        String folder = ATLAS_FOLDERS.getOrDefault(atlas, "");
+        ResourceLocation texture = folder.isEmpty() ? name : ResourceLocation.fromNamespaceAndPath(name.getNamespace(), folder + name.getPath());
         ResourceLocation to = r.inAtlas(texture, mask);
         if (to == null) return null;
+        // A replacement that isn't in the atlas now could be after the next reload, so the caller shouldn't keep a miss.
+        r.pendingAtlas = true;
         if (!to.getPath().startsWith(folder)) {
             warnAtlas(to, atlas);
             return null;
@@ -265,7 +331,15 @@ public final class RetextureClient {
     /** A placed block's model while its chunk is built. Can run on chunk-building threads. */
     public static BakedModel blockModel(BlockState state, BakedModel model) {
         Retexture r = local;
-        return r.blockSwaps == 0 ? model : r.block(state, model);
+        return r.blockSwaps == 0 || reloading() ? model : r.block(state, model);
+    }
+
+    /**
+     * While resources reload, vanilla keeps some sprites for later (water and lava). Those have to be the real ones, or
+     * a swap active during the reload would stay on them after the power is gone.
+     */
+    private static boolean reloading() {
+        return Minecraft.getInstance().getOverlay() != null;
     }
 
     /** A placed block's chunk layer: a solid block that may show clear pixels moves to cutout. Runs on chunk-building threads too. */
@@ -306,10 +380,12 @@ public final class RetextureClient {
         return r.seeThrough(state);
     }
 
+    /**
+     * Chunk building hands the renderers a copy of the area (vanilla's region, Sodium's slice). The world itself, its
+     * chunks and light engine, and every server-side view are left alone, so light and game logic stay the same.
+     */
     private static boolean clientView(BlockGetter view) {
-        if (view instanceof LevelAccessor level) return level.isClientSide();
-        if (view instanceof LevelChunk chunk) return chunk.getLevel().isClientSide();
-        return !(view instanceof ChunkAccess || view instanceof CollisionGetter || view == EmptyBlockGetter.INSTANCE);
+        return !(view instanceof CollisionGetter || view instanceof ChunkAccess || view == EmptyBlockGetter.INSTANCE);
     }
 
     /**
@@ -334,10 +410,18 @@ public final class RetextureClient {
     static boolean exists(ResourceLocation fullPath) {
         Boolean known = EXISTS.get(fullPath);
         if (known != null) return known;
+        // Data pack textures can arrive after joining, so a miss is only trusted for a second.
+        long now = Util.getMillis();
+        Long missed = MISSES.get(fullPath);
+        if (missed != null && now - missed < 1000) return false;
         boolean found = ClientPackTextures.has(fullPath)
             || Minecraft.getInstance().getResourceManager().getResource(fullPath).isPresent();
-        // Data pack textures can arrive after joining, so only a hit is remembered.
-        if (found) EXISTS.put(fullPath, true);
+        if (found) {
+            EXISTS.put(fullPath, true);
+            MISSES.remove(fullPath);
+        } else {
+            MISSES.put(fullPath, now);
+        }
         return found;
     }
 

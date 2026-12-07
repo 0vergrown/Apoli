@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -53,7 +54,7 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
      * a pattern key's groups ("minecraft:block/$1_log"); "$" can't be in an id, so that one is kept as a template.
      */
     public record Target(Optional<ResourceLocation> single, Optional<String> template, Map<String, ResourceLocation> byName) {
-        private static final Pattern GROUP = Pattern.compile("\\$\\d+");
+        static final Pattern GROUP = Pattern.compile("\\$\\d+");
 
         private static final Codec<Target> ONE = Codec.STRING.comapFlatMap(s -> {
             String raw = s.trim();
@@ -89,8 +90,22 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         for (Map.Entry<String, Target> e : map.entrySet()) {
             DataResult<TextureKey> key = TextureKey.parse(e.getKey());
             if (key.error().isPresent()) return DataResult.error(() -> key.error().get().message());
-            if (e.getValue().template().isPresent() && key.result().get().kind() != TextureKey.Kind.PATTERN) {
-                return DataResult.error(() -> "\"" + e.getKey() + "\" isn't a pattern, so its replacement can't use $1, $2, ...");
+            TextureKey k = key.result().get();
+            Target t = e.getValue();
+            if (t.template().isPresent()) {
+                if (k.kind() != TextureKey.Kind.PATTERN) {
+                    return DataResult.error(() -> "\"" + e.getKey() + "\" isn't a pattern, so its replacement can't use $1, $2, ...");
+                }
+                int used = highestGroup(t.template().get());
+                if (used > k.groups()) {
+                    return DataResult.error(() -> "\"" + e.getKey() + "\" has " + k.groups() + " group(s), so its replacement can't use $" + used);
+                }
+            }
+            if (!t.isSingle() && k.byTexture()) {
+                return DataResult.error(() -> "\"" + e.getKey() + "\" is a texture or pattern, so it takes one texture, not one per texture name");
+            }
+            if (!t.isSingle() && t.byName().isEmpty()) {
+                return DataResult.error(() -> "\"" + e.getKey() + "\" has no textures to use");
             }
             swaps.add(new Swap(key.result().get(), e.getValue()));
         }
@@ -101,12 +116,22 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
         return map;
     });
 
-    private static final Codec<Rule> RULE = RecordCodecBuilder.create(i -> i.group(
+    private static int highestGroup(String template) {
+        int highest = 0;
+        Matcher m = Target.GROUP.matcher(template);
+        while (m.find()) highest = Math.max(highest, Integer.parseInt(m.group().substring(1)));
+        return highest;
+    }
+
+    private static final Codec<Rule> RULE = RecordCodecBuilder.<Rule>create(i -> i.group(
         SWAPS.fieldOf("textures").forGetter(Rule::swaps),
         LoggedOptionalField.strict("item_condition", ItemCondition.CODEC).forGetter(Rule::itemCondition),
         LoggedOptionalField.strict("block_condition", BlockCondition.CODEC).forGetter(Rule::blockCondition),
         LoggedOptionalField.strict("bientity_condition", BiEntityCondition.CODEC).forGetter(Rule::bientityCondition)
-    ).apply(i, Rule::new));
+    ).apply(i, Rule::new)).flatXmap(rule -> rule.blockCondition().isPresent()
+            && (rule.itemCondition().isPresent() || rule.bientityCondition().isPresent())
+        ? DataResult.error(() -> "A rule with \"block_condition\" only changes placed blocks, so it can't also have \"item_condition\" or \"bientity_condition\"")
+        : DataResult.success(rule), DataResult::success);
 
     private record Raw(List<Swap> textures, List<Rule> rules, SeenBy seenBy, int priority, boolean overlay) {}
 

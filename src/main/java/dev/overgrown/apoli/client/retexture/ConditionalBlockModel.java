@@ -22,7 +22,7 @@ import java.util.function.Supplier;
 /**
  * A placed block whose swaps have block conditions. The renderer hands the model its position while the chunk is
  * built, so the conditions are checked once per position there and the block is drawn with the swaps that pass.
- * Sodium draws models the same way. Where no position is known, only the swaps without a condition are used.
+ * Renderers that skip the Fabric renderer API (Sodium without Indium) only use the swaps without a condition.
  */
 final class ConditionalBlockModel implements BakedModel {
     private final BakedModel original;
@@ -41,8 +41,9 @@ final class ConditionalBlockModel implements BakedModel {
     }
 
     private BakedModel withSwaps(long mask) {
-        return mask == 0 ? original
-            : byMask.computeIfAbsent(mask, m -> new RetexturedModel(original, owner.remap(null, state, m)));
+        if (mask == 0) return original;
+        BakedModel known = byMask.get(mask);
+        return known != null ? known : byMask.computeIfAbsent(mask, m -> new RetexturedModel(original, owner.remap(null, state, m)));
     }
 
     /** What some position could draw this block as; its layer and its neighbors' faces go by this. */
