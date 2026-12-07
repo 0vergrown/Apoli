@@ -368,6 +368,7 @@ public final class ApoliClient implements ClientModInitializer {
             .registerReloadListener(dev.overgrown.apoli.client.render.AnimationManager.INSTANCE);
         dev.overgrown.apoli.packassets.client.ClientPackTextures.init();
         dev.overgrown.apoli.packassets.client.ClientPackAssets.init();
+        dev.overgrown.apoli.client.retexture.RetextureClient.init();
 
         if (dev.overgrown.apoli.compat.ModCompat.LAMBDYNLIGHTS) {
             dev.overgrown.apoli.compat.lambdynlights.LambDynamicLightsCompat.init();
