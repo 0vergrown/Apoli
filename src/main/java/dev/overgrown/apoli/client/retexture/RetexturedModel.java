@@ -18,10 +18,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A model drawn with one fixed set of swaps. */
 final class RetexturedModel extends BakedModelWrapper<BakedModel> {
     private final Remap remap;
-    /** Worked out the first time a placed block asks; items never do. */
     @Nullable private volatile SeeThrough seeThrough;
 
     RetexturedModel(BakedModel original, Remap remap) {

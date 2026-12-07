@@ -17,23 +17,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * A solid block given a texture with clear pixels (a sword on a plank) would show black there, since the solid layer
- * ignores alpha. Such a block is moved to the cutout layer, the way items are drawn, so the clear pixels stay clear.
- * A replaced texture then lets the blocks behind show through; an overlay lets the original texture show through, so
- * the block still looks solid and its neighbors don't need to change.
- */
 final class SeeThrough {
-    /** Not see-through: the block draws in its own layers. */
     static final SeeThrough NO = new SeeThrough(false, false, false);
 
     private static final Map<TextureAtlasSprite, Boolean> CLEAR = new ConcurrentHashMap<>();
 
-    /** Whether the block moves from the solid layer to the cutout layer. */
     private final boolean any;
-    /** Whether the blocks behind it show through, rather than only its original texture. */
     private final boolean seeThrough;
-    /** Whether the original model had cutout quads of its own besides the solid ones. */
     private final boolean hadCutout;
 
     private SeeThrough(boolean any, boolean seeThrough, boolean hadCutout) {
@@ -54,7 +44,6 @@ final class SeeThrough {
         CLEAR.clear();
     }
 
-    /** Whether the swaps in remap give this solid block model a texture with clear pixels. */
     static SeeThrough of(BakedModel original, BlockState state, Remap remap) {
         RandomSource random = RandomSource.create(42L);
         try {
@@ -63,13 +52,12 @@ final class SeeThrough {
             boolean clear = false, seeThrough = false;
             for (BakedQuad q : Retexture.sampleQuads(original, state)) {
                 Remap.Entry e = remap.entry(q.getSprite());
-                if (e.to() == q.getSprite() || !hasClearPixels(e.to())) continue;
+                if (e.to() == q.getSprite() || !e.overlay() && !e.seeThrough() || !hasClearPixels(e.to())) continue;
                 clear = true;
                 if (!e.overlay()) seeThrough = true;
             }
             if (clear) return new SeeThrough(true, seeThrough, types.contains(RenderType.cutout()));
         } catch (RuntimeException ignored) {
-            // A model that can't be asked without a world: leave its layers alone.
         }
         return NO;
     }
@@ -90,10 +78,8 @@ final class SeeThrough {
 
     private record Layers(ChunkRenderTypeSet in, ChunkRenderTypeSet out) {}
 
-    /** The last layers worked out; a model hands out the same set for every block, so this is nearly always a hit. */
     @Nullable private volatile Layers lastLayers;
 
-    /** The model's chunk layers with solid swapped for cutout. */
     ChunkRenderTypeSet layers(ChunkRenderTypeSet types) {
         if (!any() || !types.contains(RenderType.solid())) return types;
         Layers last = lastLayers;
@@ -106,7 +92,6 @@ final class SeeThrough {
         return set;
     }
 
-    /** The original quads for a layer: the cutout layer now holds what was solid, plus any cutout quads it had. */
     List<BakedQuad> quads(BakedModel original, @Nullable BlockState state, @Nullable Direction side, RandomSource rand,
                           ModelData data, @Nullable RenderType layer) {
         if (!any() || layer != RenderType.cutout()) return original.getQuads(state, side, rand, data, layer);

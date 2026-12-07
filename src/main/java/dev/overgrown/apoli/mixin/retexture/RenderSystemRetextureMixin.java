@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** apoli:replace_texture: textures bound by id (entities, armor, the sun and moon, GUI images) as they're bound. */
 @OnlyIn(Dist.CLIENT)
 @Mixin(value = RenderSystem.class, remap = false)
 public abstract class RenderSystemRetextureMixin {

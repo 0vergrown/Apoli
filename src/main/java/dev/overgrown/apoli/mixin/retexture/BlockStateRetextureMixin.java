@@ -13,11 +13,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * A block apoli:replace_texture made see-through, as the renderers see it: it hides no faces behind it and isn't solid
- * for lighting. Renderers that cull faces and light blocks on their own, like Sodium, ask these too. Only views of the
- * client's world are changed, so the server's light and block logic never see it.
- */
 @OnlyIn(Dist.CLIENT)
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class BlockStateRetextureMixin {

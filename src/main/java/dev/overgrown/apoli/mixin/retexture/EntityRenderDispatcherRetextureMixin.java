@@ -13,7 +13,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: which entity is being drawn, for bi-entity conditions. */
 @OnlyIn(Dist.CLIENT)
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherRetextureMixin {

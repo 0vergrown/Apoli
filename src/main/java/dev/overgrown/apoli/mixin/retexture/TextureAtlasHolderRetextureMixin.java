@@ -9,7 +9,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: GUI sprites, paintings, effect icons and map icons. */
 @OnlyIn(Dist.CLIENT)
 @Mixin(TextureAtlasHolder.class)
 public abstract class TextureAtlasHolderRetextureMixin {

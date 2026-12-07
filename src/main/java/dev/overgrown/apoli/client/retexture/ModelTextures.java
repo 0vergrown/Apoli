@@ -22,10 +22,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * The texture names an item's or block's model files use ("layer0", "side", "end", ...) and the textures they point
- * to, read from the model JSON and its parents, across all of a block's variants. Cached until the next resource reload.
- */
 public final class ModelTextures {
     private ModelTextures() {}
 
@@ -72,7 +68,6 @@ public final class ModelTextures {
         }
     }
 
-    /** Adds one model's resolved texture names to out; a name can point to several textures across variants. */
     private static void model(ResourceLocation modelId, Map<String, Set<ResourceLocation>> out) {
         Map<String, String> raw = new HashMap<>();
         ResourceLocation current = modelId;

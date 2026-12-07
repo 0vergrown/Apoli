@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.Block;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** A block apoli:replace_texture made see-through no longer hides the faces of the blocks behind it. */
 @Mixin(Block.class)
 public abstract class BlockRetextureMixin {
     @ModifyReturnValue(method = "shouldRenderFace", at = @At("RETURN"))

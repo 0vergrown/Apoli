@@ -13,7 +13,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: which placed block entity is being drawn, for block conditions. */
 @OnlyIn(Dist.CLIENT)
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class BlockEntityRenderDispatcherRetextureMixin {

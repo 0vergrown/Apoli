@@ -19,11 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * A placed block whose swaps have block conditions. The conditions are checked once per position while its chunk is
- * built (the same moment vanilla asks the model for its data), and the passing swaps ride along in the model data to
- * the quads. Sodium asks the model the same way.
- */
 final class ConditionalBlockModel extends BakedModelWrapper<BakedModel> {
     static final ModelProperty<Long> MASK = new ModelProperty<>();
 
@@ -61,7 +56,6 @@ final class ConditionalBlockModel extends BakedModelWrapper<BakedModel> {
 
     private record LastRemap(long mask, Remap remap) {}
 
-    /** The last set of swaps drawn; neighboring blocks mostly pass the same conditions, so this is nearly always a hit. */
     @Nullable private volatile LastRemap lastRemap;
 
     private Remap remap(long mask) {
@@ -72,7 +66,6 @@ final class ConditionalBlockModel extends BakedModelWrapper<BakedModel> {
         return remap;
     }
 
-    /** Whether some position could draw this block see-through; neighbors then keep the faces behind it. */
     boolean maySeeThrough() {
         return seeThrough(always | conditional).seeThrough();
     }

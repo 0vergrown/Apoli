@@ -52,12 +52,6 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-/**
- * Client side of apoli:replace_texture. The local player's "seen_by": "holder" powers decide how everything looks to
- * them; any entity's "seen_by": "everyone" powers (the local player's too) decide how its own body and the items it
- * carries look. The render hooks call in
- * here and get the original back whenever nothing applies.
- */
 public final class RetextureClient {
     private RetextureClient() {}
 
@@ -65,9 +59,7 @@ public final class RetextureClient {
     private static volatile Retexture local = Retexture.EMPTY;
     private static final Map<Entity, Others> OTHERS = new WeakHashMap<>();
     private static final Map<ResourceLocation, Boolean> EXISTS = new ConcurrentHashMap<>();
-    /** When a texture was last found missing; data pack textures can still arrive, so it's looked for again later. */
     private static final Map<ResourceLocation, Long> MISSES = new ConcurrentHashMap<>();
-    /** The last few swap sets of the local player, so a power whose condition flips back and forth keeps its models. */
     private static final List<Retexture> RECENT = new ArrayList<>();
     private static final int RECENT_SIZE = 4;
     private static WeakReference<ClientLevel> othersLevel = new WeakReference<>(null);
@@ -144,10 +136,6 @@ public final class RetextureClient {
         return r;
     }
 
-    /**
-     * Other entities' swaps are kept while they're around. Each one holds its entity, so they're dropped when the
-     * entity leaves or the world changes, or they'd keep the entity (and its old world) in memory.
-     */
     private static void pruneOthers(@Nullable ClientLevel level) {
         if (OTHERS.isEmpty()) return;
         if (level != othersLevel.get()) {
@@ -157,11 +145,6 @@ public final class RetextureClient {
         }
     }
 
-    /**
-     * Rebuilds only the chunk sections that hold a block the old or new swaps change. The old meshes stay on screen
-     * until the new ones are ready, so nothing flickers. A section with a see-through block also rebuilds its
-     * neighbors, whose faces behind it are now drawn or hidden.
-     */
     private static void redraw(Minecraft mc, Retexture old, Retexture next) {
         ClientLevel level = mc.level;
         Map<BlockState, Boolean> changed = new HashMap<>();
@@ -188,7 +171,6 @@ public final class RetextureClient {
         }
     }
 
-    /** The "seen_by": "everyone" swaps of an entity, for its own body and items, looked up at most once a tick. */
     @Nullable
     private static Retexture others(@Nullable Entity entity) {
         if (entity == null || !IN_USE.inUse()) return null;
@@ -203,20 +185,11 @@ public final class RetextureClient {
         return r.isEmpty() ? null : r;
     }
 
-    // ---- called from the render hooks ----
-
-    /** A texture about to be bound by id. Only the local player's swaps without conditions apply here. */
     public static ResourceLocation bound(ResourceLocation texture) {
         Retexture r = local;
         return r.plainSwaps == 0 ? texture : r.plain(texture);
     }
 
-    /**
-     * A texture an entity, item or block entity picks for drawing while it's being drawn (its skin, armor, saddle, a
-     * chest's model texture). The local player's swaps without a condition are applied when the texture is bound, so
-     * here only a swap with a condition wins; applying the others here too would apply them twice (and undo a swap
-     * of two textures with each other).
-     */
     public static ResourceLocation drawnTexture(ResourceLocation texture) {
         if (!DrawContext.any()) return texture;
         Retexture r = local;
@@ -232,7 +205,6 @@ public final class RetextureClient {
         return texture;
     }
 
-    /** The swaps whose conditions pass for what's being drawn, worked out once per draw. */
     private static long maskFor(Retexture r) {
         if (r.maskGeneration == DrawContext.generation) return r.lastMask;
         long mask = r.contextMask(DrawContext.entity, DrawContext.stack, DrawContext.state, DrawContext.pos);
@@ -241,7 +213,6 @@ public final class RetextureClient {
         return mask;
     }
 
-    /** Atlases whose sprites are named without the folder their textures sit in. */
     private static final Map<ResourceLocation, String> ATLAS_FOLDERS = Map.of(
         TextureAtlas.LOCATION_PARTICLES, "particle/",
         ResourceLocation.withDefaultNamespace("textures/atlas/gui.png"), "gui/sprites/",
@@ -249,12 +220,7 @@ public final class RetextureClient {
         ResourceLocation.withDefaultNamespace("textures/atlas/mob_effects.png"), "mob_effect/",
         ResourceLocation.withDefaultNamespace("textures/atlas/map_decorations.png"), "map/decorations/");
 
-    /**
-     * A sprite picked from an atlas while drawing (a chest, sign or banner, a GUI sprite, a painting, a particle).
-     * The replacement has to be in the same atlas, since that's the texture the draw call has bound.
-     */
     public static TextureAtlasSprite atlasSprite(TextureAtlasSprite sprite) {
-        // Off the render thread this is model baking or chunk building, which the model swaps already cover.
         if (!RenderSystem.isOnRenderThread()) return sprite;
         Retexture r = local;
         boolean context = DrawContext.any();
@@ -264,7 +230,6 @@ public final class RetextureClient {
         if (reloading()) return sprite;
         TextureAtlasSprite out = null;
         if (localPlain) {
-            // GUI sprites, chests and so on are asked for every frame; with only condition-free swaps the answer stays.
             TextureAtlasSprite known = r.plainSprites.get(sprite);
             if (known != null) {
                 if (known != sprite || theirs == null) return known;
@@ -279,7 +244,6 @@ public final class RetextureClient {
         return out == null ? sprite : out;
     }
 
-    /** A particle's sprite; block particles come from block models, which are swapped there. */
     public static TextureAtlasSprite particleSprite(TextureAtlasSprite sprite) {
         return sprite.atlasLocation().equals(TextureAtlas.LOCATION_PARTICLES) ? atlasSprite(sprite) : sprite;
     }
@@ -295,7 +259,6 @@ public final class RetextureClient {
         ResourceLocation texture = folder.isEmpty() ? name : ResourceLocation.fromNamespaceAndPath(name.getNamespace(), folder + name.getPath());
         ResourceLocation to = r.inAtlas(texture, mask);
         if (to == null) return null;
-        // A replacement that isn't in the atlas now could be after the next reload, so the caller shouldn't keep a miss.
         r.pendingAtlas = true;
         if (!to.getPath().startsWith(folder)) {
             warnAtlas(to, atlas);
@@ -311,21 +274,15 @@ public final class RetextureClient {
         return out;
     }
 
-    /** A placed block's model while its chunk is built. Can run on chunk-building threads. */
     public static BakedModel blockModel(BlockState state, BakedModel model) {
         Retexture r = local;
         return r.blockSwaps == 0 || reloading() ? model : r.block(state, model);
     }
 
-    /**
-     * While resources reload, vanilla keeps some sprites for later (water and lava). Those have to be the real ones, or
-     * a swap active during the reload would stay on them after the power is gone.
-     */
     private static boolean reloading() {
         return Minecraft.getInstance().getOverlay() != null;
     }
 
-    /** An item's model wherever it's drawn: hand, inventory, item frame, the ground. */
     public static BakedModel itemModel(BakedModel model, ItemStack stack, @Nullable Level level, @Nullable LivingEntity carrier) {
         if (stack.isEmpty()) return model;
         Retexture r = local;
@@ -337,37 +294,21 @@ public final class RetextureClient {
         return theirs == null || theirs.itemSwaps == 0 ? model : theirs.item(model, stack, carrier, level);
     }
 
-    /**
-     * Whether a neighbor's face behind the block at pos has to be drawn because that block may be see-through. Faces
-     * are culled very often, so the block is only looked up while a power swaps block textures.
-     */
     public static boolean seeThroughAt(BlockGetter level, BlockPos pos) {
         Retexture r = local;
         return r.blockSwaps != 0 && r.seeThrough(level.getBlockState(pos));
     }
 
-    /**
-     * Whether a block is see-through as drawn in this view. Views of the server's world (its levels, chunks, world
-     * generation, pathfinding) never are, since a texture swap only changes what one client draws.
-     */
     public static boolean seeThroughIn(BlockGetter view, BlockState state) {
         Retexture r = local;
         if (r.blockSwaps == 0 || !clientView(view)) return false;
         return r.seeThrough(state);
     }
 
-    /**
-     * Chunk building hands the renderers a copy of the area (vanilla's region, Sodium's slice). The world itself, its
-     * chunks and light engine, and every server-side view are left alone, so light and game logic stay the same.
-     */
     private static boolean clientView(BlockGetter view) {
         return !(view instanceof CollisionGetter || view instanceof ChunkAccess || view == EmptyBlockGetter.INSTANCE);
     }
 
-    /**
-     * The light of a spot, for the faces drawn around it. A see-through block is still solid to light, so its own
-     * spot is dark; the faces seen through it use the brightest light next to it instead.
-     */
     public static int lightInside(BlockAndTintGetter level, BlockPos pos, int light) {
         Retexture r = local;
         if (r.blockSwaps == 0 || !r.seeThrough(level.getBlockState(pos))) return light;
@@ -381,12 +322,9 @@ public final class RetextureClient {
         return LightTexture.pack(block, sky);
     }
 
-    // ---- helpers ----
-
     static boolean exists(ResourceLocation fullPath) {
         Boolean known = EXISTS.get(fullPath);
         if (known != null) return known;
-        // Data pack textures can arrive after joining, so a miss is only trusted for a second.
         long now = Util.getMillis();
         Long missed = MISSES.get(fullPath);
         if (missed != null && now - missed < 1000) return false;

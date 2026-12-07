@@ -10,7 +10,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:replace_texture: placed blocks. Chunk building (vanilla's and Sodium's) gets block models here. */
 @OnlyIn(Dist.CLIENT)
 @Mixin(BlockModelShaper.class)
 public abstract class BlockModelShaperRetextureMixin {

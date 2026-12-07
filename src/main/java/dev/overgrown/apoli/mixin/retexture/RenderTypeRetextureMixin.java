@@ -9,10 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/**
- * apoli:replace_texture: the texture an entity, item or block entity draws with, picked while it's being drawn so swaps
- * with conditions can check it. Only the factories that don't call another one are listed, so nothing is swapped twice.
- */
 @OnlyIn(Dist.CLIENT)
 @Mixin(RenderType.class)
 public abstract class RenderTypeRetextureMixin {
