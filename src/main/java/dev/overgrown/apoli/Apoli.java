@@ -78,6 +78,7 @@ public final class Apoli {
             dev.overgrown.apoli.client.config.ApoliConfigScreens.register(container);
             dev.overgrown.apoli.packassets.client.ClientPackTextures.init();
             dev.overgrown.apoli.packassets.client.ClientPackAssets.init();
+            dev.overgrown.apoli.client.retexture.RetextureClient.init(modBus);
         }
 
         ApoliAliases.bootstrap();
