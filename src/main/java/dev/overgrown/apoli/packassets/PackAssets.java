@@ -1,6 +1,8 @@
 package dev.overgrown.apoli.packassets;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.mixin.packassets.FilePackResourcesAccessor;
+import dev.overgrown.apoli.mixin.packassets.PathPackResourcesAccessor;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -13,9 +15,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.FilePackResources;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -79,23 +83,23 @@ public final class PackAssets {
 
     private static void load(MinecraftServer server) {
         Map<String, Stored> found = new TreeMap<>();
-        Path packs = server.getWorldPath(LevelResource.DATAPACK_DIR);
+        List<String> sources = new ArrayList<>();
         for (Pack pack : PackAssetsConfig.get().dataPackAssets()
             ? server.getPackRepository().getSelectedPacks() : List.<Pack>of()) {
-            String name = pack.getId();
-            if (!name.startsWith("file/")) continue;
-            try {
-                Path root = packs.resolve(name.substring("file/".length()));
-                if (Files.isDirectory(root)) {
-                    collect(root.resolve("assets"), found);
-                } else if (Files.isRegularFile(root)) {
-                    try (FileSystem zip = FileSystems.newFileSystem(root)) {
-                        collect(zip.getPath("assets"), found);
+            int sent = 0;
+            try (PackResources resources = pack.open()) {
+                if (resources instanceof PathPackResources folder) {
+                    Path root = ((PathPackResourcesAccessor) folder).apoli$root();
+                    if (root.getFileSystem() == FileSystems.getDefault()) sent = collect(root.resolve("assets"), found);
+                } else if (resources instanceof FilePackResources file) {
+                    try (FileSystem zip = FileSystems.newFileSystem(((FilePackResourcesAccessor) file).apoli$file().toPath())) {
+                        sent = collect(zip.getPath("assets"), found);
                     }
                 }
             } catch (IOException | RuntimeException e) {
-                Apoli.LOGGER.warn("[Apoli] Could not read the assets of data pack {}: {}", name, e.toString());
+                Apoli.LOGGER.warn("[Apoli] Could not read the assets of data pack {}: {}", pack.getId(), e.toString());
             }
+            if (sent > 0) sources.add(pack.getId());
         }
         long total = 0;
         StringBuilder all = new StringBuilder();
@@ -107,16 +111,17 @@ public final class PackAssets {
         storedBytes = total;
         packHash = found.isEmpty() ? "" : PackTextures.sha1(all.toString().getBytes(StandardCharsets.UTF_8));
         generation++;
-        if (!found.isEmpty()) Apoli.LOGGER.info("[Apoli] Loaded {} data pack asset file(s), {} KB.", found.size(), total / 1024);
+        if (!found.isEmpty()) Apoli.LOGGER.info("[Apoli] Loaded {} data pack asset file(s), {} KB, from {}.", found.size(), total / 1024, String.join(", ", sources));
     }
 
-    private static void collect(Path assets, Map<String, Stored> out) throws IOException {
-        if (!Files.isDirectory(assets)) return;
+    private static int collect(Path assets, Map<String, Stored> out) throws IOException {
+        if (!Files.isDirectory(assets)) return 0;
         List<Path> files;
         try (Stream<Path> walk = Files.walk(assets)) {
             files = walk.filter(Files::isRegularFile).sorted().toList();
         }
         long total = 0;
+        int sent = 0;
         for (Stored s : out.values()) total += s.data().length;
         for (Path file : files) {
             String path = assets.relativize(file).toString().replace('\\', '/');
@@ -134,17 +139,19 @@ public final class PackAssets {
             long without = total - (previous == null ? 0 : previous.data().length);
             if (previous == null && out.size() >= MAX_COUNT) {
                 Apoli.LOGGER.warn("[Apoli] More than {} data pack asset files; {} and the rest are not sent.", MAX_COUNT, path);
-                return;
+                return sent;
             }
             if (without + size > MAX_TOTAL) {
                 Apoli.LOGGER.warn("[Apoli] Data pack assets add up to more than {} MB; {} and the rest are not sent.",
                     MAX_TOTAL / (1024 * 1024), path);
-                return;
+                return sent;
             }
             byte[] data = Files.readAllBytes(file);
             total = without + data.length;
             out.put(path, new Stored(new AssetNetwork.Listed(path, PackTextures.sha1(data), data.length), data));
+            sent++;
         }
+        return sent;
     }
 
     public static boolean valid(String path) {
