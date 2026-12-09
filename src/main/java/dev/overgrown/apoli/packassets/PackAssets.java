@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,6 +43,12 @@ public final class PackAssets {
     public static final int MAX_COUNT = 4096;
 
     private record Stored(AssetNetwork.Listed listed, byte[] data) {}
+
+    private static final class Collected {
+        final Map<String, Stored> files = new TreeMap<>();
+        long bytes;
+        boolean full;
+    }
 
     private static volatile Map<String, Stored> stored = Map.of();
     private static volatile String packHash = "";
@@ -74,10 +81,11 @@ public final class PackAssets {
     }
 
     private static void load(MinecraftServer server) {
-        Map<String, Stored> found = new TreeMap<>();
+        Collected found = new Collected();
         List<String> sources = new ArrayList<>();
         for (Pack pack : PackAssetsConfig.get().dataPackAssets()
             ? server.getPackRepository().getSelectedPacks() : List.<Pack>of()) {
+            if (found.full) break;
             int sent = 0;
             try {
                 Pack.ResourcesSupplier resources = ((PackAccessor) pack).apoli$resources();
@@ -94,28 +102,24 @@ public final class PackAssets {
             }
             if (sent > 0) sources.add(pack.getId());
         }
-        long total = 0;
         StringBuilder all = new StringBuilder();
-        for (Stored s : found.values()) {
-            total += s.data().length;
+        for (Stored s : found.files.values()) {
             all.append(s.listed().path()).append('\0').append(s.listed().hash()).append('\n');
         }
-        stored = found;
-        storedBytes = total;
-        packHash = found.isEmpty() ? "" : PackTextures.sha1(all.toString().getBytes(StandardCharsets.UTF_8));
+        stored = found.files;
+        storedBytes = found.bytes;
+        packHash = found.files.isEmpty() ? "" : PackTextures.sha1(all.toString().getBytes(StandardCharsets.UTF_8));
         generation++;
-        if (!found.isEmpty()) Apoli.LOGGER.info("[Apoli] Loaded {} data pack asset file(s), {} KB, from {}.", found.size(), total / 1024, String.join(", ", sources));
+        if (!found.files.isEmpty()) Apoli.LOGGER.info("[Apoli] Loaded {} data pack asset file(s), {} KB, from {}.", found.files.size(), found.bytes / 1024, String.join(", ", sources));
     }
 
-    private static int collect(Path assets, Map<String, Stored> out) throws IOException {
+    private static int collect(Path assets, Collected out) throws IOException {
         if (!Files.isDirectory(assets)) return 0;
         List<Path> files;
         try (Stream<Path> walk = Files.walk(assets)) {
-            files = walk.filter(Files::isRegularFile).sorted().toList();
+            files = walk.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
         }
-        long total = 0;
         int sent = 0;
-        for (Stored s : out.values()) total += s.data().length;
         for (Path file : files) {
             String path = assets.relativize(file).toString().replace('\\', '/');
             if (!valid(path)) {
@@ -128,20 +132,22 @@ public final class PackAssets {
                 Apoli.LOGGER.warn("[Apoli] Data pack asset {} is larger than {} MB and is not sent.", path, MAX_FILE / (1024 * 1024));
                 continue;
             }
-            Stored previous = out.get(path);
-            long without = total - (previous == null ? 0 : previous.data().length);
-            if (previous == null && out.size() >= MAX_COUNT) {
+            Stored previous = out.files.get(path);
+            long without = out.bytes - (previous == null ? 0 : previous.data().length);
+            if (previous == null && out.files.size() >= MAX_COUNT) {
                 Apoli.LOGGER.warn("[Apoli] More than {} data pack asset files; {} and the rest are not sent.", MAX_COUNT, path);
+                out.full = true;
                 return sent;
             }
             if (without + size > MAX_TOTAL) {
                 Apoli.LOGGER.warn("[Apoli] Data pack assets add up to more than {} MB; {} and the rest are not sent.",
                     MAX_TOTAL / (1024 * 1024), path);
+                out.full = true;
                 return sent;
             }
             byte[] data = Files.readAllBytes(file);
-            total = without + data.length;
-            out.put(path, new Stored(new AssetNetwork.Listed(path, PackTextures.sha1(data), data.length), data));
+            out.bytes = without + data.length;
+            out.files.put(path, new Stored(new AssetNetwork.Listed(path, PackTextures.sha1(data), data.length), data));
             sent++;
         }
         return sent;
