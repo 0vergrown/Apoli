@@ -178,7 +178,10 @@
     "trade.AbstractVillagerInfiniteTradesMixin",
     "trade.MerchantOfferAccessor",
     "typetag.EntityTypeLinkMixin",
-    "typetag.EntityTypeTagMixin"
+    "typetag.EntityTypeTagMixin",
+    "packassets.FileResourcesSupplierAccessor",
+    "packassets.PackAccessor",
+    "packassets.PathResourcesSupplierAccessor"
   ],
   "client": [
     "retexture.BlockEntityRenderDispatcherRetextureMixin",
