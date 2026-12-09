@@ -185,7 +185,9 @@
     "trade.MerchantOfferAccessor",
     "typetag.EntityTypeLinkMixin",
     "typetag.EntityTypeTagMixin",
-    "typetag.LivingEntityMobTypeMixin"
+    "typetag.LivingEntityMobTypeMixin",
+    "packassets.FilePackResourcesAccessor",
+    "packassets.PathPackResourcesAccessor"
   ],
   "client": [
     "retexture.BlockEntityRenderDispatcherRetextureMixin",
