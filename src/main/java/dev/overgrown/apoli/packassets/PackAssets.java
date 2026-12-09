@@ -39,16 +39,21 @@ import java.util.stream.Stream;
 public final class PackAssets {
     private PackAssets() {}
 
-    public static final int MAX_FILE = 16 * 1024 * 1024;
-    public static final int MAX_TOTAL = 64 * 1024 * 1024;
-    public static final int MAX_COUNT = 4096;
+    public static final int MAX_TOTAL = 250 * 1024 * 1024;
+    public static final int MAX_FILE = MAX_TOTAL;
+    public static final int MAX_COUNT = 16384;
 
     private record Stored(AssetNetwork.Listed listed, byte[] data) {}
 
     private static final class Collected {
         final Map<String, Stored> files = new TreeMap<>();
+        final PackAssetsConfig limits;
         long bytes;
         boolean full;
+
+        Collected(PackAssetsConfig limits) {
+            this.limits = limits;
+        }
     }
 
     private static volatile Map<String, Stored> stored = Map.of();
@@ -89,9 +94,10 @@ public final class PackAssets {
     }
 
     private static void load(MinecraftServer server) {
-        Collected found = new Collected();
+        PackAssetsConfig config = PackAssetsConfig.get();
+        Collected found = new Collected(config);
         List<String> sources = new ArrayList<>();
-        for (Pack pack : PackAssetsConfig.get().dataPackAssets()
+        for (Pack pack : config.dataPackAssets()
             ? server.getPackRepository().getSelectedPacks() : List.<Pack>of()) {
             if (found.full) break;
             int sent = 0;
@@ -135,20 +141,20 @@ public final class PackAssets {
             }
             long size = Files.size(file);
             if (size == 0) continue;
-            if (size > MAX_FILE) {
-                Apoli.LOGGER.warn("[Apoli] Data pack asset {} is larger than {} MB and is not sent.", path, MAX_FILE / (1024 * 1024));
+            if (size > out.limits.dataPackAssetsMaxFileBytes()) {
+                Apoli.LOGGER.warn("[Apoli] Data pack asset {} is larger than {} MB and is not sent.", path, out.limits.dataPackAssetsMaxFileMb());
                 continue;
             }
             Stored previous = out.files.get(path);
             long without = out.bytes - (previous == null ? 0 : previous.data().length);
-            if (previous == null && out.files.size() >= MAX_COUNT) {
-                Apoli.LOGGER.warn("[Apoli] More than {} data pack asset files; {} and the rest are not sent.", MAX_COUNT, path);
+            if (previous == null && out.files.size() >= out.limits.dataPackAssetsMaxFiles()) {
+                Apoli.LOGGER.warn("[Apoli] More than {} data pack asset files; {} and the rest are not sent.", out.limits.dataPackAssetsMaxFiles(), path);
                 out.full = true;
                 return sent;
             }
-            if (without + size > MAX_TOTAL) {
+            if (without + size > out.limits.dataPackAssetsMaxTotalBytes()) {
                 Apoli.LOGGER.warn("[Apoli] Data pack assets add up to more than {} MB; {} and the rest are not sent.",
-                    MAX_TOTAL / (1024 * 1024), path);
+                    out.limits.dataPackAssetsMaxTotalMb(), path);
                 out.full = true;
                 return sent;
             }
