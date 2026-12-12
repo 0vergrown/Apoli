@@ -3,6 +3,7 @@ package dev.overgrown.apoli.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import dev.overgrown.apoli.keybind.Keybind;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import dev.overgrown.apoli.mixin.keybinding.KeyMappingCategoryAccessor;
 import dev.overgrown.apoli.mixin.keybinding.OptionsAccessor;
@@ -121,7 +122,7 @@ public final class DynamicKeyMappingManager {
         if (component == null) return null;
         resolvingHint = true;
         try {
-            return component.getString();
+            return StrFill.viewer(component).getString();
         } finally {
             resolvingHint = false;
         }

@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ApoliNetwork {
 
-    private static final String PROTOCOL_VERSION = "26";
+    private static final String PROTOCOL_VERSION = "27";
 
     private ApoliNetwork() {}
 
@@ -41,6 +41,7 @@ public final class ApoliNetwork {
         PayloadRegistrar registrar = event.registrar(Apoli.MOD_ID).versioned(PROTOCOL_VERSION);
         dev.overgrown.apoli.packassets.PackTextures.registerPayloads(registrar);
         dev.overgrown.apoli.packassets.PackAssets.registerPayloads(registrar);
+        dev.overgrown.apoli.strings.StringHooks.registerPayloads(registrar);
         registrar.playToClient(SyncPowersS2C.TYPE, SyncPowersS2C.STREAM_CODEC, ApoliNetwork::onSyncPowers);
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.STREAM_CODEC, ApoliNetwork::onSyncPowersChunk);
@@ -700,7 +701,26 @@ public final class ApoliNetwork {
                                       boolean closeable) {
         if (!connected(player)) return;
         int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
-        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display, closeable));
+        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite,
+            fillTooltips(display, player), closeable));
+    }
+
+    private static java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> fillTooltips(
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display, ServerPlayer player) {
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> out = null;
+        for (int i = 0; i < display.size(); i++) {
+            dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry e = display.get(i);
+            if (e.tooltip().isEmpty()) continue;
+            java.util.Optional<net.minecraft.network.chat.Component> tooltip =
+                dev.overgrown.apoli.strings.StrFill.component(e.tooltip(), player);
+            if (tooltip == e.tooltip()) continue;
+            if (out == null) out = new java.util.ArrayList<>(display);
+            out.set(i, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry(e.item(), e.buttonTexture(), e.icon(),
+                e.highlightIcon(), e.highlightButtonTexture(), tooltip, e.distance(), e.velocity(), e.buttonWidth(),
+                e.buttonHeight(), e.iconWidth(), e.iconHeight(), e.itemWidth(), e.itemHeight(), e.offsetX(), e.offsetY(),
+                e.angle()));
+        }
+        return out == null ? display : out;
     }
 
     public static void sendSkillDefs(ServerPlayer recipient) {
