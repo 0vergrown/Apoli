@@ -17,10 +17,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/**
- * Finds the nearest matching block, walks (and, when apoli:mob_pathing allows, digs and builds) to where it can be reached,
- * breaks it with the best tool the player carries, and picks up what drops. Stops after {@code amount} blocks (0: never).
- */
 public class AiMineGoal extends PlayerTaskGoal {
     private final Predicate<BlockState> states;
     private final Optional<BlockCondition> condition;
@@ -56,23 +52,19 @@ public class AiMineGoal extends PlayerTaskGoal {
         }
     }
 
-    /** Whether the block here is still one to take. */
     boolean wanted(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return states.test(state) && passes(pos, state) && fits(pos, state);
     }
 
-    /** More checks a block has to pass, for goals that build on this one. */
     boolean fits(BlockPos pos, BlockState state) {
         return true;
     }
 
-    /** One tick of work on the block: breaking it, here. */
     PlayerWork.Result act(ServerPlayer p, BlockPos pos) {
         return PlayerWork.breakBlock(p, pos);
     }
 
-    /** Called once the work on a block is done: the farm goal replants here. */
     void done(ServerPlayer p, BlockPos pos, BlockState was) {
     }
 
@@ -114,7 +106,6 @@ public class AiMineGoal extends PlayerTaskGoal {
             targetSince = now;
             return pos;
         }
-        // Nothing left in the last scan: look again soon.
         if (now + 20 < nextScan) nextScan = now + 20;
         return null;
     }

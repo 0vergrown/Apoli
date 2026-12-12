@@ -1,6 +1,5 @@
 package dev.overgrown.apoli.mobai.route;
 
-/** Where a route ends (feet positions), and a guess at the cost of getting there. */
 public interface RouteGoal {
     boolean isEnd(int x, int y, int z);
 
@@ -12,7 +11,6 @@ public interface RouteGoal {
         return flat + vertical;
     }
 
-    /** Feet within {@code range} blocks of a point. */
     static RouteGoal near(double x, double y, double z, double range) {
         double r2 = range * range;
         return new RouteGoal() {
@@ -29,7 +27,6 @@ public interface RouteGoal {
         };
     }
 
-    /** Standing where the block can be reached to break or use: beside it at feet or head height, on it, or under it. */
     static RouteGoal reach(int bx, int by, int bz) {
         return new RouteGoal() {
             @Override
@@ -47,7 +44,6 @@ public interface RouteGoal {
         };
     }
 
-    /** Any height at this column, within {@code range}. */
     static RouteGoal column(int x, int z, double range) {
         double r2 = range * range;
         return new RouteGoal() {
@@ -64,7 +60,6 @@ public interface RouteGoal {
         };
     }
 
-    /** Exactly these feet. */
     static RouteGoal exact(int x, int y, int z) {
         return new RouteGoal() {
             @Override

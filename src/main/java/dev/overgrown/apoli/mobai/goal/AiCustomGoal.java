@@ -9,7 +9,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import java.util.Optional;
 
-/** A data-driven goal: start/continue conditions, start/tick/stop actions, tick interval, max duration and cooldown. */
 public final class AiCustomGoal extends Goal {
     private final Mob mob;
     private final Optional<EntityCondition> startCondition;

@@ -8,15 +8,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 
-/**
- * apoli:melee_attack. With an attack cooldown it hits that often; without one a player hits once their weapon is fully
- * charged, and a mob keeps its usual second between hits.
- */
 public final class AiMeleeGoal extends MeleeAttackGoal {
     private final int cooldown;
     private final double speed;
     private long nextChase;
-    // Kept across restarts: the goal stops and starts again as targets come and go.
     private long lastHit = Long.MIN_VALUE / 2;
 
     public AiMeleeGoal(PathfinderMob mob, double speed, boolean pauseWhenIdle, int cooldown) {
@@ -25,7 +20,6 @@ public final class AiMeleeGoal extends MeleeAttackGoal {
         this.speed = speed;
     }
 
-    // Vanilla gives up once the path runs out (a knocked-back target) and only looks again a second later; a player keeps after it.
     @Override
     public boolean canContinueToUse() {
         if (super.canContinueToUse()) return true;
@@ -33,8 +27,6 @@ public final class AiMeleeGoal extends MeleeAttackGoal {
         return mob instanceof PlayerPilot && target != null && target.isAlive() && mob.canAttack(target);
     }
 
-    // A path to a target knocked into the air can fail, and vanilla then waits most of a second; a player heads for the
-    // ground under it instead.
     @Override
     public void tick() {
         super.tick();

@@ -152,6 +152,7 @@ public final class EntityActions {
             AliasingOptions.builder().addTypeAlias(Apoli.id("set_selected_slot")).build());
 
         ActionTypes.ENTITY.register(Apoli.id("give"), new GiveAction());
+        ActionTypes.ENTITY.register(Apoli.id("use"), new UseAction());
         ActionTypes.ENTITY.register(Apoli.id("equipped_item_action"), new EquippedItemAction());
         ActionTypes.ENTITY.register(Apoli.id("damage"), new DamageAction());
         ActionTypes.ENTITY.register(Apoli.id("spawn_entity"), new SpawnEntityAction());

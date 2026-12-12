@@ -15,6 +15,7 @@ public final class BlockConditions {
         ConditionTypes.BLOCK.register(Apoli.id("block"), new BlockIdCondition());
         ConditionTypes.BLOCK.register(Apoli.id("block_entity"), new BlockEntityBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("block_state"), new BlockStateBlockCondition());
+        ConditionTypes.BLOCK.register(Apoli.id("can_be_used"), new CanBeUsedBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("command"), new CommandBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("distance_from_coordinates"), new DistanceFromCoordinatesBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("exposed_to_sky"), new ExposedToSkyBlockCondition());

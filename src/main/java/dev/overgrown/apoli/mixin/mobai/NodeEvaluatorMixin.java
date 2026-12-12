@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import org.jetbrains.annotations.Nullable;
 
-/** Resolves the mob's apoli:mob_pathing config once per pathfinding run. */
 @Mixin(NodeEvaluator.class)
 public abstract class NodeEvaluatorMixin implements ResolvedPath.Holder {
     @Unique @Nullable

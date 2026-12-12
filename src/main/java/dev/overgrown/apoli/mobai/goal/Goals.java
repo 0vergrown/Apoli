@@ -14,12 +14,10 @@ import java.util.function.Predicate;
 final class Goals {
     private Goals() {}
 
-    /** Who a goal's conditions and actions are about: the player, for a player's stand-in. */
     static Entity actor(Mob mob) {
         return mob instanceof PlayerPilot p && p.player() != null ? p.player() : mob;
     }
 
-    /** Moves the mob, or the player a stand-in stands for. */
     static void teleport(Mob mob, double x, double y, double z) {
         if (mob instanceof PlayerPilot p && p.player() != null) p.player().teleportTo(x, y, z);
         else mob.moveTo(x, y, z, mob.getYRot(), mob.getXRot());

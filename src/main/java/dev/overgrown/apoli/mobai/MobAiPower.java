@@ -2,6 +2,7 @@ package dev.overgrown.apoli.mobai;
 
 import dev.overgrown.apoli.entity.possession.Possession;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.action.DelayedActionQueue;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -17,7 +18,7 @@ import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
-import dev.overgrown.apoli.power.PowerTypeGate;
+import dev.overgrown.apoli.power.PowerTypeUsage;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -34,8 +35,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -45,28 +46,26 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * apoli:mob_ai: adds goals / target goals to the holding mob, optionally strips vanilla goals by
- * category (or stops its brain), keeps it from ever targeting matching entities, and can set its attack damage.
- * Everything is undone when the power is lost, inactive or suppressed.
- */
 public final class MobAiPower extends PowerType<MobAiPower.Config> {
     public static final ResourceLocation ID = Apoli.id("mob_ai");
-    static final PowerTypeGate GATE = new PowerTypeGate(ID);
-    private static final ArrayDeque<Runnable> DEFERRED = new ArrayDeque<>();
+    static final PowerTypeUsage.Handle HELD = PowerTypeUsage.handle(ID);
 
     static <A> MapCodec<A> strictOr(String name, Codec<A> codec, A fallback) {
         return LoggedOptionalField.strict(name, codec).xmap(o -> o.orElse(fallback), Optional::of);
     }
 
     public record Config(List<String> remove, List<GoalSpecs.Spec> goals, List<GoalSpecs.Spec> targets,
+                         Optional<BiEntityCondition> neverTarget, Optional<Double> attackDamage, int reapplyInterval,
+                         List<GoalCategories.Matcher> removeMatchers, boolean removesBrain) {
+        static Config of(List<String> remove, List<GoalSpecs.Spec> goals, List<GoalSpecs.Spec> targets,
                          Optional<BiEntityCondition> neverTarget, Optional<Double> attackDamage, int reapplyInterval) {
-        boolean removesBrain() {
-            for (int i = 0; i < remove.size(); i++) {
-                String s = remove.get(i);
-                if (s.equalsIgnoreCase("brain") || s.equalsIgnoreCase("all")) return true;
+            List<GoalCategories.Matcher> matchers = new ArrayList<>(remove.size());
+            boolean brain = false;
+            for (String entry : remove) {
+                matchers.add(GoalCategories.Matcher.of(entry));
+                if (entry.equalsIgnoreCase("brain") || entry.equalsIgnoreCase("all")) brain = true;
             }
-            return false;
+            return new Config(remove, goals, targets, neverTarget, attackDamage, reapplyInterval, List.copyOf(matchers), brain);
         }
 
         boolean needsAttackDamage() {
@@ -85,7 +84,7 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             LoggedOptionalField.strict("never_target", BiEntityCondition.CODEC).forGetter(Config::neverTarget),
             Codec.DOUBLE.optionalFieldOf("attack_damage").forGetter(Config::attackDamage),
             Codec.INT.optionalFieldOf("reapply_interval", 20).forGetter(Config::reapplyInterval)
-        ).apply(i, Config::new));
+        ).apply(i, Config::of));
     }
 
     static MobAiState state(Mob mob) {
@@ -94,17 +93,17 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
 
     @Override
     public void tick(ResourceLocation powerId, Config cfg, PowerContainer holder) {
-        if (holder.isSuppressed(powerId)) return;
         if (holder.rawOwner() instanceof ServerPlayer player) {
-            // A player's goals run on its stand-in; PlayerAi turns what it does into the player's key presses.
-            if (player.isSpectator()) return;
-            PlayerAi.listen();
+            if (player.isSpectator() || !conditionHolds(powerId, player)) {
+                release(PlayerAi.existing(player), powerId);
+                return;
+            }
             run(PlayerAi.pilot(player), powerId, cfg);
             return;
         }
         if (!(holder.rawOwner() instanceof Mob mob) || !(mob.level() instanceof ServerLevel)) return;
-        run(mob, powerId, cfg);
-        MobAi.track(mob);
+        if (conditionHolds(powerId, mob)) run(mob, powerId, cfg);
+        else release(mob, powerId);
     }
 
     private static void run(Mob mob, ResourceLocation powerId, Config cfg) {
@@ -120,8 +119,6 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             state.applied.put(powerId, applied);
         }
         applied.pendingUndo = false;
-        applied.activeTick = mob.level().getGameTime();
-        // Someone possesses the body: its goals wait (and stay applied) until the possession ends.
         if (controlled(mob)) return;
         applied.tick(mob);
     }
@@ -131,64 +128,42 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
         return Possession.possessorOf(mob) != null;
     }
 
-    static void clearDeferred() {
-        DEFERRED.clear();
-    }
-
-    /**
-     * Overgrown ticks every held power; (on Apoli 2.9) only ticked powers whose "condition" held. The check
-     * runs on the context the container already built; {@link #tickStored} undoes a power that stopped ticking.
-     */
-    @Override
-    public boolean isActive(ResourceLocation powerId, Config cfg, EntityCtx ctx) {
+    static boolean conditionHolds(ResourceLocation powerId, Entity entity) {
         Power loaded = ApoliPowers.get(powerId);
         if (loaded == null || loaded.condition().isEmpty()) return true;
         try {
-            return loaded.condition().get().test(ctx);
+            return loaded.condition().get().test(EntityCtx.of(entity, entity.level()));
         } catch (RuntimeException e) {
             return false;
         }
     }
 
-    /** The power's condition, for types that only check it on an interval (see {@link MobPathingPower}). */
-    static boolean conditionHolds(ResourceLocation powerId, Mob mob) {
-        try {
-            Power loaded = ApoliPowers.get(powerId);
-            if (loaded == null || loaded.condition().isEmpty()) return true;
-            return loaded.condition().get().test(EntityCtx.of(holder(mob), mob.level()));
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
-    /**
-     * ran this right after every power tick (the 1.20.1 bridge called it whether or not the power was
-     * active). Overgrown's container only ticks active powers, so {@link MobAi} calls it after Apoli's server tick.
-     */
-    static void tickStored(Mob mob) {
-        MobAiState state = state(mob);
-        if (state.applied.isEmpty()) return;
-        long now = mob.level().getGameTime();
-        var it = state.applied.entrySet().iterator();
-        while (it.hasNext()) {
-            Applied a = it.next().getValue();
-            if (a.activeTick != now) {
-                a.undo(mob, state);
-                it.remove();
-            }
-        }
+    private static void release(@Nullable Mob mob, ResourceLocation powerId) {
+        MobAiState state = mob == null ? null : ((MobAiState.Holder) mob).apoli$existingMobAiState();
+        Applied applied = state == null ? null : state.applied.get(powerId);
+        if (applied == null) return;
+        applied.undo(mob, state);
+        state.applied.remove(powerId);
     }
 
     @Override
     public void onRemoved(ResourceLocation powerId, Config cfg, PowerContainer holder, ResourceLocation source) {
-        if (holder.hasPower(powerId)) return;
+        if (!holder.hasPower(powerId)) releaseLater(holder, powerId);
+    }
+
+    @Override
+    public void onSuppressed(ResourceLocation powerId, Config cfg, PowerContainer holder) {
+        releaseLater(holder, powerId);
+    }
+
+    private static void releaseLater(PowerContainer holder, ResourceLocation powerId) {
         Mob mob = holder.rawOwner() instanceof ServerPlayer player ? PlayerAi.existing(player) : holder.rawOwner() instanceof Mob m ? m : null;
         if (mob == null || mob.level().isClientSide()) return;
-        MobAiState state = state(mob);
-        Applied applied = state.applied.get(powerId);
+        MobAiState state = ((MobAiState.Holder) mob).apoli$existingMobAiState();
+        Applied applied = state == null ? null : state.applied.get(powerId);
         if (applied == null) return;
         applied.pendingUndo = true;
-        DEFERRED.add(() -> {
+        DelayedActionQueue.schedule(1, DelayedActionQueue.ALWAYS, () -> {
             if (applied.pendingUndo && state.applied.get(powerId) == applied) {
                 applied.undo(mob, state);
                 state.applied.remove(powerId);
@@ -196,39 +171,28 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
         });
     }
 
-    static void runDeferred() {
-        Runnable r;
-        while ((r = DEFERRED.poll()) != null) {
-            try {
-                r.run();
-            } catch (RuntimeException ignored) {
-            }
-        }
-    }
-
     static List<Config> active(Mob mob) {
-        if (!GATE.inUse() || mob.level().isClientSide()) return List.of();
+        if (!HELD.isHeld() || mob.level().isClientSide()) return List.of();
+        Entity holder = holder(mob);
+        if (!PowerLookup.holdsType(holder, ID)) return List.of();
         MobAiState state = state(mob);
         long stamp = MobPathingPower.stamp(mob);
         if (state.aiStamp != stamp) {
             state.aiStamp = stamp;
-            List<Config> list;
+            state.ai.clear();
             try {
-                list = PowerLookup.active(holder(mob), ID, Config.class);
+                PowerLookup.collect(holder, ID, Config.class, state.ai);
             } catch (RuntimeException e) {
-                list = List.of();
+                state.ai.clear();
             }
-            state.ai = list;
         }
         return state.ai;
     }
 
-    /** Whose powers a mob runs: a player's stand-in runs the player's. */
     static Entity holder(Mob mob) {
         return mob instanceof PlayerPilot p && p.player != null ? p.player : mob;
     }
 
-    /** What attack_damage changes: the player, for a stand-in, since the player is who hits. */
     static LivingEntity body(Mob mob) {
         return mob instanceof PlayerPilot p && p.player != null ? p.player : mob;
     }
@@ -253,11 +217,9 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
         return false;
     }
 
-    /** What one apoli:mob_ai power did to one mob, so it can be undone exactly. */
     static final class Applied {
         final Config cfg;
         final ResourceLocation modifierId;
-        long activeTick;
         boolean pendingUndo;
         final boolean ownSelectors;
         final GoalSelector goals;
@@ -270,7 +232,6 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
 
         private Applied(Config cfg, ResourceLocation powerId, boolean ownSelectors, GoalSelector goals, GoalSelector targets) {
             this.cfg = cfg;
-            // used UUID.nameUUIDFromBytes("apoli:mob_ai/<power>"); 1.21 modifiers are keyed by id.
             this.modifierId = Apoli.id("mob_ai/" + powerId.getNamespace() + "/" + powerId.getPath());
             this.ownSelectors = ownSelectors;
             this.goals = goals;
@@ -281,12 +242,10 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             GoalSelector vanillaGoals = ((dev.overgrown.apoli.mixin.mobai.MobGoalsAccessor) mob).apoli$goalSelector();
             GoalSelector vanillaTargets = ((dev.overgrown.apoli.mixin.mobai.MobGoalsAccessor) mob).apoli$targetSelector();
             if (state.brainMob == null || state.applied.isEmpty()) {
-                // A player's stand-in is never ticked by the world, so it always runs its own.
                 state.brainMob = mob instanceof PlayerPilot || onlyAea(vanillaGoals, state) && onlyAea(vanillaTargets, state);
             }
             Applied a;
             if (state.brainMob) {
-                // Brain-driven mob (villager, piglin, axolotl...): its vanilla selectors are unused, so this runs its own.
                 a = new Applied(cfg, powerId, true, new GoalSelector(mob.level().getProfilerSupplier()), new GoalSelector(mob.level().getProfilerSupplier()));
             } else {
                 a = new Applied(cfg, powerId, false, vanillaGoals, vanillaTargets);
@@ -333,9 +292,8 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
                     goals.tickRunningGoals(false);
                 }
             }
-            // attack_damage is a set value: keep it there when the held item or effects change.
             if (damageModifier && mob.tickCount % 10 == 0) refreshDamage(mob);
-            if (cfg.removesBrain() && !brainStopped && mob.level() instanceof ServerLevel level) {
+            if (!brainStopped && cfg.removesBrain() && mob.level() instanceof ServerLevel level) {
                 brainStopped = true;
                 try {
                     stopBrain(mob, level);
@@ -360,8 +318,10 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             for (WrappedGoal w : selector.getAvailableGoals()) {
                 Goal g = w.getGoal();
                 if (state.addedGoals.contains(g)) continue;
-                for (String category : cfg.remove()) {
-                    if (goalSide ? GoalCategories.matchesGoal(category, g) : GoalCategories.matchesTarget(category, g)) {
+                List<GoalCategories.Matcher> matchers = cfg.removeMatchers();
+                for (int i = 0; i < matchers.size(); i++) {
+                    GoalCategories.Matcher m = matchers.get(i);
+                    if (goalSide ? m.goal(g) : m.target(g)) {
                         if (matched == null) matched = new ArrayList<>();
                         matched.add(w);
                         break;
@@ -439,7 +399,6 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             if (state.applied.size() <= 1) state.brainMob = null;
         }
 
-        /** Re-adds stripped goals unless an equivalent (same class, or another melee/ranged attack) is already there. */
         private static void restore(GoalSelector selector, List<Pair<Integer, Goal>> removed, boolean goalSide) {
             List<Goal> present = new ArrayList<>();
             for (WrappedGoal w : selector.getAvailableGoals()) present.add(w.getGoal());

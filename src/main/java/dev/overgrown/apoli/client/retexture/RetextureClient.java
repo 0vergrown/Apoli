@@ -130,7 +130,8 @@ public final class RetextureClient {
         LocalPlayer player = mc.player;
         Retexture old = local;
         pruneOthers(mc.level);
-        List<ReplaceTexturePower.Config> configs = player == null || !IN_USE.inUse() ? List.of()
+        List<ReplaceTexturePower.Config> configs = player == null || !IN_USE.inUse()
+            || !PowerLookup.holdsType(player, ReplaceTexturePower.CANONICAL) ? List.of()
             : configs(player, ReplaceTexturePower.SeenBy.HOLDER);
         if (old.holder == player && same(old.configs, configs)) return;
         Retexture next = configs.isEmpty() ? Retexture.EMPTY : recent(player, configs);
@@ -190,7 +191,7 @@ public final class RetextureClient {
 
     @Nullable
     private static Retexture others(@Nullable Entity entity) {
-        if (entity == null || !IN_USE.inUse()) return null;
+        if (entity == null || !IN_USE.inUse() || !PowerLookup.holdsType(entity, ReplaceTexturePower.CANONICAL)) return null;
         long now = entity.level().getGameTime();
         Others cached = OTHERS.get(entity);
         if (cached != null && cached.tick == now) return cached.retexture.isEmpty() ? null : cached.retexture;

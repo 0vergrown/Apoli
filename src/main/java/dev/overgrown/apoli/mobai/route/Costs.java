@@ -1,6 +1,5 @@
 package dev.overgrown.apoli.mobai.route;
 
-/** Move costs in ticks, from how fast a player moves. */
 public final class Costs {
     private Costs() {}
 
@@ -17,7 +16,6 @@ public final class Costs {
     private static final double[] FALL = new double[257];
 
     static {
-        // Ticks to fall n blocks from standing, as vanilla gravity and drag move a player.
         double y = 0, v = 0;
         int ticks = 0;
         for (int n = 1; n < FALL.length; n++) {

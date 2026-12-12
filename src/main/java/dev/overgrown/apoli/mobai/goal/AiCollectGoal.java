@@ -10,7 +10,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 
 import java.util.Optional;
 
-/** Walks over to items lying within range (those passing the item condition) to pick them up. */
 public final class AiCollectGoal extends PlayerTaskGoal {
     private final Optional<ItemCondition> condition;
     private final double range;

@@ -2,6 +2,7 @@ package dev.overgrown.apoli.mixin.flag;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.overgrown.apoli.client.render.DepthWritingRenderTypes;
 import dev.overgrown.apoli.client.render.LevelRenderPass;
 import dev.overgrown.apoli.client.render.ModelColorState;
 import net.fabricmc.api.EnvType;
@@ -62,6 +63,7 @@ public abstract class LivingEntityRendererModelColorMixin {
         @SuppressWarnings("unchecked")
         LivingEntityRenderer<LivingEntity, ?> self = (LivingEntityRenderer<LivingEntity, ?>) (Object) this;
         ResourceLocation texture = self.getTextureLocation(entity);
+        if (ModelColorState.whitening(entity)) return DepthWritingRenderTypes.whitened(texture, LevelRenderPass.active());
         return LevelRenderPass.active() ? RenderType.itemEntityTranslucentCull(texture) : RenderType.entityTranslucentCull(texture);
     }
 }

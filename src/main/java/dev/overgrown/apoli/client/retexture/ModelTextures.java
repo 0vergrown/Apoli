@@ -1,22 +1,22 @@
 package dev.overgrown.apoli.client.retexture;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.overgrown.apoli.data.TextureKey;
+import dev.overgrown.apoli.mixin.retexture.BlockModelAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BlockModel;
+import net.minecraft.client.renderer.block.model.BlockModelDefinition;
+import net.minecraft.client.renderer.block.model.MultiVariant;
+import net.minecraft.client.renderer.block.model.Variant;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 import java.io.Reader;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,78 +33,74 @@ public final class ModelTextures {
 
     public static Map<String, Set<ResourceLocation>> of(Item item) {
         return CACHE.computeIfAbsent(item, k -> {
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
-            Map<String, Set<ResourceLocation>> out = new LinkedHashMap<>();
-            model(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath()), out);
+            Map<String, Set<ResourceLocation>> out = new HashMap<>();
+            model(BuiltInRegistries.ITEM.getKey(item).withPrefix("item/"), out);
             return freeze(out);
         });
     }
 
     public static Map<String, Set<ResourceLocation>> of(Block block) {
         return CACHE.computeIfAbsent(block, k -> {
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-            Map<String, Set<ResourceLocation>> out = new LinkedHashMap<>();
-            JsonObject states = read(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "blockstates/" + id.getPath() + ".json"));
-            if (states != null) {
-                if (states.get("variants") instanceof JsonObject variants) {
-                    for (Map.Entry<String, JsonElement> v : variants.entrySet()) models(v.getValue(), out);
-                }
-                if (states.get("multipart") instanceof JsonArray parts) {
-                    for (JsonElement part : parts) {
-                        if (part instanceof JsonObject o) models(o.get("apply"), out);
-                    }
+            Map<String, Set<ResourceLocation>> out = new HashMap<>();
+            BlockModelDefinition definition = definition(block);
+            if (definition != null) {
+                for (MultiVariant variants : definition.getMultiVariants()) {
+                    for (Variant variant : variants.getVariants()) model(variant.getModelLocation(), out);
                 }
             }
             return freeze(out);
         });
     }
 
-    private static void models(JsonElement variant, Map<String, Set<ResourceLocation>> out) {
-        if (variant instanceof JsonArray list) {
-            for (JsonElement e : list) models(e, out);
-        } else if (variant instanceof JsonObject o && o.get("model") != null && o.get("model").isJsonPrimitive()) {
-            ResourceLocation model = ResourceLocation.tryParse(o.get("model").getAsString());
-            if (model != null) model(model, out);
+    private static BlockModelDefinition definition(Block block) {
+        Optional<Resource> resource = resource(BuiltInRegistries.BLOCK.getKey(block).withPath(path -> "blockstates/" + path + ".json"));
+        if (resource.isEmpty()) return null;
+        BlockModelDefinition.Context context = new BlockModelDefinition.Context();
+        context.setDefinition(block.getStateDefinition());
+        try (Reader reader = resource.get().openAsReader()) {
+            return BlockModelDefinition.fromStream(context, reader);
+        } catch (Exception e) {
+            return null;
         }
     }
 
     private static void model(ResourceLocation modelId, Map<String, Set<ResourceLocation>> out) {
-        Map<String, String> raw = new HashMap<>();
-        ResourceLocation current = modelId;
+        BlockModel child = load(modelId);
+        Set<String> names = new HashSet<>();
+        BlockModel current = child;
         for (int depth = 0; current != null && depth < 16; depth++) {
-            JsonObject json = read(ResourceLocation.fromNamespaceAndPath(current.getNamespace(), "models/" + current.getPath() + ".json"));
-            if (json == null) break;
-            if (json.get("textures") instanceof JsonObject textures) {
-                for (Map.Entry<String, JsonElement> t : textures.entrySet()) {
-                    if (t.getValue().isJsonPrimitive()) raw.putIfAbsent(t.getKey(), t.getValue().getAsString());
-                }
-            }
-            current = json.get("parent") != null && json.get("parent").isJsonPrimitive()
-                ? ResourceLocation.tryParse(json.get("parent").getAsString()) : null;
+            BlockModelAccessor fields = (BlockModelAccessor) current;
+            names.addAll(fields.apoli$textureMap().keySet());
+            ResourceLocation parentId = fields.apoli$parentLocation();
+            BlockModel parent = parentId == null ? null : load(parentId);
+            fields.apoli$setParent(parent);
+            current = parent;
         }
-        for (String name : raw.keySet()) {
-            String value = raw.get(name);
-            for (int hops = 0; value != null && value.startsWith("#") && hops < 16; hops++) value = raw.get(value.substring(1));
-            if (value == null || value.startsWith("#")) continue;
-            ResourceLocation texture = ResourceLocation.tryParse(value);
-            if (texture != null) out.computeIfAbsent(name, k -> new LinkedHashSet<>()).add(TextureKey.shorten(texture));
+        if (child == null) return;
+        ResourceLocation missing = MissingTextureAtlasSprite.getLocation();
+        for (String name : names) {
+            ResourceLocation texture = child.getMaterial(name).texture();
+            if (!texture.equals(missing)) out.computeIfAbsent(name, n -> new HashSet<>()).add(TextureKey.shorten(texture));
         }
+    }
+
+    private static BlockModel load(ResourceLocation modelId) {
+        Optional<Resource> resource = resource(modelId.withPath(path -> "models/" + path + ".json"));
+        if (resource.isEmpty()) return null;
+        try (Reader reader = resource.get().openAsReader()) {
+            return BlockModel.fromStream(reader);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Optional<Resource> resource(ResourceLocation file) {
+        return Minecraft.getInstance().getResourceManager().getResource(file);
     }
 
     private static Map<String, Set<ResourceLocation>> freeze(Map<String, Set<ResourceLocation>> out) {
         Map<String, Set<ResourceLocation>> frozen = new HashMap<>();
         out.forEach((name, textures) -> frozen.put(name, Set.copyOf(textures)));
         return Map.copyOf(frozen);
-    }
-
-    private static JsonObject read(ResourceLocation file) {
-        ResourceManager manager = Minecraft.getInstance().getResourceManager();
-        Optional<Resource> resource = manager.getResource(file);
-        if (resource.isEmpty()) return null;
-        try (Reader reader = resource.get().openAsReader()) {
-            return JsonParser.parseReader(reader) instanceof JsonObject o ? o : null;
-        } catch (Exception e) {
-            return null;
-        }
     }
 }

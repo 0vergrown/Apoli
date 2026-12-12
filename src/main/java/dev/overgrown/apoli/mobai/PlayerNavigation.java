@@ -21,13 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * A player's navigation: routes come from {@link RouteFinder}, which knows the moves a player can make (sprinting,
- * gap jumps, ladders, swimming, and, when allowed, breaking and placing blocks). Goals use it like any navigation.
- * The route is followed by {@link PlayerAi}, which sends it to the player's game to steer.
- */
 public final class PlayerNavigation extends GroundPathNavigation implements Repathable {
-    /** Routes searched per server tick, across all players. */
     private static final int SEARCHES_PER_TICK = 4;
     private static long searchTick;
     private static int searches;
@@ -38,7 +32,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
     private int lastIndex = -1;
     private int still;
     private long failedAt = Long.MIN_VALUE;
-    /** After a search that used up its nodes and found nothing: where it went from and to, and when to try again. */
     @Nullable
     private BlockPos failFrom, failTo;
     private long retryAt;
@@ -50,7 +43,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         setCanFloat(true);
     }
 
-    /** A path made of route steps: node i is where the feet end after step i. */
     public static final class RoutePath extends Path {
         public final Route route;
         public final int id;
@@ -90,7 +82,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         }
     }
 
-    /** When a search last found no way at all. */
     public long failedAt() {
         return failedAt;
     }
@@ -120,7 +111,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         BlockPos target = targets.iterator().next();
         RoutePath current = route();
         long now = level.getGameTime();
-        // Keep the route while it still leads to (nearly) the same place: goals ask again every few ticks.
         if (current != null && current.accuracy == accuracy && (targets.contains(current.target)
             || (now - current.foundAt < 10 && current.target.distManhattan(target) <= 2)
             || (current.route.reached && current.target.closerThan(target, 1.5D) && now - current.foundAt < 40))) {
@@ -138,7 +128,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         return find(goal, target, accuracy, current);
     }
 
-    /** A route to wherever the goal says, for the player goals; null when none was found (or none could be searched yet). */
     @Nullable
     public RoutePath createRoute(RouteGoal goal, BlockPos target) {
         RoutePath current = route();
@@ -159,10 +148,8 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
             searchTick = now;
             searches = 0;
         }
-        // One search per player every few ticks, and only a few in all each tick.
         if (searches >= SEARCHES_PER_TICK || now - lastSearch < 4) return fallback;
         BlockPos feet = feet(player);
-        // A long search just found nothing from about here to about there: give it a while before trying again.
         boolean sameAsFailed = failFrom != null && failFrom.distManhattan(feet) <= 2 && failTo.distManhattan(target) <= 2;
         if (sameAsFailed && now < retryAt) return fallback;
         searches++;
@@ -213,7 +200,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         return rules;
     }
 
-    /** How many placeable blocks of the throwaway list the player carries (any amount in creative). */
     static int throwaway(ServerPlayer player, List<Item> items) {
         int n = 0;
         var inv = player.getInventory();
@@ -224,7 +210,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         return n > 0 && player.getAbilities().instabuild ? 64 : n;
     }
 
-    /** Where the route starts: the block the feet are in, or the one they will land in when in the air. */
     static BlockPos feet(ServerPlayer player) {
         int x = Mth.floor(player.getX()), y = Mth.floor(player.getY() + 0.5D), z = Mth.floor(player.getZ());
         if (!player.onGround() && !player.isInWater() && !player.onClimbable()) {
@@ -265,7 +250,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         return !path.isDone();
     }
 
-    /** Tracks progress along the route from where the player's feet are; finding the next steps is the player's game's job. */
     @Override
     public void tick() {
         ServerPlayer player = pilot.player;
@@ -279,7 +263,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
             return;
         }
         if (rp.isDone()) {
-            // A route that only got closer: carry on from its end.
             if (!rp.route.reached && level.getGameTime() - rp.foundAt > 5) {
                 RoutePath next = find(rp.goal, rp.target, rp.accuracy, null);
                 if (next != null && next.route.size() > 0) path = next;
@@ -297,7 +280,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         } else if (!PlayerWork.busy(player)) {
             still++;
         }
-        // Knocked off the route, or stuck on one step for a while: look again from here.
         boolean off = rp.route.distanceSq(player.getX(), player.getY(), player.getZ()) > 9.0D;
         if (off || still > 80) {
             RoutePath next = find(rp.goal, rp.target, rp.accuracy, null);
@@ -330,7 +312,6 @@ public final class PlayerNavigation extends GroundPathNavigation implements Repa
         still = 0;
     }
 
-    /** Flags for the route world, for goals that want to look at a block the same way routes do. */
     static boolean passable(int flags) {
         return (flags & (RouteWorld.PASS | RouteWorld.OPENABLE)) != 0;
     }

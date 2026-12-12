@@ -8,7 +8,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import java.util.Optional;
 
-/** Targets whatever last hurt the mob (if bientity_condition passes), optionally alerting same-type mobs nearby. */
 public final class AiRetaliateGoal extends Goal {
     private final Mob mob;
     private final Optional<BiEntityCondition> condition;

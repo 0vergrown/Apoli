@@ -14,10 +14,6 @@ import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
-/**
- * Finds blocks around a point a few chunk sections per tick, nearest sections first. Sections that can't hold a
- * matching block (by their palette) are skipped without looking inside.
- */
 final class BlockScanner {
     private static final int MAX_RESULTS = 256;
 
@@ -62,7 +58,6 @@ final class BlockScanner {
         running = true;
     }
 
-    /** Scans up to {@code budget} sections; true once the scan is done and {@link #results()} is fresh. */
     boolean tick(int budget) {
         if (!running) return false;
         for (int n = 0; n < budget && next < queue.size() && found.size() < MAX_RESULTS; n++) scan(queue.get(next++));

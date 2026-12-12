@@ -31,7 +31,6 @@ public final class AiFleeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        // Look around every other check: the scan and its condition run on each mob with the goal.
         if (mob.getRandom().nextInt(2) != 0) return false;
         threat = Goals.nearest(mob, range, e -> Goals.test(condition, mob, e));
         if (threat == null) return false;

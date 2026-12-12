@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 
-/** Travels to a place, by whatever route the player can take. Ends on arrival; gives up a while when there is no way. */
 public final class AiGotoGoal extends PlayerTaskGoal {
     private final RouteGoal goal;
     private final BlockPos at;

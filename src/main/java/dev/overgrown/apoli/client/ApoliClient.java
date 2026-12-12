@@ -86,6 +86,50 @@ public final class ApoliClient implements ClientModInitializer {
             }
         });
 
+        dev.overgrown.apoli.data.expr.ScreenMetrics.setSource(new dev.overgrown.apoli.data.expr.ScreenMetrics.Source() {
+            @Override
+            public boolean available() {
+                return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+            }
+
+            @Override
+            public double guiScale() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+            }
+
+            @Override
+            public double guiWidth() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth();
+            }
+
+            @Override
+            public double guiHeight() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight();
+            }
+
+            @Override
+            public double windowWidth() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getWidth();
+            }
+
+            @Override
+            public double windowHeight() {
+                return net.minecraft.client.Minecraft.getInstance().getWindow().getHeight();
+            }
+        });
+        dev.overgrown.apoli.power.builtin.ItemOnItemHandler.setCreativeRelay((player, slot, carried, primary) -> {
+            if (!ClientPlayNetworking.canSend(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE)) return false;
+            net.minecraft.world.inventory.InventoryMenu menu = player.inventoryMenu;
+            if (slot.index < 0 || slot.index >= menu.slots.size() || menu.slots.get(slot.index) != slot) return false;
+            ClientPlayNetworking.send(new dev.overgrown.apoli.network.payload.ItemOnItemC2S(slot.index, primary, carried.copy()));
+            return true;
+        });
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE, (payload, context) ->
+            context.client().execute(() -> {
+                net.minecraft.client.player.LocalPlayer player = context.client().player;
+                if (player != null) player.containerMenu.setCarried(payload.stack());
+            }));
+
         ClientPlayNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsPayload.TYPE, SyncCustomEffectRegistry::onPlay);
         ClientConfigurationNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsPayload.TYPE, (payload, context) -> SyncCustomEffectRegistry.onConfiguration(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents.COMPLETE.register((handler, client) ->

@@ -111,7 +111,7 @@ public final class OverlayRenderer {
 
     private static void drawTexture(GuiGraphics graphics, LocalPlayer player, OverlayPower.Entry entry,
                                     net.minecraft.world.entity.Entity subject, java.util.UUID member) {
-        int lock = entry.guiScaleLock();
+        int lock = entry.guiScaleLock().evalInt(player);
         float poseScale = poseScale(lock);
         int screenW = screenWidth(graphics, lock);
         int screenH = screenHeight(graphics, lock);
@@ -184,7 +184,7 @@ public final class OverlayRenderer {
     }
 
     private static void drawNausea(GuiGraphics graphics, LocalPlayer player, OverlayPower.Entry entry) {
-        int lock = entry.guiScaleLock();
+        int lock = entry.guiScaleLock().evalInt(player);
         float poseScale = poseScale(lock);
         int screenW = screenWidth(graphics, lock);
         int screenH = screenHeight(graphics, lock);

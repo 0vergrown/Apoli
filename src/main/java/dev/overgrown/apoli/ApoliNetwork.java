@@ -120,6 +120,10 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.RadialMenuSelectC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.JumpC2S.TYPE,
             dev.overgrown.apoli.network.payload.JumpC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE,
+            dev.overgrown.apoli.network.payload.ItemOnItemC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE,
+            dev.overgrown.apoli.network.payload.CarriedItemS2C.STREAM_CODEC);
 
         PayloadTypeRegistry.playS2C().register(
             dev.overgrown.apoli.network.payload.PowerInventoryS2C.TYPE,

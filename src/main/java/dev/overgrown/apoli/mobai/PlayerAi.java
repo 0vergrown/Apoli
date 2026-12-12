@@ -1,7 +1,5 @@
 package dev.overgrown.apoli.mobai;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import dev.overgrown.apoli.entity.possession.Possession;
 import dev.overgrown.apoli.mobai.route.Steer;
@@ -18,25 +16,16 @@ import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * apoli:mob_ai on a player. The goals run on a {@link PlayerPilot} standing where the player is; while any such power is
- * active, the player's movement, look, jumping, attacking and items are taken over: their game steers along the route
- * sent from here, or holds the keys sent from here, so the server sees ordinary movement. Chat and commands stay theirs.
- * Possession takes precedence while it lasts.
- */
 public final class PlayerAi {
     private PlayerAi() {}
 
-    /** Degrees the head turns per tick, sideways and up or down. */
     private static final float TURN = 30.0F, TILT = 20.0F;
-    /** How far from straight a direction may be and still press its key (about 67 degrees). */
     private static final double KEY = 0.38D;
-    /** A goal's speed at or above this sprints. */
     private static final double SPRINT = 1.15D;
 
     private static final class Driver {
@@ -45,33 +34,25 @@ public final class PlayerAi {
         boolean sent;
         long synced = Long.MIN_VALUE;
         EntityDimensions size;
-        /** The route the player's game is steering along. */
         int route = -1;
-        /** The last drive sent; the game keeps to it until a new one comes. */
         PilotNetwork.DrivePayload drive;
         final Steer steer = new Steer();
     }
 
-    /** Steer on the server and send keys even to games that could steer themselves (GameTests). */
     public static boolean serverSteer;
 
     private static final Map<UUID, Driver> DRIVERS = new HashMap<>();
-    private static boolean listening;
 
-    static void listen() {
-        if (listening) return;
-        listening = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            DRIVERS.remove(handler.player.getUUID());
-            PlayerWork.forget(handler.player.getUUID());
-        });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            DRIVERS.clear();
-            PlayerWork.clear();
-        });
+    public static void forget(UUID player) {
+        DRIVERS.remove(player);
+        PlayerWork.forget(player);
     }
 
-    /** The player's stand-in, made for this player and level, and placed where they are this tick. */
+    public static void clear() {
+        DRIVERS.clear();
+        PlayerWork.clear();
+    }
+
     static PlayerPilot pilot(ServerPlayer player) {
         Driver d = DRIVERS.computeIfAbsent(player.getUUID(), u -> new Driver());
         if (d.pilot == null || d.pilot.player != player || d.pilot.level() != player.level()) {
@@ -91,7 +72,6 @@ public final class PlayerAi {
         return d.pilot;
     }
 
-    /** The stand-in a player already has, if any. */
     static PlayerPilot existing(ServerPlayer player) {
         Driver d = DRIVERS.get(player.getUUID());
         return d == null || d.pilot == null || d.pilot.player != player ? null : d.pilot;
@@ -114,26 +94,22 @@ public final class PlayerAi {
         p.getSensing().tick();
     }
 
-    /** After every power has ticked: steer each driven player, and let go of those whose powers stopped. */
-    static void endTick() {
+    public static void endTick() {
         if (DRIVERS.isEmpty()) return;
-        for (Map.Entry<UUID, Driver> e : new ArrayList<>(DRIVERS.entrySet())) {
-            Driver d = e.getValue();
+        Iterator<Driver> drivers = DRIVERS.values().iterator();
+        while (drivers.hasNext()) {
+            Driver d = drivers.next();
             PlayerPilot p = d.pilot;
             ServerPlayer player = p == null ? null : p.player;
             if (player == null || player.isRemoved()) {
-                // Died or left: give the keys back to whoever is still connected.
                 if (player != null) release(player, d);
-                DRIVERS.remove(e.getKey());
+                drivers.remove();
                 continue;
             }
-            try {
-                MobAiPower.tickStored(p);
-            } catch (RuntimeException ignored) {
-            }
-            if (MobAiPower.state(p).applied.isEmpty()) {
+            MobAiState state = ((MobAiState.Holder) (Object) p).apoli$existingMobAiState();
+            if (state == null || state.applied.isEmpty()) {
                 release(player, d);
-                DRIVERS.remove(e.getKey());
+                drivers.remove();
                 continue;
             }
             try {
@@ -143,7 +119,6 @@ public final class PlayerAi {
         }
     }
 
-    /** Possessing something, or possessed: possession has the player's input. */
     static boolean possessed(ServerPlayer player) {
         return Possession.possessorOf(player) != null || Possession.hostOf(player) != null;
     }
@@ -158,7 +133,6 @@ public final class PlayerAi {
 
     private static void drive(ServerPlayer player, PlayerPilot p, Driver d) {
         if (possessed(player)) {
-            // Possession has the input now; take it back once it ends.
             if (d.sent) release(player, d);
             return;
         }
@@ -190,7 +164,6 @@ public final class PlayerAi {
         look.tick();
         LivingEntity aim = looking ? lookTarget(p, lx, ly, lz) : null;
         if (aim != null) {
-            // A player aims at the body, not the eyes: up close the eyes are above their own.
             Vec3 at = aimPoint(aim, player.getEyePosition(), 1.0F);
             lx = at.x;
             ly = at.y;
@@ -209,12 +182,10 @@ public final class PlayerAi {
                     d.drive = drive;
                     send(player, drive);
                 }
-                // The game steers and aims now; keep its facing here for when keys take over again.
                 d.yaw = player.getYRot();
                 d.pitch = player.getXRot();
                 return;
             }
-            // The route ran out: the keys sent below take over from it.
             d.route = -1;
         }
 
@@ -233,7 +204,6 @@ public final class PlayerAi {
             wantYaw = (float) (Mth.atan2(ez, ex) * Mth.RAD_TO_DEG) - 90.0F;
             wantPitch = (float) -(Mth.atan2(ey, Math.sqrt(ex * ex + ez * ez)) * Mth.RAD_TO_DEG);
         } else if (moving && dx * dx + dz * dz > 0.36D) {
-            // Only face where it walks when that point isn't right underfoot: up close the direction swings wildly.
             wantYaw = moveYaw;
             wantPitch = 0.0F;
         }
@@ -250,14 +220,12 @@ public final class PlayerAi {
             if (left < -KEY) flags |= PilotNetwork.KEY_RIGHT;
             if (speed >= SPRINT && forward > KEY) flags |= PilotNetwork.KEY_SPRINT;
         }
-        // Keep afloat, as a mob's float goal does.
         if (jump || player.isInLava() || (player.isInWater() && player.getFluidHeight(FluidTags.WATER) > player.getFluidJumpThreshold())) {
             flags |= PilotNetwork.KEY_JUMP;
         }
         keys(player, d, flags);
     }
 
-    /** Sends the keys to hold and the way to face, when they change. */
     private static void keys(ServerPlayer player, Driver d, int flags) {
         PilotNetwork.DrivePayload drive = new PilotNetwork.DrivePayload(-1, flags, d.yaw, d.pitch, PilotNetwork.LOOK_NONE, -1, 0, 0, 0);
         if (!drive.equals(d.drive)) {
@@ -266,28 +234,23 @@ public final class PlayerAi {
         }
     }
 
-    /** The goals' target, when that is what they look at (a mob looks at its target's eyes). */
     private static LivingEntity lookTarget(PlayerPilot p, double lx, double ly, double lz) {
         LivingEntity target = p.getTarget();
         return target != null && target.getEyePosition().distanceToSqr(lx, ly, lz) < 1.0D ? target : null;
     }
 
-    /** Where a player aims at an entity: its body, at eye height when that is within the middle of it. */
     public static Vec3 aimPoint(Entity e, Vec3 eye, float partial) {
         Vec3 pos = e.getPosition(partial);
         double h = e.getBbHeight();
         return new Vec3(pos.x, Mth.clamp(eye.y, pos.y + h * 0.3D, pos.y + h * 0.7D), pos.z);
     }
 
-    /** What the goals want looked at: their target when that is what they look at, else the point. */
     private static PilotNetwork.DrivePayload lookPayload(int route, boolean looking, LivingEntity aim, double lx, double ly, double lz) {
         if (!looking) return new PilotNetwork.DrivePayload(route, 0, 0.0F, 0.0F, PilotNetwork.LOOK_NONE, -1, 0, 0, 0);
         if (aim != null) return new PilotNetwork.DrivePayload(route, 0, 0.0F, 0.0F, PilotNetwork.LOOK_ENTITY, aim.getId(), 0, 0, 0);
-        // Rounded, so a still point doesn't resend.
         return new PilotNetwork.DrivePayload(route, 0, 0.0F, 0.0F, PilotNetwork.LOOK_POINT, -1, Math.round(lx * 8) / 8.0D, Math.round(ly * 8) / 8.0D, Math.round(lz * 8) / 8.0D);
     }
 
-    /** Steers along the route here and sends the keys, for games that can't steer themselves. */
     private static void steerHere(ServerPlayer player, Driver d, PlayerNavigation.RoutePath route, boolean looking, double lx, double ly, double lz) {
         Steer steer = d.steer;
         steer.set(route.route, route.index());
@@ -308,7 +271,6 @@ public final class PlayerAi {
         }
         d.yaw = Mth.approachDegrees(d.yaw, wantYaw, rate);
         d.pitch = Mth.clamp(Mth.approach(d.pitch, Mth.clamp(wantPitch, -90.0F, 90.0F), rate), -90.0F, 90.0F);
-        // Keys for the way the camera faces now.
         steer.set(route.route, route.index());
         out = steer.tick(new ServerView(player, d.yaw));
         int flags = 0;
@@ -322,7 +284,6 @@ public final class PlayerAi {
         keys(player, d, flags);
     }
 
-    /** The route steering's view of a player on the server. */
     record ServerView(ServerPlayer player, float yaw) implements Steer.View {
         @Override public double x() { return player.getX(); }
         @Override public double y() { return player.getY(); }

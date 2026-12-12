@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/** Block ids and #tags, as a goal's "blocks" field lists them. Ids nobody registered are ignored. */
 public final class BlockSet implements Predicate<BlockState> {
     private final List<String> raw;
     private Set<Block> blocks;

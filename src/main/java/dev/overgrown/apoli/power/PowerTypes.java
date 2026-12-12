@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.power;
 
+import dev.overgrown.apoli.mobai.MobAiPower;
+import dev.overgrown.apoli.mobai.MobPathingPower;
 import com.mojang.serialization.Codec;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasDefault;
@@ -255,7 +257,12 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("modify_projectile_divergence"), new ModifyProjectileDivergencePower());
         PowerTypeRegistry.register(Apoli.id("modify_enchantability"), new ModifyEnchantabilityPower());
         PowerTypeRegistry.register(Apoli.id("infinite_trades"), new InfiniteTradesPower());
-        PowerTypeRegistry.register(Apoli.id("extra_trades"), new ExtraTradesPower());
+        PowerTypeRegistry.register(
+            Apoli.id("modify_trade"),
+            new ModifyTradePower(),
+            AliasingOptions.builder().addTypeAlias(Apoli.id("extra_trades")).build()
+        );
+        PowerTypeRegistry.registerAliasDefaults(Apoli.id("extra_trades"), AliasDefault.of("replace", Codec.BOOL, false));
         PowerTypeRegistry.register(Apoli.id("modify_anvil"), new ModifyAnvilPower());
         PowerTypeRegistry.register(Apoli.id("prevent_level_event"), new PreventLevelEventPower());
         PowerTypeRegistry.register(Apoli.id("action_on_item_use"), new ActionOnItemUsePower());
@@ -270,7 +277,8 @@ public final class PowerTypes {
 
         PowerTypeRegistry.register(Apoli.id("effect_immunity"), new EffectImmunityPower());
         PowerTypeRegistry.register(Apoli.id("milk_immunity"), new MilkImmunityPower());
-        dev.overgrown.apoli.mobai.MobAi.register();
+        PowerTypeRegistry.register(MobPathingPower.ID, new MobPathingPower());
+        PowerTypeRegistry.register(MobAiPower.ID, new MobAiPower());
         PowerTypeRegistry.register(
             Apoli.id("ignore_fluid"),
             new IgnoreFluidPower(),

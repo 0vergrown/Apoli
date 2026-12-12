@@ -10,17 +10,14 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What the server tells a driven player's game: the route to steer along, and what to look at. */
 public final class PilotNetwork {
     private PilotNetwork() {}
 
     private static final int MAX_STEPS = 4096;
 
     public static final int LOOK_NONE = 0, LOOK_ENTITY = 1, LOOK_POINT = 2;
-    /** Keys a driven player's game holds down while it has no route to steer along. */
     public static final int KEY_FORWARD = 1, KEY_BACK = 2, KEY_LEFT = 4, KEY_RIGHT = 8, KEY_JUMP = 16, KEY_SNEAK = 32, KEY_SPRINT = 64;
 
-    /** Server → driven player: a new route. */
     public record RoutePayload(int id, int index, Route route) implements CustomPacketPayload {
         public static final Type<RoutePayload> TYPE = new Type<>(Apoli.id("pilot_route"));
         public static final StreamCodec<FriendlyByteBuf, RoutePayload> CODEC = StreamCodec.of(RoutePayload::write, RoutePayload::read);
@@ -74,11 +71,6 @@ public final class PilotNetwork {
         }
     }
 
-    /**
-     * Server → driven player, when it changes: which route is current, and what the goals want looked at. With no route
-     * (-1) the game holds {@code keys} and turns toward {@code yaw} and {@code pitch} instead. {@code keys} of -1 lets the
-     * player go.
-     */
     public record DrivePayload(int route, int keys, float yaw, float pitch, int look, int entity, double x, double y, double z)
         implements CustomPacketPayload {
         public static final Type<DrivePayload> TYPE = new Type<>(Apoli.id("pilot_drive"));

@@ -7,7 +7,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 
 import java.util.EnumSet;
 
-/** Runs a goal only while the spec's entity "condition" holds for the mob. */
 public final class GatedGoal extends Goal {
     private final Goal delegate;
     private final EntityCondition condition;

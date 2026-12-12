@@ -1,13 +1,6 @@
 package dev.overgrown.apoli.mobai.route;
 
-/**
- * Turns a route into key presses for one tick, from where the player really is: which keys walk toward the next
- * step, when to jump (steps up, gap jumps, ladders, water), when to sprint or sneak, and where to look. Runs in the
- * player's own game, so it reacts to their exact position with no network delay. Blocks the route breaks or places
- * are handled by the server; until they are done, the player waits beside them, looking at them.
- */
 public final class Steer {
-    /** What the player's game can tell about the player and the blocks around them. */
     public interface View {
         double x();
 
@@ -21,28 +14,20 @@ public final class Steer {
 
         boolean onClimbable();
 
-        /** Where the camera faces now; keys are chosen relative to it. */
         float yaw();
 
-        /** No collision here. */
         boolean open(int x, int y, int z);
 
-        /** Can be stood on. */
         boolean solid(int x, int y, int z);
     }
 
-    /** One tick of input. */
     public static final class Out {
         public int forward, left;
         public boolean jump, sneak, sprint;
-        /** Where the route wants the camera, when {@link #look} is set. */
         public boolean look;
         public float yaw, pitch;
-        /** The move needs this exact facing (gap jumps, pillaring): turn quickly, and ignore other look targets. */
         public boolean exact;
-        /** Waiting on a block to be broken or placed. */
         public boolean waiting;
-        /** At the end of the route. */
         public boolean done;
     }
 
@@ -84,7 +69,6 @@ public final class Steer {
         Step s = route.steps.get(index);
         int sx = route.fromX(index), sy = route.fromY(index), sz = route.fromZ(index);
 
-        // Blocks the server still has to break.
         for (long b : s.breaks) {
             int bx = Step.px(b), by = Step.py(b), bz = Step.pz(b);
             if (!v.open(bx, by, bz)) {
@@ -94,14 +78,12 @@ public final class Steer {
                 return out;
             }
         }
-        // Something else in the way (a door the server is opening, or the world changed): wait for it, or a new route.
         if (blocked(v, s, sx, sy, sz)) {
             holdAt(v, out, sx, sz, false);
             lookAt(out, x, y, z, s.x + 0.5D, s.y + 1.0D, s.z + 0.5D);
             out.waiting = true;
             return out;
         }
-        // A block the server still has to place.
         if (s.place != Step.NONE) {
             int px = Step.px(s.place), py = Step.py(s.place), pz = Step.pz(s.place);
             if (!v.solid(px, py, pz)) {
@@ -167,12 +149,10 @@ public final class Steer {
         out.exact = true;
         out.yaw = yaw;
         out.pitch = 10.0F;
-        // How far past the middle of the take-off block, along the jump.
         double along = (x - sx - 0.5D) * dx + (z - sz - 0.5D) * dz;
         double side = (x - sx - 0.5D) * dz - (z - sz - 0.5D) * dx;
         walk(v, out, s.x + 0.5D, s.z + 0.5D, 0.0D);
         out.sprint = s.sprint && out.forward > 0;
-        // Line up before running at the edge.
         if (v.onGround() && Math.abs(side) > 0.25D && along < 0.2D) {
             walk(v, out, sx + 0.5D + dx * 0.3D, sz + 0.5D + dz * 0.3D, 0.0D);
             out.sprint = false;
@@ -182,7 +162,6 @@ public final class Steer {
         if (v.onGround() && along >= trigger) out.jump = true;
     }
 
-    /** True when a cell the move passes through has collision and isn't one the route breaks. */
     private static boolean blocked(View v, Step s, int sx, int sy, int sz) {
         switch (s.kind) {
             case Step.WALK, Step.DIAGONAL, Step.BRIDGE, Step.SWIM -> {
@@ -200,13 +179,11 @@ public final class Steer {
         }
     }
 
-    /** Stays on (or goes back to) the middle of this block. */
     private static void holdAt(View v, Out out, int bx, int bz, boolean sneak) {
         out.sneak = sneak;
         walk(v, out, bx + 0.5D, bz + 0.5D, 0.2D);
     }
 
-    /** Presses the one of the eight key combinations that heads most nearly toward the point. */
     private static void walk(View v, Out out, double tx, double tz, double stopWithin) {
         double dx = tx - v.x(), dz = tz - v.z();
         if (dx * dx + dz * dz <= stopWithin * stopWithin) {
@@ -229,7 +206,6 @@ public final class Steer {
         }
     }
 
-    /** Faces along the route: the end of this step, or the next one once this is nearly done. */
     private void lookAhead(View v, Out out, Step s) {
         Step at = s;
         if (index + 1 < route.size() && flat(v.x(), v.z(), s.x + 0.5D, s.z + 0.5D) < 1.5D) at = route.steps.get(index + 1);

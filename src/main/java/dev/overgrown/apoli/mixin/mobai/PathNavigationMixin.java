@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import org.jetbrains.annotations.Nullable;
 
-/** apoli:mob_pathing "repath_interval" and "airborne_reach". */
 @Mixin(PathNavigation.class)
 public abstract class PathNavigationMixin implements Repathable {
     @Shadow @Final protected Mob mob;
@@ -43,7 +42,6 @@ public abstract class PathNavigationMixin implements Repathable {
         moveTo(fresh, speed);
     }
 
-    /** Counts the next node as reached vertically while the mob is in the air within airborne_reach above it. */
     @ModifyExpressionValue(method = "followThePath", at = @At(value = "INVOKE", target = "Ljava/lang/Math;abs(D)D", ordinal = 1))
     private double apoli$airborneReach(double dy) {
         if (dy < 1.0D || mob.onGround() || path == null) return dy;

@@ -16,11 +16,6 @@ import net.minecraft.world.item.Item;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Digs a straight tunnel the way the player faces when it starts: {@code length} blocks long, {@code width} wide and
- * {@code height} tall, filling holes in the floor when apoli:mob_pathing allows placing. Stops at liquids, blocks it can't
- * break, or holes it can't fill.
- */
 public final class AiTunnelGoal extends PlayerTaskGoal {
     private final int length, width, height;
     private BlockPos origin;
