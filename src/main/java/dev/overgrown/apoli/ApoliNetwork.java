@@ -448,6 +448,25 @@ public final class ApoliNetwork {
         if (!connected(player)) return;
         if (!ServerPlayNetworking.canSend(player, dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.TYPE)) return;
         int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
-        ServerPlayNetworking.send(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display, closeable));
+        ServerPlayNetworking.send(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite,
+            fillTooltips(display, player), closeable));
+    }
+
+    private static java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> fillTooltips(
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display, ServerPlayer player) {
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> out = null;
+        for (int i = 0; i < display.size(); i++) {
+            dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry e = display.get(i);
+            if (e.tooltip().isEmpty()) continue;
+            java.util.Optional<net.minecraft.network.chat.Component> tooltip =
+                dev.overgrown.apoli.strings.StrFill.component(e.tooltip(), player);
+            if (tooltip == e.tooltip()) continue;
+            if (out == null) out = new java.util.ArrayList<>(display);
+            out.set(i, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry(e.item(), e.buttonTexture(), e.icon(),
+                e.highlightIcon(), e.highlightButtonTexture(), tooltip, e.distance(), e.velocity(), e.buttonWidth(),
+                e.buttonHeight(), e.iconWidth(), e.iconHeight(), e.itemWidth(), e.itemHeight(), e.offsetX(), e.offsetY(),
+                e.angle()));
+        }
+        return out == null ? display : out;
     }
 }

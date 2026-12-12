@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.DamageCtx;
+import dev.overgrown.apoli.strings.StrFill;
 
 public final class NameDamageCondition implements ConditionType<DamageCtx, NameDamageCondition.Cfg> {
     public record Cfg(String name) {}
@@ -18,6 +19,6 @@ public final class NameDamageCondition implements ConditionType<DamageCtx, NameD
 
     @Override
     public boolean test(Cfg cfg, DamageCtx ctx) {
-        return cfg.name.equals(ctx.source().getMsgId());
+        return StrFill.text(cfg.name, ctx.target(), ctx.level()).equals(ctx.source().getMsgId());
     }
 }
