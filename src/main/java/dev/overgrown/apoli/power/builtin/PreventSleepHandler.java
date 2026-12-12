@@ -3,6 +3,7 @@ package dev.overgrown.apoli.power.builtin;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.PowerLookup;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -26,6 +27,6 @@ public final class PreventSleepHandler {
             if (best[0] == null || cfg.priority() > best[0].priority()) best[0] = cfg;
         });
         if (best[0] == null) return null;
-        return new Decision(bed, best[0].message(), setsSpawn[0]);
+        return new Decision(bed, StrFill.component(best[0].message(), player), setsSpawn[0]);
     }
 }

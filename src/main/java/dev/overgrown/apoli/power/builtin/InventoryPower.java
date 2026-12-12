@@ -14,6 +14,7 @@ import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.PowerType;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -96,7 +97,7 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
         fill(inv, container.getAuxNbt(powerId));
         inv.addListener(changed -> container.setAuxNbt(powerId, save(inv)));
         OPEN_CONTAINERS.computeIfAbsent(owner, k -> new java.util.HashMap<>(2)).put(powerId, inv);
-        player.openMenu(cfg.containerType().menuProvider(cfg.title(), inv));
+        player.openMenu(cfg.containerType().menuProvider(StrFill.component(cfg.title(), player), inv));
     }
 
     @Override

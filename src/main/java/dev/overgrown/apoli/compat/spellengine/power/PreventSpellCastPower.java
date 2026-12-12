@@ -7,6 +7,7 @@ import dev.overgrown.apoli.compat.spellengine.SpellFilter;
 import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -38,7 +39,7 @@ public final class PreventSpellCastPower extends PowerType<PreventSpellCastPower
             message[0] = cfg.message();
             return true;
         });
-        if (blocked && message[0] != null) message[0].ifPresent(m -> caster.displayClientMessage(m, true));
+        if (blocked && message[0] != null) message[0].ifPresent(m -> caster.displayClientMessage(StrFill.component(m, caster), true));
         return blocked;
     }
 }

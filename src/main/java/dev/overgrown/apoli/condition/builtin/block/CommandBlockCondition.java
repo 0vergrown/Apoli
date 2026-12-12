@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.data.Comparison;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -49,7 +50,7 @@ public final class CommandBlockCondition implements ConditionType<BlockCtx, Comm
             server,
             null
         );
-        int result = server.getCommands().performPrefixedCommand(source, cfg.command);
+        int result = server.getCommands().performPrefixedCommand(source, StrFill.text(cfg.command, ctx.actor(), ctx.level()));
         return cfg.comparison.compare(result, cfg.compareTo);
     }
 }

@@ -11,6 +11,7 @@ import dev.overgrown.apoli.skill.SkillPlacement;
 import dev.overgrown.apoli.skill.SkillPoints;
 import dev.overgrown.apoli.skill.SkillRegistry;
 import dev.overgrown.apoli.skill.SkillReward;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -31,6 +32,21 @@ public record SkillDefsSyncS2C(List<Entry> entries, boolean legacyFormat) {
                           Optional<ResourceLocation> background, int order, SkillFrame frame) {
             return new Entry(id, Optional.empty(), name, description, icon, List.of(), 0, background, order, frame,
                 List.of(), List.of(), List.of(), false, List.of(), List.of(), List.of(), false, Optional.empty());
+        }
+
+        @Override
+        public Component name() {
+            return StrFill.viewer(name);
+        }
+
+        @Override
+        public Component description() {
+            return StrFill.viewer(description);
+        }
+
+        @Override
+        public List<Component> rewardPowers() {
+            return StrFill.viewer(rewardPowers);
         }
     }
 

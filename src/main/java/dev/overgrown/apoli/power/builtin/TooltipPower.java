@@ -11,6 +11,7 @@ import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
@@ -79,8 +80,10 @@ public final class TooltipPower extends PowerType<TooltipPower.Config> {
         if (matched.size() > 1) matched.sort(BY_ORDER);
         for (int i = 0; i < matched.size(); i++) {
             Config cfg = matched.get(i);
-            if (cfg.text.isPresent()) out.add(cfg.text.get());
-            if (cfg.texts.isPresent()) out.addAll(cfg.texts.get());
+            if (cfg.text.isPresent()) out.add(StrFill.component(cfg.text.get(), holder));
+            if (cfg.texts.isPresent()) {
+                for (Component line : cfg.texts.get()) out.add(StrFill.component(line, holder));
+            }
         }
     }
 }

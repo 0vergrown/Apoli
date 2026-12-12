@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.entity.SavedLocations;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
@@ -26,7 +27,7 @@ public final class SaveLocationAction implements ActionType<EntityCtx, SaveLocat
         if (entity == null || !(entity.level() instanceof ServerLevel level)) return;
         SavedLocations locations = SavedLocations.of(entity);
         if (locations == null) return;
-        locations.put(entity.getUUID(), cfg.id,
+        locations.put(entity.getUUID(), StrFill.text(cfg.id, entity, ctx.level()),
             new SavedLocations.Location(entity.getX(), entity.getY(), entity.getZ(),
                 level.dimension(), entity.getYRot(), entity.getXRot()),
             cfg.overwrite);
