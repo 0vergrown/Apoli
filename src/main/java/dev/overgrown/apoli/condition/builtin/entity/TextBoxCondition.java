@@ -11,6 +11,7 @@ import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.gui.GuiElement;
 import dev.overgrown.apoli.power.builtin.GuiPower;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -40,7 +41,8 @@ public final class TextBoxCondition implements ConditionType<EntityCtx, TextBoxC
         if (entity == null) return false;
         String typed = GuiPower.textValue(entity, cfg.gui(), cfg.textBox()).orElse("");
         if (cfg.text().isEmpty() && cfg.pattern().isEmpty() && cfg.comparison().isEmpty()) return !typed.isEmpty();
-        if (cfg.text().isPresent() && !cfg.text().get().contains(typed)) return false;
+        Optional<List<String>> text = StrFill.texts(cfg.text(), entity);
+        if (text.isPresent() && !text.get().contains(typed)) return false;
         if (cfg.pattern().isPresent() && !cfg.pattern().get().matcher(typed).matches()) return false;
         return cfg.comparison().isEmpty()
             || cfg.comparison().get().compare(GuiPower.number(typed), cfg.compareTo().eval(entity));

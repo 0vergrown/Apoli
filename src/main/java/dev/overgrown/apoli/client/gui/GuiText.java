@@ -4,6 +4,7 @@ import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.gui.GuiMenu;
 import dev.overgrown.apoli.gui.GuiTokens;
 import dev.overgrown.apoli.power.PowerResources;
+import dev.overgrown.apoli.strings.client.ClientGuiStrings;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -26,6 +27,10 @@ public final class GuiText {
     }
 
     public static Component resolve(Component text, GuiScreen screen, double own) {
+        return tokens(ClientGuiStrings.substitute(text, screen.getMenu().containerId), screen, own);
+    }
+
+    private static Component tokens(Component text, GuiScreen screen, double own) {
         if (!GuiTokens.any(text.getString())) return text;
         MutableComponent out = Component.empty();
         text.visit((style, chunk) -> {
