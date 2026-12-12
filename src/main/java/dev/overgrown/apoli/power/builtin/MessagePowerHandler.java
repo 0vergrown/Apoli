@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.strings.StringChat;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -18,7 +19,7 @@ public final class MessagePowerHandler {
                                  String content, ChatType.Bound params) {
         if (holder == null) return true;
         try {
-            return run(holder, speaker, content, params);
+            return StringChat.with(content, () -> run(holder, speaker, content, params));
         } catch (Throwable t) {
             Apoli.LOGGER.error("[Apoli] action_on_sending_message failed while handling \"{}\" from {}; "
                 + "letting the message through.", content, holder.getName().getString(), t);

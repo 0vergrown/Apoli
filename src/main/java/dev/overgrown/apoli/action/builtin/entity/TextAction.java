@@ -10,6 +10,7 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.TextBar;
 import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.network.payload.TextDisplayS2C;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -85,7 +86,7 @@ public final class TextAction implements ActionType<EntityCtx, TextAction.Cfg> {
             if (segment.condition().isPresent() && !segment.condition().get().test(ctx)) continue;
             out.append(segment.text());
         }
-        return out;
+        return StrFill.component(out, ctx.raw());
     }
 
     private static Style baseStyle(Cfg cfg) {

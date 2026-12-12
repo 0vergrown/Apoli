@@ -188,7 +188,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
 
     private static GuiStorage.State restore(LivingEntity owner, PowerContainerImpl holder, ResourceLocation key, Config cfg) {
         GuiStorage.State state = GuiStorage.load(cfg.memory() ? holder.getAuxNbt(key) : null, cfg, GuiValues.of(owner),
-            owner.registryAccess());
+            owner.registryAccess(), owner);
         if (state.homeless().isEmpty()) return state;
         holder.setAuxNbt(key, GuiStorage.save(state.items(), state.sliders(), state.texts(), cfg, owner.registryAccess()));
         for (ItemStack stack : state.homeless()) giveBack(owner, stack);
@@ -226,7 +226,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         if (sharedByAnother(impl, powerId, key)) return;
         CompoundTag stored = impl.getAuxNbt(key);
         if (stored != null && holder.owner() instanceof ServerPlayer player) {
-            GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(player), player.registryAccess());
+            GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(player), player.registryAccess(), player);
             for (ItemStack stack : state.takeAll(cfg.layout())) giveBack(player, stack);
         }
         impl.removeAux(key);
@@ -314,7 +314,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             return true;
         }
         CompoundTag stored = impl.getAuxNbt(key);
-        GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(entity), level.registryAccess());
+        GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(entity), level.registryAccess(), entity);
         impl.setAuxNbt(key, GuiStorage.save(container, state.sliders(), state.texts(), cfg, level.registryAccess()));
         return true;
     }
@@ -346,7 +346,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         GuiMenu live = openMenu(entity, key);
         if (live != null) return live.text(textBoxId);
         CompoundTag stored = cfg.memory() && holder instanceof PowerContainerImpl impl ? impl.getAuxNbt(key) : null;
-        return Optional.of(GuiStorage.text(stored, cfg.layout().textBox(ordinal), ordinal));
+        return Optional.of(GuiStorage.text(stored, cfg.layout().textBox(ordinal), ordinal, entity));
     }
 
     public static double openSlider(@Nullable Entity entity, String id) {
