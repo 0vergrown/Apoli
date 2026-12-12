@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.gui;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.strings.FilledMenuProvider;
+import dev.overgrown.apoli.strings.StrFill;
+import dev.overgrown.apoli.strings.StrInterp;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.TickTask;
@@ -32,7 +35,10 @@ public final class ApoliMenus {
     }
 
     public static void open(ServerPlayer player, MenuProvider provider) {
-        open(player, () -> player.openMenu(provider));
+        Component title = provider.getDisplayName();
+        MenuProvider shown = title != null && StrInterp.hasTemplate(title)
+            ? new FilledMenuProvider(provider, StrFill.component(title, player)) : provider;
+        open(player, () -> player.openMenu(shown));
     }
 
     public static void open(ServerPlayer player, Runnable opener) {
@@ -47,6 +53,6 @@ public final class ApoliMenus {
     }
 
     public static void openGui(ServerPlayer player, Component title, GuiOpenData data, MenuConstructor factory) {
-        player.openMenu(new SimpleMenuProvider(factory, title), data::write);
+        player.openMenu(new SimpleMenuProvider(factory, StrFill.component(title, player)), data::write);
     }
 }

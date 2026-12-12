@@ -10,6 +10,7 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.entity.SavedLocations;
 import dev.overgrown.apoli.entity.TeleportHelper;
 import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -43,7 +44,7 @@ public final class TeleportToLocationAction implements ActionType<EntityCtx, Tel
         Entity entity = ctx.raw();
         if (entity == null || !(entity.level() instanceof ServerLevel current)) return;
         SavedLocations locations = SavedLocations.of(entity);
-        SavedLocations.Location location = locations == null ? null : locations.get(entity.getUUID(), cfg.id);
+        SavedLocations.Location location = locations == null ? null : locations.get(entity.getUUID(), StrFill.text(cfg.id, entity, ctx.level()));
         if (location == null) {
             cfg.failAction.ifPresent(a -> a.run(ctx));
             return;

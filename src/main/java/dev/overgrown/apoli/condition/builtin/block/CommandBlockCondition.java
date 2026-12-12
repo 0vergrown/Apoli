@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.data.Comparison;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -58,7 +59,7 @@ public final class CommandBlockCondition implements ConditionType<BlockCtx, Comm
             SILENT_SOURCE, pos, Vec2.ZERO, serverLevel, 4,
             "ApoliBlockCondition", Component.literal("ApoliBlockCondition"), server, null
         ).withCallback((success, value) -> result[0] = value);
-        server.getCommands().performPrefixedCommand(source, cfg.command);
+        server.getCommands().performPrefixedCommand(source, StrFill.text(cfg.command, ctx.actor(), ctx.level()));
         return cfg.comparison.compare(result[0], cfg.compareTo);
     }
 }

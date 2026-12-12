@@ -9,6 +9,7 @@ import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.world.entity.Entity;
@@ -38,7 +39,7 @@ public final class SelectorAction implements ActionType<EntityCtx, SelectorActio
         Entity actor = ctx.entity();
         List<? extends Entity> targets;
         try {
-            EntitySelector parsed = new EntitySelectorParser(new StringReader(cfg.selector), true).parse();
+            EntitySelector parsed = new EntitySelectorParser(new StringReader(StrFill.text(cfg.selector, actor, ctx.level())), true).parse();
             targets = parsed.findEntities(actor.createCommandSourceStack().withPermission(4));
         } catch (Exception e) {
             return;

@@ -85,6 +85,7 @@ public final class Apoli {
         ConditionTypes.bootstrap();
         ActionTypes.bootstrap();
         PowerTypes.bootstrap();
+        dev.overgrown.apoli.strings.StringTypes.register();
         dev.overgrown.apoli.gamerule.DataGameRules.bootstrap();
         if (!dev.overgrown.apoli.compat.ModCompat.BIRDSONG) {
             dev.overgrown.apoli.compat.birdsong.BirdsongPlaceholders.register();
@@ -120,6 +121,7 @@ public final class Apoli {
         modBus.addListener(ApoliNetwork::register);
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
+        dev.overgrown.apoli.strings.StringHooks.register();
         modBus.addListener(dev.overgrown.apoli.item.ApoliLootFunctions::register);
         modBus.addListener(Apoli::onConfigTasks);
 
