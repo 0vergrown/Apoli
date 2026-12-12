@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.action.builtin.UseSimulation;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.ActionResult;
@@ -38,6 +39,7 @@ public final class BlockUseHandler {
 
     private static InteractionResult runActions(Player player, Level level, InteractionHand hand,
                                                 BlockHitResult hit, BlockCtx blockCtx) {
+        if (UseSimulation.running() && !level.isClientSide()) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         ActionResult[] result = {null};
         PowerLookup.forEach(player, ApoliIds.ACTION_ON_BLOCK_USE, ActionOnBlockUsePower.Config.class, cfg -> {

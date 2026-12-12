@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 
-/** The player's input while apoli:mob_ai drives them: the keys come from the route or the server, not the keyboard. */
 final class PilotInput extends Input {
     @Override
     public void tick(boolean isSneaking, float sneakingSpeedMultiplier) {

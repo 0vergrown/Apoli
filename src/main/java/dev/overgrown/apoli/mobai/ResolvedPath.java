@@ -10,7 +10,6 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-/** apoli:mob_pathing config resolved for one pathfinding run, with a per-run block-condition cache. */
 public final class ResolvedPath {
     private static final int RULE_BLOCKED = 0;
     private static final int RULE_WALKABLE = 1;
@@ -50,7 +49,6 @@ public final class ResolvedPath {
         return test(RULE_WALKABLE, c, x, y - 1, z) || test(RULE_WALKABLE, c, x, y, z);
     }
 
-    /** Highest matching avoid penalty, or -1 when a matching rule has a negative penalty (impassable). */
     public float avoidPenalty(int x, int y, int z) {
         List<MobPathingPower.Avoid> avoid = config.avoid();
         float best = 0.0F;

@@ -13,10 +13,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import java.util.Optional;
 
-/**
- * Runs actions when the current target is between min_distance and max_distance (and passes the bi-entity condition),
- * then waits out its cooldown. With the look control it faces the target for its duration.
- */
 public final class AiTargetActionGoal extends Goal {
     private final Mob mob;
     private final double min, max;

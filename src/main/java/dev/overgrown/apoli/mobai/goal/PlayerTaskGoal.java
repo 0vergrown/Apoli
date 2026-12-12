@@ -21,7 +21,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** A goal only a player's stand-in runs: it walks the player along routes and has them work blocks with their hands. */
 abstract class PlayerTaskGoal extends Goal {
     final PlayerPilot pilot;
     final double speed;
@@ -65,7 +64,6 @@ abstract class PlayerTaskGoal extends Goal {
         pilot.getLookControl().setLookAt(at.x, at.y, at.z, 180.0F, 90.0F);
     }
 
-    /** Heads along a route to the goal, unless already following one there. */
     void go(RouteGoal goal, BlockPos target) {
         PlayerNavigation nav = nav();
         if (nav == null) return;
@@ -79,7 +77,6 @@ abstract class PlayerTaskGoal extends Goal {
         if (nav != null && nav.route() != null) nav.stop();
     }
 
-    /** Within reach, and a face of the block can be seen from the eyes (or it is right beside the player). */
     static boolean workable(ServerPlayer p, BlockPos pos) {
         if (!p.canInteractWithBlock(pos, 0.0D)) return false;
         Vec3 eye = p.getEyePosition();
@@ -89,13 +86,11 @@ abstract class PlayerTaskGoal extends Goal {
         return pos.distManhattan(feet) <= 1 || pos.distManhattan(feet.above()) <= 1;
     }
 
-    /** Some side of the block is open to stand at or see. */
     static boolean exposed(ServerLevel level, BlockPos pos) {
         for (Direction d : Direction.values()) if (RouteBlocks.open(level, pos.relative(d))) return true;
         return false;
     }
 
-    /** The nearest item lying within {@code range} of a point that the player has room for and the filter allows. */
     @Nullable
     static ItemEntity nearestItem(ServerPlayer p, Vec3 around, double range, Predicate<ItemEntity> filter) {
         List<ItemEntity> items = p.level().getEntitiesOfClass(ItemEntity.class,
@@ -122,7 +117,6 @@ abstract class PlayerTaskGoal extends Goal {
     private RouteGoal fetchGoal;
     private BlockPos fetchAt;
 
-    /** Walks onto an item so it is picked up. */
     void fetch(ItemEntity item) {
         BlockPos at = item.blockPosition();
         if (item.getId() != fetching || !at.equals(fetchAt)) {

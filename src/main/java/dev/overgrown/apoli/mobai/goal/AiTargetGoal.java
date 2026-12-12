@@ -9,7 +9,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import java.util.Optional;
 
-/** Targets the nearest entity passing bientity_condition (actor = mob), like a configurable nearest-attackable goal. */
 public final class AiTargetGoal extends Goal {
     private static final int UNSEEN_MEMORY = 60;
     private final Mob mob;

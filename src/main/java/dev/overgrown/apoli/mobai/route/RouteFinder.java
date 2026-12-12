@@ -5,12 +5,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * A* over block positions for a player: walking, sprinting, diagonals, steps up and down, drops, gap jumps, ladders,
- * swimming, and (when allowed) breaking blocks in the way, bridging gaps and pillaring up. Costs are in ticks. When the
- * search runs out of nodes it returns the route to the closest point it found, so the player keeps going and searches
- * again from there.
- */
 public final class RouteFinder {
     private static final double INF = 1.0E9D;
     private static final double WEIGHT = 1.2D;
@@ -51,7 +45,6 @@ public final class RouteFinder {
         this.goal = goal;
     }
 
-    /** The route from these feet to the goal, the route to the closest point found, or null when there is none. */
     public static Route find(RouteWorld world, RouteRules rules, RouteGoal goal, int sx, int sy, int sz) {
         return new RouteFinder(world, rules, goal).run(sx, sy, sz);
     }
@@ -71,7 +64,6 @@ public final class RouteFinder {
             expand(n);
         }
         rules.exhausted = expanded >= rules.maxNodes;
-        // Out of nodes or nowhere left to go: head for the closest point if it is a real step closer.
         if (best != start && start.h - best.h > Costs.SPRINT * 3) return build(sx, sy, sz, best, false);
         return null;
     }
@@ -82,8 +74,6 @@ public final class RouteFinder {
         Collections.reverse(steps);
         return new Route(sx, sy, sz, steps, reached);
     }
-
-    // ---- world queries ----
 
     private int f(int x, int y, int z) {
         long key = Step.pack(x, y, z);
@@ -118,12 +108,10 @@ public final class RouteFinder {
         return (v & RouteWorld.REPLACEABLE) != 0 && (v & (RouteWorld.UNKNOWN | RouteWorld.LAVA)) == 0;
     }
 
-    /** Cost to make this cell walkable (0 when it already is), adding it to {@code breaks}; INF when it can't be. */
     private double clear(int x, int y, int z, Breaks breaks) {
         if (pass(x, y, z)) return 0.0D;
         int v = f(x, y, z);
         if (!rules.breakBlocks || (v & (RouteWorld.UNKNOWN | RouteWorld.LAVA | RouteWorld.WATER | RouteWorld.DANGER)) != 0) return INF;
-        // Never let liquid in, and never bring sand or gravel down on the player.
         if (has(x, y + 1, z, RouteWorld.WATER | RouteWorld.LAVA | RouteWorld.FALLS)) return INF;
         if (has(x + 1, y, z, RouteWorld.WATER | RouteWorld.LAVA) || has(x - 1, y, z, RouteWorld.WATER | RouteWorld.LAVA)
             || has(x, y, z + 1, RouteWorld.WATER | RouteWorld.LAVA) || has(x, y, z - 1, RouteWorld.WATER | RouteWorld.LAVA)) return INF;
@@ -138,7 +126,6 @@ public final class RouteFinder {
         return p < 0.0F ? INF : p;
     }
 
-    /** Blocks a move breaks, reused between moves; copied into a step only when the move is kept. */
     private static final class Breaks {
         private final long[] buf = new long[8];
         private int n;
@@ -160,8 +147,6 @@ public final class RouteFinder {
             return n == 0 ? NO_BREAKS : java.util.Arrays.copyOf(buf, n);
         }
     }
-
-    // ---- moves ----
 
     private void expand(Node n) {
         int x = n.x, y = n.y, z = n.z;
@@ -202,7 +187,6 @@ public final class RouteFinder {
         }
     }
 
-    /** Whether the block under this node is one the route itself placed. */
     private static boolean placedUnder(Node n) {
         return n.step != null && n.step.place == Step.pack(n.x, n.y - 1, n.z);
     }
@@ -260,7 +244,6 @@ public final class RouteFinder {
             int x = n.x + dx * i, z = n.z + dz * i;
             boolean open = pass(x, y, z) && pass(x, y + 1, z) && pass(x, y + 2, z);
             if (!open) {
-                // One gap and a step up: a sprint jump lands on the block.
                 if (i == 2 && rules.sprint && floor(x, y, z) && pass(x, y + 1, z) && pass(x, y + 2, z) && pass(x, y + 3, z)
                     && pass(gx, y + 3, gz) && pass(n.x, y + 3, n.z)) {
                     offer(n, x, y + 1, z, Costs.WALK * 2 + Costs.JUMP * 2 + penalty(x, y + 1, z), Step.PARKOUR, null, Step.NONE, Step.NONE, true);
@@ -292,7 +275,6 @@ public final class RouteFinder {
 
     private void vertical(Node n, boolean inWater, boolean onClimb) {
         int x = n.x, y = n.y, z = n.z;
-        // Up.
         if (onClimb && pass(x, y + 1, z) && pass(x, y + 2, z)) {
             offer(n, x, y + 1, z, Costs.LADDER_UP, Step.CLIMB_UP, null, Step.NONE, Step.NONE, false);
         } else if (inWater && rules.swim && water(x, y + 1, z)) {
@@ -304,7 +286,6 @@ public final class RouteFinder {
                 offer(n, x, y + 1, z, Costs.PLACE + Costs.JUMP * 2 + c, Step.PILLAR, breaks, Step.pack(x, y, z), Step.pack(x, y - 1, z), false);
             }
         }
-        // Down.
         if (has(x, y - 1, z, RouteWorld.CLIMB) && pass(x, y - 1, z)) {
             offer(n, x, y - 1, z, Costs.LADDER_DOWN, Step.CLIMB_DOWN, null, Step.NONE, Step.NONE, false);
         } else if (inWater && rules.swim && water(x, y - 1, z)) {
@@ -338,8 +319,6 @@ public final class RouteFinder {
         if (n.heapIndex >= 0) up(n.heapIndex);
         else push(n);
     }
-
-    // ---- binary heap on f ----
 
     private void push(Node n) {
         if (size == heap.length) heap = Arrays.copyOf(heap, size * 2);
@@ -393,7 +372,6 @@ public final class RouteFinder {
         n.heapIndex = i;
     }
 
-    /** Open-addressed long → node map. */
     private static final class NodeMap {
         private long[] keys = new long[1 << 14];
         private Node[] values = new Node[1 << 14];
@@ -436,7 +414,6 @@ public final class RouteFinder {
         }
     }
 
-    /** Open-addressed long → int map for block flags. */
     private static final class FlagCache {
         static final int MISSING = Integer.MIN_VALUE;
         private long[] keys = new long[1 << 14];

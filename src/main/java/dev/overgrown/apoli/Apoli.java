@@ -456,6 +456,7 @@ public final class Apoli {
     public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             dev.overgrown.apoli.keybind.HeldKeys.clearServer(sp.getUUID());
+            dev.overgrown.apoli.mobai.PlayerAi.forget(sp.getUUID());
             dev.overgrown.apoli.dev.DevMode.forget(sp.getUUID());
             if (dev.overgrown.apoli.power.PowerTypeRegistry.get(dev.overgrown.apoli.power.ApoliIds.ACTION_ON_KEY_SEQUENCE)
                 instanceof dev.overgrown.apoli.power.builtin.ActionOnKeySequencePower seq) {
@@ -537,6 +538,8 @@ public final class Apoli {
         dev.overgrown.apoli.entity.PlayerModelTypes.clear();
             dev.overgrown.apoli.tick.TickRates.clear();
         DelayedActionQueue.clear();
+        dev.overgrown.apoli.entity.PendingTeleports.clear();
+        dev.overgrown.apoli.mobai.PlayerAi.clear();
         if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.clear();
         dev.overgrown.apoli.rope.RopeManager.clear();
         dev.overgrown.apoli.power.builtin.ModifyPlayerSpawnHandler.clearCache();
@@ -587,6 +590,7 @@ public final class Apoli {
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
         DelayedActionQueue.tick();
+        dev.overgrown.apoli.entity.PendingTeleports.tick(event.getServer().getTickCount());
         if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.tick(event.getServer());
         CustomEffectRegistry.tick(event.getServer());
         dev.overgrown.apoli.keybind.HeldKeys.tickForced(event.getServer());
@@ -623,6 +627,7 @@ public final class Apoli {
         });
 
         dev.overgrown.apoli.power.PowerTypeUsage.endSweep();
+        dev.overgrown.apoli.mobai.PlayerAi.endTick();
         dev.overgrown.apoli.power.builtin.ModifyEnchantmentLevelHandler.endScan();
         dev.overgrown.apoli.block.GhostBlocks.tick(event.getServer());
         dev.overgrown.apoli.block.BlockGlows.tick(event.getServer());

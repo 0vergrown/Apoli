@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Holds the per-mob mob AI state; applies apoli:mob_pathing "penalties". */
 @Mixin(Mob.class)
 public abstract class MobAiMixin implements MobAiState.Holder {
     @Unique
@@ -24,6 +23,11 @@ public abstract class MobAiMixin implements MobAiState.Holder {
             apoli$state = s;
         }
         return s;
+    }
+
+    @Override
+    public MobAiState apoli$existingMobAiState() {
+        return apoli$state;
     }
 
     @ModifyReturnValue(method = "getPathfindingMalus", at = @At("RETURN"))

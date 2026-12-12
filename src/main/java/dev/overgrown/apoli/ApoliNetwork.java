@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ApoliNetwork {
 
-    private static final String PROTOCOL_VERSION = "26";
+    private static final String PROTOCOL_VERSION = "27";
 
     private ApoliNetwork() {}
 
@@ -138,6 +138,10 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.RadialMenuSelectC2S.STREAM_CODEC, ApoliNetwork::onRadialMenuSelect);
         registrar.playToServer(dev.overgrown.apoli.network.payload.JumpC2S.TYPE,
             dev.overgrown.apoli.network.payload.JumpC2S.STREAM_CODEC, ApoliNetwork::onJump);
+        registrar.playToServer(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE,
+            dev.overgrown.apoli.network.payload.ItemOnItemC2S.STREAM_CODEC, ApoliNetwork::onItemOnItem);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE,
+            dev.overgrown.apoli.network.payload.CarriedItemS2C.STREAM_CODEC, ApoliNetwork::onCarriedItem);
 
         registrar.playToClient(RopeCreateS2C.TYPE, RopeCreateS2C.STREAM_CODEC, ApoliNetwork::onRopeCreate);
         registrar.playToClient(RopeDeleteS2C.TYPE, RopeDeleteS2C.STREAM_CODEC, ApoliNetwork::onRopeDelete);
@@ -672,6 +676,23 @@ public final class ApoliNetwork {
     private static void onRadialMenuOpen(dev.overgrown.apoli.network.payload.RadialMenuOpenS2C payload,
                                          net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onRadialMenuOpen(payload));
+    }
+
+    private static void onItemOnItem(dev.overgrown.apoli.network.payload.ItemOnItemC2S payload,
+                                     net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer clicker)) return;
+            net.minecraft.world.item.ItemStack carried = dev.overgrown.apoli.power.builtin.ItemOnItemHandler
+                .creativeClick(clicker, payload.slot(), payload.primary(), payload.carried());
+            if (carried != null && clicker.connection.hasChannel(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE)) {
+                PacketDistributor.sendToPlayer(clicker, new dev.overgrown.apoli.network.payload.CarriedItemS2C(carried));
+            }
+        });
+    }
+
+    private static void onCarriedItem(dev.overgrown.apoli.network.payload.CarriedItemS2C payload,
+                                      net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onCarriedItem(payload));
     }
 
     private static void onJump(dev.overgrown.apoli.network.payload.JumpC2S payload,

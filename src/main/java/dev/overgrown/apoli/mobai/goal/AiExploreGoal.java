@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 
-/** Keeps travelling toward chunks the player hasn't been in, preferring to carry on the way they were going. */
 public final class AiExploreGoal extends PlayerTaskGoal {
     private final int distance;
     private final LongOpenHashSet visited = new LongOpenHashSet();

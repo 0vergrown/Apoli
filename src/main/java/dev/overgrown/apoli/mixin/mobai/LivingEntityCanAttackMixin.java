@@ -8,7 +8,6 @@ import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:mob_ai "never_target". */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityCanAttackMixin {
     @ModifyReturnValue(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("RETURN"))

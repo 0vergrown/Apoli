@@ -10,7 +10,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 import java.util.Optional;
 
-/** Follows the mob's owner ("target": "owner", default) or the nearest matching entity ("target": "nearest"). */
 public final class AiFollowGoal extends Goal {
     private final Mob mob;
     private final boolean owner;
@@ -42,7 +41,6 @@ public final class AiFollowGoal extends Goal {
             if (o instanceof LivingEntity l && l.isAlive() && l.level() == mob.level() && Goals.test(condition, mob, l)) return l;
             return null;
         }
-        // Looking for someone to follow needn't happen on every check.
         if (mob.getRandom().nextInt(3) != 0) return null;
         return Goals.nearest(mob, range, e -> Goals.test(condition, mob, e));
     }

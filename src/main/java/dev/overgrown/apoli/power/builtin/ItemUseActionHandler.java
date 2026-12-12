@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.action.builtin.UseSimulation;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.power.PowerLookup;
@@ -19,7 +20,8 @@ public final class ItemUseActionHandler {
 
     public static void fire(Level level, @Nullable LivingEntity user, ItemStack stack,
                             ActionOnItemUsePower.Trigger trigger, Phase phase) {
-        if (user == null || level.isClientSide()) return;
+        if (user == null || level.isClientSide() || UseSimulation.running()
+            || !PowerLookup.holdsType(user, ActionOnItemUsePower.CANONICAL)) return;
 
         ItemCtx ctx = new ItemCtx(stack, level, user);
         List<ActionOnItemUsePower.Config> hits = new ArrayList<>();

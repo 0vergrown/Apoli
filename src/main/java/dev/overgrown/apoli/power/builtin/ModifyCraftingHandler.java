@@ -11,6 +11,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.RecipeCraftingHolder;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -18,6 +21,12 @@ import org.jetbrains.annotations.Nullable;
 public final class ModifyCraftingHandler {
 
     private ModifyCraftingHandler() {}
+
+    public interface QuickCraftMark {
+        boolean apoli$consumeQuickCrafted(ItemStack stack);
+
+        void apoli$markQuickCrafted(ItemStack stack);
+    }
 
     public static ItemStack modifyResult(Player player, Level level,
                                          @Nullable ResourceLocation recipeId, ItemStack original) {
@@ -31,14 +40,31 @@ public final class ModifyCraftingHandler {
         return result[0];
     }
 
+    public static void quickCraft(Player player, Slot slot, ItemStack result) {
+        Level level = player.level();
+        if (level.isClientSide() || result.isEmpty()) return;
+        RecipeHolder<?> used = slot.container instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed() : null;
+        ResourceLocation recipeId = used == null ? null : used.id();
+        PowerLookup.forEach(player, ApoliIds.MODIFY_CRAFTING, ModifyCraftingPower.Config.class, cfg -> {
+            if (cfg.itemActionAfterCrafting().isEmpty() || !applies(cfg, recipeId, result, level, player)) return;
+            cfg.itemActionAfterCrafting().get().run(new ItemCtx(result, level, player));
+        });
+        if (slot instanceof QuickCraftMark mark) mark.apoli$markQuickCrafted(result);
+    }
+
     public static void afterCraft(Player player, ItemStack crafted, @Nullable ResourceLocation recipeId) {
+        afterCraft(player, crafted, recipeId, true);
+    }
+
+    public static void afterCraft(Player player, ItemStack crafted, @Nullable ResourceLocation recipeId,
+                                  boolean itemAction) {
         Level level = player.level();
         if (level.isClientSide()) return;
         BlockPos[] tablePos = {null};
         boolean[] resolvedPos = {false};
         PowerLookup.forEach(player, ApoliIds.MODIFY_CRAFTING, ModifyCraftingPower.Config.class, cfg -> {
             if (!applies(cfg, recipeId, crafted, level, player)) return;
-            cfg.itemActionAfterCrafting().ifPresent(a -> a.run(new ItemCtx(crafted, level, player)));
+            if (itemAction) cfg.itemActionAfterCrafting().ifPresent(a -> a.run(new ItemCtx(crafted, level, player)));
             cfg.entityAction().ifPresent(a -> a.run(new EntityCtx(player, level)));
             if (cfg.blockAction().isPresent()) {
                 if (!resolvedPos[0]) {

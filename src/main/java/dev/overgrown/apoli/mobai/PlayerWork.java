@@ -1,10 +1,12 @@
 package dev.overgrown.apoli.mobai;
 
+import dev.overgrown.apoli.action.builtin.UseSimulation;
 import dev.overgrown.apoli.mobai.route.Route;
 import dev.overgrown.apoli.mobai.route.Step;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -13,7 +15,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -27,10 +28,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
-/**
- * Block work a driven player does with their own hands, on the server: breaking with the best tool they carry (taking
- * as long as they would), placing blocks from their inventory, and opening doors and gates.
- */
 public final class PlayerWork {
     private PlayerWork() {}
 
@@ -39,7 +36,6 @@ public final class PlayerWork {
     private static final class Hands {
         BlockPos breaking;
         float progress;
-        int stage = -1;
         long touched = -1000L;
         long busy = -1000L;
         long placed = -1000L;
@@ -60,17 +56,11 @@ public final class PlayerWork {
         HANDS.clear();
     }
 
-    /** Breaking or placing something this tick or the last. */
     public static boolean busy(ServerPlayer p) {
         Hands h = HANDS.get(p.getUUID());
         return h != null && p.level().getGameTime() - h.busy <= 1;
     }
 
-    private static int crackId(ServerPlayer p) {
-        return -1 - p.getId();
-    }
-
-    /** One tick of breaking the block; DONE once it is gone. */
     public static Result breakBlock(ServerPlayer p, BlockPos pos) {
         ServerLevel level = p.serverLevel();
         BlockState state = level.getBlockState(pos);
@@ -83,38 +73,36 @@ public final class PlayerWork {
         long now = level.getGameTime();
         h.touched = now;
         h.busy = now;
+        Vec3 eye = p.getEyePosition();
+        Direction face = Direction.getNearest(eye.x - pos.getX() - 0.5D, eye.y - pos.getY() - 0.5D, eye.z - pos.getZ() - 0.5D);
         if (!pos.equals(h.breaking)) {
             stopBreaking(p, h);
-            h.breaking = pos.immutable();
-            h.progress = 0.0F;
-            h.stage = -1;
             select(p, PlayerRouteWorld.bestTool(p, state));
+            h.breaking = pos.immutable();
+            p.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face, level.getMaxBuildHeight(), 0);
+            p.swing(InteractionHand.MAIN_HAND, true);
+            if (level.getBlockState(pos) != state) {
+                h.breaking = null;
+                return Result.DONE;
+            }
         }
-        h.progress += p.getAbilities().instabuild ? 1.0F : state.getDestroyProgress(p, level, pos);
-        if (now % 4 == 0 || h.progress >= 1.0F) p.swing(InteractionHand.MAIN_HAND, true);
-        if (h.progress >= 1.0F) {
-            stopBreaking(p, h);
-            p.gameMode.destroyBlock(pos);
-            return level.getBlockState(pos) == state ? Result.FAILED : Result.DONE;
-        }
-        int stage = (int) (h.progress * 10.0F);
-        if (stage != h.stage) {
-            h.stage = stage;
-            level.destroyBlockProgress(crackId(p), pos, stage);
-        }
-        return Result.WORKING;
+        h.progress += state.getDestroyProgress(p, level, pos);
+        if (now % 4 == 0) p.swing(InteractionHand.MAIN_HAND, true);
+        if (h.progress < 1.0F) return Result.WORKING;
+        h.breaking = null;
+        h.progress = 0.0F;
+        p.gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, face, level.getMaxBuildHeight(), 0);
+        return level.getBlockState(pos) == state ? Result.FAILED : Result.DONE;
     }
 
     private static void stopBreaking(ServerPlayer p, Hands h) {
         if (h.breaking != null) {
-            p.serverLevel().destroyBlockProgress(crackId(p), h.breaking, -1);
+            p.gameMode.handleBlockBreakAction(h.breaking, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, Direction.DOWN, p.serverLevel().getMaxBuildHeight(), 0);
             h.breaking = null;
         }
         h.progress = 0.0F;
-        h.stage = -1;
     }
 
-    /** Places one of these items at {@code at}, against {@code against} (or any solid neighbour). */
     public static Result place(ServerPlayer p, BlockPos at, @Nullable BlockPos against, Predicate<ItemStack> items) {
         ServerLevel level = p.serverLevel();
         if (RouteBlocks.solid(level, at)) return Result.DONE;
@@ -123,7 +111,6 @@ public final class PlayerWork {
         long now = level.getGameTime();
         h.busy = now;
         if (now - h.placed < 4) return Result.WORKING;
-        // Wait for the player to be clear of the spot (jumping up to pillar).
         if (p.getBoundingBox().intersects(new AABB(at))) return Result.WORKING;
         int slot = find(p, items);
         if (slot < 0) return Result.FAILED;
@@ -142,17 +129,14 @@ public final class PlayerWork {
         Direction face = PlayerRouteWorld.toward(support, at);
         Vec3 hitAt = Vec3.atCenterOf(support).add(face.getStepX() * 0.5D, face.getStepY() * 0.5D, face.getStepZ() * 0.5D);
         BlockHitResult hit = new BlockHitResult(hitAt, face, support, false);
-        ItemStack stack = p.getMainHandItem();
-        InteractionResult r = stack.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
+        InteractionResult r = UseSimulation.onBlock(p, hit, true);
         h.placed = now;
         if (r.consumesAction()) {
-            p.swing(InteractionHand.MAIN_HAND, true);
             return RouteBlocks.solid(level, at) || !level.getBlockState(at).canBeReplaced() ? Result.DONE : Result.WORKING;
         }
         return Result.FAILED;
     }
 
-    /** Uses an item on the top of a block (seeds on farmland). */
     public static Result useOnTop(ServerPlayer p, BlockPos on, Predicate<ItemStack> items) {
         ServerLevel level = p.serverLevel();
         if (!p.canInteractWithBlock(on, 1.0D)) return Result.FAR;
@@ -164,16 +148,14 @@ public final class PlayerWork {
         if (slot < 0) return Result.FAILED;
         select(p, slot);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(on).add(0, 0.5D, 0), Direction.UP, on, false);
-        InteractionResult r = p.getMainHandItem().useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
+        InteractionResult r = UseSimulation.onBlock(p, hit, true);
         h.placed = now;
         if (r.consumesAction()) {
-            p.swing(InteractionHand.MAIN_HAND, true);
             return Result.DONE;
         }
         return Result.FAILED;
     }
 
-    /** Opens a shut door or gate by hand. */
     public static Result open(ServerPlayer p, BlockPos pos) {
         ServerLevel level = p.serverLevel();
         BlockState state = level.getBlockState(pos);
@@ -186,12 +168,10 @@ public final class PlayerWork {
         h.opened = now;
         Vec3 eye = p.getEyePosition();
         Direction face = Direction.getNearest(eye.x - pos.getX() - 0.5D, 0, eye.z - pos.getZ() - 0.5D);
-        state.useWithoutItem(level, p, new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false));
-        p.swing(InteractionHand.MAIN_HAND, true);
+        UseSimulation.onBlock(p, new BlockHitResult(Vec3.atCenterOf(pos), face, pos, false), false);
         return RouteBlocks.shutDoor(level.getBlockState(pos)) ? Result.WORKING : Result.DONE;
     }
 
-    /** Does whatever the current route step needs done to the world before the player can make the move. */
     static void forRoute(ServerPlayer p, PlayerNavigation.RoutePath rp, List<Item> throwaway) {
         Step s = rp.step();
         if (s == null) return;
@@ -223,7 +203,6 @@ public final class PlayerWork {
         }
     }
 
-    /** Drops a break that wasn't kept up this tick. */
     static void endTick(ServerPlayer p) {
         Hands h = HANDS.get(p.getUUID());
         if (h != null && h.breaking != null && h.touched < p.level().getGameTime()) stopBreaking(p, h);
@@ -238,7 +217,6 @@ public final class PlayerWork {
         return -1;
     }
 
-    /** Holds the item in this inventory slot: picks it on the hotbar, or swaps it into the held slot. */
     static void select(ServerPlayer p, int slot) {
         if (slot < 0) return;
         Inventory inv = p.getInventory();

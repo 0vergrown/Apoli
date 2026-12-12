@@ -25,7 +25,6 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Answers the route finder from a server level, for one player: their tools, and their apoli:mob_pathing rules. */
 final class PlayerRouteWorld implements RouteWorld {
     private final ServerLevel level;
     private final ServerPlayer player;
@@ -34,7 +33,6 @@ final class PlayerRouteWorld implements RouteWorld {
     private final Map<BlockState, Integer> stateFlags = new IdentityHashMap<>();
     private final Map<BlockState, Float> breakTimes = new IdentityHashMap<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-    /** Block positions that may be broken even though they normally wouldn't (a goal's own target). */
     long allowBreak = Long.MIN_VALUE;
 
     PlayerRouteWorld(ServerPlayer player, ResolvedPath rules, Optional<BlockCondition> neverBreak) {
@@ -118,7 +116,6 @@ final class PlayerRouteWorld implements RouteWorld {
         return BlockPos.asLong(x, y, z);
     }
 
-    /** Ticks to break a block of this hardness with the best tool the player carries; negative when unbreakable. */
     static float ticksToBreak(ServerPlayer player, BlockState state, float hardness) {
         if (hardness < 0.0F) return -1.0F;
         if (hardness == 0.0F || player.getAbilities().instabuild) return 1.0F;
@@ -135,7 +132,6 @@ final class PlayerRouteWorld implements RouteWorld {
         return (float) Math.ceil(1.0F / best);
     }
 
-    /** The inventory slot (0-35) holding the best tool for this block, or -1 when bare hands are as good. */
     static int bestTool(ServerPlayer player, BlockState state) {
         var inv = player.getInventory();
         int best = -1;

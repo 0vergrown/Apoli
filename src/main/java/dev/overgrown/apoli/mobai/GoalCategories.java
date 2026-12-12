@@ -14,17 +14,55 @@ import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * The "remove" categories of apoli:mob_ai. A value containing '.' or '$' is a goal class name instead.
- * Class names written for 1.20.1 Fabric (yarn or intermediary) are translated to their 1.21.1 Mojang names.
- */
 final class GoalCategories {
     private GoalCategories() {}
 
-    static boolean isClassName(String s) {
+    static final class Matcher {
+        private static final String[] NONE = new String[0];
+
+        private final String category;
+        private final String[] names;
+        private final String[] suffixes;
+
+        private Matcher(String category, String[] names, String[] suffixes) {
+            this.category = category;
+            this.names = names;
+            this.suffixes = suffixes;
+        }
+
+        static Matcher of(String entry) {
+            if (!isClassName(entry)) return new Matcher(entry.toLowerCase(Locale.ROOT), NONE, NONE);
+            String[] group = ALIASES.get(simple(entry));
+            if (group == null) return new Matcher(null, new String[]{entry}, new String[]{"." + entry, "$" + entry});
+            String[] suffixes = new String[group.length * 2];
+            for (int i = 0; i < group.length; i++) {
+                suffixes[i * 2] = "." + group[i];
+                suffixes[i * 2 + 1] = "$" + group[i];
+            }
+            return new Matcher(null, new String[]{entry}, suffixes);
+        }
+
+        boolean goal(Goal goal) {
+            return category == null ? byClass(goal) : matchesGoal(category, goal);
+        }
+
+        boolean target(Goal goal) {
+            return category == null ? byClass(goal) : matchesTarget(category, goal);
+        }
+
+        private boolean byClass(Goal goal) {
+            String name = goal.getClass().getName();
+            for (String n : names) if (name.equals(n)) return true;
+            for (String s : suffixes) if (name.endsWith(s)) return true;
+            return false;
+        }
+    }
+
+    private static boolean isClassName(String s) {
         return s.indexOf('.') >= 0 || s.indexOf('$') >= 0;
     }
 
@@ -35,8 +73,7 @@ final class GoalCategories {
     }
 
     static boolean matchesGoal(String category, Goal goal) {
-        if (isClassName(category)) return matchesClass(category, goal);
-        return switch (category.toLowerCase(Locale.ROOT)) {
+        return switch (category) {
             case "all", "goals" -> true;
             case "wander" -> goal instanceof RandomStrollGoal || named(goal, "Wander", "Stroll");
             case "look_around" -> goal instanceof RandomLookAroundGoal || named(goal, "LookAround", "RandomLook");
@@ -53,20 +90,11 @@ final class GoalCategories {
     }
 
     static boolean matchesTarget(String category, Goal goal) {
-        if (isClassName(category)) return matchesClass(category, goal);
-        return switch (category.toLowerCase(Locale.ROOT)) {
+        return switch (category) {
             case "all", "targets" -> true;
             case "revenge" -> goal instanceof HurtByTargetGoal || named(goal, "Revenge", "HurtBy");
             default -> false;
         };
-    }
-
-    private static boolean matchesClass(String className, Goal goal) {
-        String name = goal.getClass().getName();
-        if (name.equals(className) || name.endsWith("." + className) || name.endsWith("$" + className)) return true;
-        String mapped = LEGACY_NAMES.get(simple(className));
-        if (mapped == null) return false;
-        return name.equals(mapped) || name.endsWith("." + mapped) || name.endsWith("$" + mapped);
     }
 
     private static String simple(String className) {
@@ -74,29 +102,34 @@ final class GoalCategories {
         return i >= 0 ? className.substring(i + 1) : className;
     }
 
-    /** 1.20.1 Fabric goal class names (yarn simple name and intermediary) → 1.21.1 Mojang simple name. */
-    private static final Map<String, String> LEGACY_NAMES = Map.ofEntries(
-        Map.entry("WanderAroundGoal", "RandomStrollGoal"), Map.entry("class_1379", "RandomStrollGoal"),
-        Map.entry("WanderAroundFarGoal", "WaterAvoidingRandomStrollGoal"), Map.entry("class_1394", "WaterAvoidingRandomStrollGoal"),
-        Map.entry("LookAroundGoal", "RandomLookAroundGoal"), Map.entry("class_1376", "RandomLookAroundGoal"),
-        Map.entry("LookAtEntityGoal", "LookAtPlayerGoal"), Map.entry("class_1361", "LookAtPlayerGoal"),
-        Map.entry("MeleeAttackGoal", "MeleeAttackGoal"), Map.entry("class_1366", "MeleeAttackGoal"),
-        Map.entry("BowAttackGoal", "RangedBowAttackGoal"), Map.entry("class_1380", "RangedBowAttackGoal"),
-        Map.entry("CrossbowAttackGoal", "RangedCrossbowAttackGoal"), Map.entry("class_1383", "RangedCrossbowAttackGoal"),
-        Map.entry("ProjectileAttackGoal", "RangedAttackGoal"), Map.entry("class_1381", "RangedAttackGoal"),
-        Map.entry("FollowOwnerGoal", "FollowOwnerGoal"), Map.entry("class_1350", "FollowOwnerGoal"),
-        Map.entry("EscapeDangerGoal", "PanicGoal"), Map.entry("class_1374", "PanicGoal"),
-        Map.entry("FleeEntityGoal", "AvoidEntityGoal"), Map.entry("class_1338", "AvoidEntityGoal"),
-        Map.entry("SwimGoal", "FloatGoal"), Map.entry("class_1347", "FloatGoal"),
-        Map.entry("RevengeGoal", "HurtByTargetGoal"), Map.entry("class_1399", "HurtByTargetGoal"),
-        Map.entry("ActiveTargetGoal", "NearestAttackableTargetGoal"), Map.entry("class_1400", "NearestAttackableTargetGoal"),
-        Map.entry("TrackOwnerAttackerGoal", "OwnerHurtByTargetGoal"), Map.entry("class_1403", "OwnerHurtByTargetGoal"),
-        Map.entry("AttackWithOwnerGoal", "OwnerHurtTargetGoal"), Map.entry("class_1406", "OwnerHurtTargetGoal"),
-        Map.entry("SitGoal", "SitWhenOrderedToGoal"), Map.entry("class_1386", "SitWhenOrderedToGoal"),
-        Map.entry("TemptGoal", "TemptGoal"), Map.entry("class_1391", "TemptGoal"),
-        Map.entry("AnimalMateGoal", "BreedGoal"), Map.entry("class_1341", "BreedGoal"),
-        Map.entry("FollowParentGoal", "FollowParentGoal"), Map.entry("class_1353", "FollowParentGoal"),
-        Map.entry("PounceAtTargetGoal", "LeapAtTargetGoal"), Map.entry("class_1359", "LeapAtTargetGoal"),
-        Map.entry("ZombieAttackGoal", "ZombieAttackGoal"), Map.entry("class_1396", "ZombieAttackGoal")
-    );
+    private static final String[][] GROUPS = {
+        {"RandomStrollGoal", "WanderAroundGoal", "class_1379"},
+        {"WaterAvoidingRandomStrollGoal", "WanderAroundFarGoal", "class_1394"},
+        {"RandomLookAroundGoal", "LookAroundGoal", "class_1376"},
+        {"LookAtPlayerGoal", "LookAtEntityGoal", "class_1361"},
+        {"MeleeAttackGoal", "class_1366"},
+        {"RangedBowAttackGoal", "BowAttackGoal", "class_1380"},
+        {"RangedCrossbowAttackGoal", "CrossbowAttackGoal", "class_1383"},
+        {"RangedAttackGoal", "ProjectileAttackGoal", "class_1381"},
+        {"FollowOwnerGoal", "class_1350"},
+        {"PanicGoal", "EscapeDangerGoal", "class_1374"},
+        {"AvoidEntityGoal", "FleeEntityGoal", "class_1338"},
+        {"FloatGoal", "SwimGoal", "class_1347"},
+        {"HurtByTargetGoal", "RevengeGoal", "class_1399"},
+        {"NearestAttackableTargetGoal", "ActiveTargetGoal", "class_1400"},
+        {"OwnerHurtByTargetGoal", "TrackOwnerAttackerGoal", "class_1403"},
+        {"OwnerHurtTargetGoal", "AttackWithOwnerGoal", "class_1406"},
+        {"SitWhenOrderedToGoal", "SitGoal", "class_1386"},
+        {"TemptGoal", "class_1391"},
+        {"BreedGoal", "AnimalMateGoal", "class_1341"},
+        {"FollowParentGoal", "class_1353"},
+        {"LeapAtTargetGoal", "PounceAtTargetGoal", "class_1359"},
+        {"ZombieAttackGoal", "class_1396"}
+    };
+    private static final Map<String, String[]> ALIASES = aliases();
+    private static Map<String, String[]> aliases() {
+        Map<String, String[]> map = new HashMap<>();
+        for (String[] group : GROUPS) for (String name : group) map.put(name, group);
+        return Map.copyOf(map);
+    }
 }

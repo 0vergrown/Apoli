@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.overgrown.apoli.client.render.DepthWritingRenderTypes;
 import dev.overgrown.apoli.client.render.GhostArmState;
 import dev.overgrown.apoli.client.render.ModelColorState;
 import net.neoforged.api.distmarker.Dist;
@@ -26,7 +27,12 @@ public abstract class PlayerRendererGhostArmMixin {
     private RenderType apoli$translucentArmType(ResourceLocation texture, Operation<RenderType> original,
                                                 @Local(argsOnly = true, ordinal = 0) ModelPart arm) {
         if (GhostArmState.isActive()) return RenderType.entityTranslucent(texture);
-        if (ModelColorState.alphaFor(arm) < 0.999F) return RenderType.entityTranslucentCull(texture);
+        if (ModelColorState.alphaFor(arm) < 0.999F) {
+            float[] color = ModelColorState.colorFor(arm);
+            return color != null && color[4] >= 1F
+                ? DepthWritingRenderTypes.whitened(texture, false)
+                : RenderType.entityTranslucentCull(texture);
+        }
         return original.call(texture);
     }
 

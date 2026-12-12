@@ -115,6 +115,45 @@ public final class ApoliClient {
                 entity == Minecraft.getInstance().player && KeyPressWatcher.isLocalHeld(key, grace));
             KeyPressWatcher.setSender(keys -> PacketDistributor.sendToServer(new KeyHeldC2S(keys)));
             KeyReleases.setSender(power -> PacketDistributor.sendToServer(new dev.overgrown.apoli.network.payload.PowerReleaseC2S(power)));
+            dev.overgrown.apoli.data.expr.ScreenMetrics.setSource(new dev.overgrown.apoli.data.expr.ScreenMetrics.Source() {
+                @Override
+                public boolean available() {
+                    return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+                }
+
+                @Override
+                public double guiScale() {
+                    return Minecraft.getInstance().getWindow().getGuiScale();
+                }
+
+                @Override
+                public double guiWidth() {
+                    return Minecraft.getInstance().getWindow().getGuiScaledWidth();
+                }
+
+                @Override
+                public double guiHeight() {
+                    return Minecraft.getInstance().getWindow().getGuiScaledHeight();
+                }
+
+                @Override
+                public double windowWidth() {
+                    return Minecraft.getInstance().getWindow().getWidth();
+                }
+
+                @Override
+                public double windowHeight() {
+                    return Minecraft.getInstance().getWindow().getHeight();
+                }
+            });
+            dev.overgrown.apoli.power.builtin.ItemOnItemHandler.setCreativeRelay((player, slot, carried, primary) -> {
+                net.minecraft.client.multiplayer.ClientPacketListener connection = Minecraft.getInstance().getConnection();
+                if (connection == null || !connection.hasChannel(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE)) return false;
+                net.minecraft.world.inventory.InventoryMenu menu = player.inventoryMenu;
+                if (slot.index < 0 || slot.index >= menu.slots.size() || menu.slots.get(slot.index) != slot) return false;
+                PacketDistributor.sendToServer(new dev.overgrown.apoli.network.payload.ItemOnItemC2S(slot.index, primary, carried.copy()));
+                return true;
+            });
             dev.overgrown.apoli.client.disguise.ClientDisguiseManager.install();
             if (dev.overgrown.apoli.compat.ModCompat.LAMBDYNLIGHTS) {
                 dev.overgrown.apoli.compat.lambdynlights.LambDynamicLightsCompat.init();

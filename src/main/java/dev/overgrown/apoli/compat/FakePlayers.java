@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.compat;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,6 +15,10 @@ public final class FakePlayers {
 
     public static boolean isBot(@Nullable Entity entity) {
         return entity instanceof FakePlayer || isCarpetBot(entity);
+    }
+
+    public static ServerPlayer standIn(ServerLevel level) {
+        return FakePlayerFactory.getMinecraft(level);
     }
 
     public static boolean isCarpetBot(@Nullable Entity entity) {

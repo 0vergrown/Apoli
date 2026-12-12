@@ -14,10 +14,25 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ResultSlot.class)
-public abstract class ResultSlotCraftMixin {
+public abstract class ResultSlotCraftMixin implements ModifyCraftingHandler.QuickCraftMark {
 
     @Unique
     private ItemStack apoli$quickCrafted = ItemStack.EMPTY;
+
+    @Unique
+    private ItemStack apoli$quickMoved = ItemStack.EMPTY;
+
+    @Override
+    public void apoli$markQuickCrafted(ItemStack stack) {
+        apoli$quickMoved = stack;
+    }
+
+    @Override
+    public boolean apoli$consumeQuickCrafted(ItemStack stack) {
+        boolean marked = !stack.isEmpty() && stack == apoli$quickMoved;
+        apoli$quickMoved = ItemStack.EMPTY;
+        return marked;
+    }
 
     @Inject(method = "onQuickCraft(Lnet/minecraft/world/item/ItemStack;I)V", at = @At("HEAD"))
     private void apoli$rememberQuickCraft(ItemStack stack, int amount, CallbackInfo ci) {
@@ -29,8 +44,9 @@ public abstract class ResultSlotCraftMixin {
         Slot self = (Slot) (Object) this;
         ItemStack quick = apoli$quickCrafted;
         apoli$quickCrafted = ItemStack.EMPTY;
+        boolean moved = apoli$consumeQuickCrafted(stack) || stack.isEmpty();
         ItemStack crafted = stack.isEmpty() ? quick : stack;
         RecipeHolder<?> used = self.container instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed() : null;
-        ModifyCraftingHandler.afterCraft(player, crafted, used == null ? null : used.id());
+        ModifyCraftingHandler.afterCraft(player, crafted, used == null ? null : used.id(), !moved);
     }
 }

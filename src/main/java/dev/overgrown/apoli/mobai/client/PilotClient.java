@@ -20,11 +20,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * apoli:mob_ai driving in the player's own game. The server sends a route to steer along, or the keys to hold when
- * there is none; the player's input is swapped for one that takes its keys from those, the camera is aimed every frame,
- * and the player's own mouse and action keys are ignored meanwhile.
- */
 public final class PilotClient {
     private PilotClient() {}
 
@@ -36,7 +31,6 @@ public final class PilotClient {
     private static PilotInput input;
     private static long lastFrame;
     private static boolean turning;
-    /** Camera easing: quick for moves that need an exact facing, gentler otherwise. */
     private static final double AIM_RATE = 15.0D, EXACT_RATE = 40.0D;
 
     public static void init() {
@@ -65,22 +59,18 @@ public final class PilotClient {
         }
     }
 
-    /** Driven by apoli:mob_ai: the keys and camera are this class's. */
     public static boolean driven() {
         return drive != null && drive.driven();
     }
 
-    /** Steering along a route now, rather than holding the keys sent. */
     public static boolean steering() {
         return route >= 0 && driven() && drive.route() == route;
     }
 
-    /** The player's own mouse doesn't turn them while driven. */
     public static boolean blocksTurn(Entity entity) {
         return !turning && driven() && entity == Minecraft.getInstance().player;
     }
 
-    /** The player's own keys for moving and using things are ignored while driven; chat, menus and the rest stay. */
     public static boolean blocks(KeyMapping key) {
         if (!driven()) return false;
         Options o = Minecraft.getInstance().options;
@@ -103,7 +93,6 @@ public final class PilotClient {
         saved = null;
     }
 
-    /** Lets go of whatever the player was holding when the driving began. */
     private static void letGo() {
         Options o = Minecraft.getInstance().options;
         if (o == null) return;
@@ -135,14 +124,12 @@ public final class PilotClient {
         }
     }
 
-    /** One tick of steering, for {@link PilotInput}. */
     static Steer.Out steer(LocalPlayer player) {
         out = STEER.tick(new View(player));
         sprint(player, out.sprint);
         return out;
     }
 
-    /** The keys the server sent, for {@link PilotInput} when there is no route; 0 when not driven. */
     static int keys(LocalPlayer player) {
         PilotNetwork.DrivePayload d = drive;
         int keys = d == null || !d.driven() ? 0 : d.keys();
@@ -189,7 +176,6 @@ public final class PilotClient {
             yaw = o.yaw;
             pitch = o.pitch;
         } else if (!steering()) {
-            // Holding keys: face where the server turned the player.
             yaw = d.yaw();
             pitch = d.pitch();
         } else {

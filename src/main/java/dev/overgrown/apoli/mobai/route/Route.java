@@ -2,7 +2,6 @@ package dev.overgrown.apoli.mobai.route;
 
 import java.util.List;
 
-/** A found route: the feet it starts from, its steps, and whether it reaches the goal or only gets closer. */
 public final class Route {
     public final int sx, sy, sz;
     public final List<Step> steps;
@@ -20,7 +19,6 @@ public final class Route {
         return steps.size();
     }
 
-    /** Where the feet are before step {@code i}. */
     public int fromX(int i) {
         return i == 0 ? sx : steps.get(i - 1).x;
     }
@@ -33,10 +31,6 @@ public final class Route {
         return i == 0 ? sz : steps.get(i - 1).z;
     }
 
-    /**
-     * Which step the player is on, given where their feet are: the next one after any step whose end they stand on
-     * (looking a few ahead, for skipped corners, and back, for knock-backs), or {@code current} when none matches.
-     */
     public int locate(int current, int fx, int fy, int fz, boolean footing) {
         int n = steps.size();
         for (int i = Math.max(0, current - 4); i < Math.min(n, current + 5); i++) {
@@ -49,7 +43,6 @@ public final class Route {
         return current;
     }
 
-    /** Squared distance from the feet to the nearest point on the route (start and step ends), in blocks. */
     public double distanceSq(double x, double y, double z) {
         double best = sq(x - sx - 0.5D, y - sy, z - sz - 0.5D);
         for (Step s : steps) best = Math.min(best, sq(x - s.x - 0.5D, y - s.y, z - s.z - 0.5D));

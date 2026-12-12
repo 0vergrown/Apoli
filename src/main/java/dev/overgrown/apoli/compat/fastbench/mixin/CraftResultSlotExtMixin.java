@@ -19,10 +19,11 @@ public abstract class CraftResultSlotExtMixin {
 
     @Inject(method = "onTake", at = @At("HEAD"))
     private void apoli$afterCraft(Player player, ItemStack stack, CallbackInfo ci) {
-        if (player.level().isClientSide() || !PowerLookup.holdsType(player, ApoliIds.MODIFY_CRAFTING)) return;
         Slot self = (Slot) (Object) this;
+        boolean marked = self instanceof ModifyCraftingHandler.QuickCraftMark mark && mark.apoli$consumeQuickCrafted(stack);
+        if (player.level().isClientSide() || !PowerLookup.holdsType(player, ApoliIds.MODIFY_CRAFTING)) return;
         RecipeHolder<?> used = self.container instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed() : null;
         ItemStack crafted = stack.isEmpty() ? self.container.getItem(0).copy() : stack;
-        ModifyCraftingHandler.afterCraft(player, crafted, used == null ? null : used.id());
+        ModifyCraftingHandler.afterCraft(player, crafted, used == null ? null : used.id(), !marked && !stack.isEmpty());
     }
 }

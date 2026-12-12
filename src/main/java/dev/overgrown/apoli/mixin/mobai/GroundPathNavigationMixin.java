@@ -9,7 +9,6 @@ import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** apoli:mob_pathing "airborne_pathing": keep following the path while off the ground. */
 @Mixin(GroundPathNavigation.class)
 public abstract class GroundPathNavigationMixin extends PathNavigation {
     protected GroundPathNavigationMixin(Mob mob, Level level) {

@@ -12,7 +12,7 @@ import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
-import dev.overgrown.apoli.power.PowerTypeGate;
+import dev.overgrown.apoli.power.PowerTypeUsage;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -28,15 +28,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * apoli:mob_pathing: changes how the holding mob pathfinds — jump/drop heights, mid-air path
- * following, block rules (walkable / blocked / avoid) and per-node-type penalties.
- */
 public final class MobPathingPower extends PowerType<MobPathingPower.Config> {
     public static final ResourceLocation ID = Apoli.id("mob_pathing");
-    private static final PowerTypeGate GATE = new PowerTypeGate(ID);
+    private static final PowerTypeUsage.Handle HELD = PowerTypeUsage.handle(ID);
 
-    /** Node names as (1.20.1) spelled them. Every 1.21.1 PathType name is accepted too. */
     private static final String[] NODE_NAMES = {
         "blocked", "open", "walkable", "walkable_door", "trapdoor", "powder_snow", "danger_powder_snow", "fence",
         "lava", "water", "water_border", "rail", "unpassable_rail", "danger_fire", "damage_fire", "danger_other",
@@ -81,7 +76,6 @@ public final class MobPathingPower extends PowerType<MobPathingPower.Config> {
         }
     }
 
-    /** Blocks a player places to bridge and pillar when no list is given. */
     public static final List<Item> DEFAULT_THROWAWAY = List.of(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK, Items.COBBLED_DEEPSLATE, Items.STONE);
 
     @Override
@@ -112,21 +106,22 @@ public final class MobPathingPower extends PowerType<MobPathingPower.Config> {
         if (cfg.repathInterval() <= 0) return;
         Mob mob = holder.rawOwner() instanceof net.minecraft.server.level.ServerPlayer player ? PlayerAi.existing(player) : holder.rawOwner() instanceof Mob m ? m : null;
         if (mob == null || mob.level().isClientSide()) return;
-        if (mob.tickCount % cfg.repathInterval() != 0 || !MobAiPower.conditionHolds(powerId, mob)) return;
+        if (mob.tickCount % cfg.repathInterval() != 0 || !MobAiPower.conditionHolds(powerId, holder.rawOwner())) return;
         PathNavigation nav = mob.getNavigation();
         if (!nav.isDone() && nav instanceof Repathable r) r.apoli$repath();
     }
 
-    /** The holding mob's active apoli:mob_pathing config, cached per tick and power generation; null when none. */
     public static Config config(Mob mob) {
-        if (mob == null || !GATE.inUse() || mob.level().isClientSide()) return null;
+        if (mob == null || !HELD.isHeld() || mob.level().isClientSide()) return null;
+        Entity holder = MobAiPower.holder(mob);
+        if (!PowerLookup.holdsType(holder, ID)) return null;
         MobAiState state = ((MobAiState.Holder) mob).apoli$mobAiState();
         long stamp = stamp(mob);
         if (state.pathStamp != stamp) {
             state.pathStamp = stamp;
             Config found = null;
             try {
-                found = PowerLookup.firstActive(MobAiPower.holder(mob), ID, Config.class);
+                found = PowerLookup.firstActive(holder, ID, Config.class);
             } catch (RuntimeException ignored) {
             }
             state.path = found;

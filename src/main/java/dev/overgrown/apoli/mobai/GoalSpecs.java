@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.mobai.goal.AiCollectGoal;
 import dev.overgrown.apoli.mobai.goal.AiCustomGoal;
+import dev.overgrown.apoli.mobai.goal.AiDefendGoal;
 import dev.overgrown.apoli.mobai.goal.AiExploreGoal;
 import dev.overgrown.apoli.mobai.goal.AiFarmGoal;
 import dev.overgrown.apoli.mobai.goal.AiFleeGoal;
@@ -40,7 +41,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** The goal specs apoli:mob_ai accepts under "goals" and "targets". Types are apoli:<name>; the apoli: prefix is optional. */
 public final class GoalSpecs {
     private GoalSpecs() {}
 
@@ -75,7 +75,6 @@ public final class GoalSpecs {
 
     private static String key(String type) {
         String s = type.toLowerCase(Locale.ROOT);
-        // aea: is what AEA packs use for the same goals.
         if (s.startsWith("apoli:")) return s.substring(6);
         return s.startsWith("aea:") ? s.substring(4) : s;
     }
@@ -207,7 +206,6 @@ public final class GoalSpecs {
 
         @Override public String type() { return "apoli:custom"; }
 
-        /** Custom goals gate themselves through start_condition; the shared "condition" field does not apply. */
         @Override public Optional<EntityCondition> condition() { return Optional.empty(); }
 
         @Override
@@ -280,7 +278,29 @@ public final class GoalSpecs {
         }
     }
 
-    // ---- player-only goals: null on a mob, which skips them ----
+    public record Defend(int priority, String protect, Optional<BiEntityCondition> protectCondition, double range,
+                         boolean attackers, boolean attacked, int interval, Optional<BiEntityCondition> bientityCondition,
+                         Optional<EntityCondition> condition) implements Spec {
+        static final MapCodec<Defend> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            Codec.INT.optionalFieldOf("priority", 1).forGetter(Defend::priority),
+            Codec.STRING.optionalFieldOf("protect", "owner").forGetter(Defend::protect),
+            opt("protect_condition", BiEntityCondition.CODEC).forGetter(Defend::protectCondition),
+            Codec.DOUBLE.optionalFieldOf("range", 16.0D).forGetter(Defend::range),
+            Codec.BOOL.optionalFieldOf("attackers", true).forGetter(Defend::attackers),
+            Codec.BOOL.optionalFieldOf("attacked", true).forGetter(Defend::attacked),
+            Codec.INT.optionalFieldOf("interval", 10).forGetter(Defend::interval),
+            opt("bientity_condition", BiEntityCondition.CODEC).forGetter(Defend::bientityCondition),
+            opt("condition", EntityCondition.CODEC).forGetter(Defend::condition)
+        ).apply(i, Defend::new));
+
+        @Override public String type() { return "apoli:defend"; }
+
+        @Override
+        public Goal build(Mob mob) {
+            boolean owner = !"nearest".equalsIgnoreCase(protect);
+            return new AiDefendGoal(mob, owner, protectCondition, range, attackers, attacked, interval, bientityCondition);
+        }
+    }
 
     public record Goto(int priority, double x, double y, double z, double range, double speed, Optional<EntityCondition> condition) implements Spec {
         static final MapCodec<Goto> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -403,7 +423,7 @@ public final class GoalSpecs {
         Map.entry("explore", Explore.CODEC), Map.entry("tunnel", Tunnel.CODEC));
 
     private static final Map<String, MapCodec<? extends Spec>> TARGETS = Map.of(
-        "target", Target.CODEC, "retaliate", Retaliate.CODEC);
+        "target", Target.CODEC, "retaliate", Retaliate.CODEC, "defend", Defend.CODEC);
 
     private static Codec<Spec> dispatch(Map<String, MapCodec<? extends Spec>> types, String label) {
         Codec<String> typeCodec = Codec.STRING.comapFlatMap(

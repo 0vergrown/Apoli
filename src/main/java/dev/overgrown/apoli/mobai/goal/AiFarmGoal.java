@@ -20,11 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-/**
- * Harvests grown crops (wheat, carrots, potatoes, beetroots, nether wart, pumpkins and melons off their stems, sugar cane
- * above the bottom block), replants what it harvests, plants empty farmland and soul sand from the player's seeds, and
- * picks up the harvest.
- */
 public final class AiFarmGoal extends AiMineGoal {
     private final boolean replant;
 
@@ -64,7 +59,6 @@ public final class AiFarmGoal extends AiMineGoal {
             }
             return false;
         }
-        // Soil: worth planting when nothing grows on it and there are seeds for it.
         return level.getBlockState(pos.above()).isAir() && has(seedsFor(state));
     }
 
