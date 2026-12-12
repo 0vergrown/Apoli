@@ -177,7 +177,10 @@
     "trade.AbstractVillagerTradesMixin",
     "trade.VillagerTradesMixin",
     "power.AnvilMenuRepairMixin",
-    "power.ServerLevelLevelEventMixin"
+    "power.ServerLevelLevelEventMixin",
+    "packassets.FileResourcesSupplierAccessor",
+    "packassets.PackAccessor",
+    "packassets.PathResourcesSupplierAccessor"
   ],
   "client": [
     "retexture.RenderSystemRetextureMixin",
