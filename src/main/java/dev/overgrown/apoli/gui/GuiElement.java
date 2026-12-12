@@ -19,11 +19,13 @@ import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.ItemStackData;
 import dev.overgrown.apoli.data.Nbt;
 import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -313,8 +315,9 @@ public sealed interface GuiElement
             return text.length() <= maxLength && (filter.isEmpty() || filter.get().matcher(text).matches());
         }
 
-        public String start() {
-            return startText.length() > maxLength ? startText.substring(0, maxLength) : startText;
+        public String start(@Nullable Entity owner) {
+            String text = owner == null ? startText : StrFill.text(startText, owner);
+            return text.length() > maxLength ? text.substring(0, maxLength) : text;
         }
 
         public String storageKey(int ordinal) {

@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.world.entity.Entity;
 
 import java.util.ArrayList;
@@ -33,9 +34,10 @@ public final class HasCommandTagCondition implements ConditionType<EntityCtx, Ha
         Entity entity = ctx.raw();
         if (entity == null) return false;
         Set<String> tags = entity.getTags();
-        if (cfg.commandTags.isEmpty()) return !tags.isEmpty();
-        for (int i = 0; i < cfg.commandTags.size(); i++) {
-            if (tags.contains(cfg.commandTags.get(i))) return true;
+        List<String> wanted = StrFill.texts(cfg.commandTags, entity);
+        if (wanted.isEmpty()) return !tags.isEmpty();
+        for (int i = 0; i < wanted.size(); i++) {
+            if (tags.contains(wanted.get(i))) return true;
         }
         return false;
     }

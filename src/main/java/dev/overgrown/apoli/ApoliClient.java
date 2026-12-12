@@ -293,6 +293,11 @@ public final class ApoliClient implements ClientModInitializer {
             mc.execute(() -> dev.overgrown.apoli.client.gui.GuiNet.applyState(payload));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.strings.GuiStringsPayload.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.strings.GuiStringsPayload payload = dev.overgrown.apoli.strings.GuiStringsPayload.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.strings.client.ClientGuiStrings.receive(payload));
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ForceKeyS2C.CHANNEL, (mc, handler, buf, sender) -> {
             dev.overgrown.apoli.network.payload.ForceKeyS2C payload = dev.overgrown.apoli.network.payload.ForceKeyS2C.read(buf);
             mc.execute(() -> dev.overgrown.apoli.client.ForcedKeys.force(payload.key(), payload.duration(), payload.release()));
@@ -381,6 +386,7 @@ public final class ApoliClient implements ClientModInitializer {
         dev.overgrown.apoli.packassets.client.ClientPackTextures.init();
         dev.overgrown.apoli.packassets.client.ClientPackAssets.init();
         dev.overgrown.apoli.client.retexture.RetextureClient.init();
+        dev.overgrown.apoli.strings.client.ClientGuiStrings.registerEvents();
 
         if (dev.overgrown.apoli.compat.ModCompat.LAMBDYNLIGHTS) {
             dev.overgrown.apoli.compat.lambdynlights.LambDynamicLightsCompat.init();
