@@ -10,6 +10,7 @@ import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.power.PowerTypeGate;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -93,7 +94,7 @@ public final class PreventSpawnPointPower extends PowerType<PreventSpawnPointPow
         }
         if (config == null) return false;
         boolean same = pos.equals(player.getRespawnPosition()) && dimension.equals(player.getRespawnDimension());
-        if (!same) config.message().ifPresent(message -> player.server.tell(new TickTask(player.server.getTickCount(),
+        if (!same) StrFill.component(config.message(), player).ifPresent(message -> player.server.tell(new TickTask(player.server.getTickCount(),
             () -> player.displayClientMessage(message, true))));
         return true;
     }

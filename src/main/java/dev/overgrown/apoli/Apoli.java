@@ -85,6 +85,7 @@ public final class Apoli implements ModInitializer {
         ConditionTypes.bootstrap();
         ActionTypes.bootstrap();
         PowerTypes.bootstrap();
+        dev.overgrown.apoli.strings.StringTypes.register();
         if (!dev.overgrown.apoli.compat.ModCompat.BIRDSONG) {
             dev.overgrown.apoli.compat.birdsong.BirdsongPlaceholders.register();
         }
@@ -270,6 +271,7 @@ public final class Apoli implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Apoli::onServerTick);
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
+        dev.overgrown.apoli.strings.StringHooks.register();
 
         EntityElytraEvents.CUSTOM.register((entity, tickElytra) ->
             PowerLookup.hasActive(entity, dev.overgrown.apoli.power.ApoliIds.ELYTRA_FLIGHT));

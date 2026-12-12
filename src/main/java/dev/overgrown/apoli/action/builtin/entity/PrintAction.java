@@ -8,6 +8,7 @@ import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -46,7 +47,7 @@ public final class PrintAction implements ActionType<EntityCtx, PrintAction.Cfg>
         boolean toLog = cfg.logger.isInfoEnabled();
         if (viewer == null && !toLog) return;
 
-        Component text = cfg.text.orElse(null);
+        Component text = StrFill.component(cfg.text.orElse(null), entity);
         String number = cfg.number.isPresent() ? format(cfg.number.get().eval(entity)) : null;
 
         if (toLog) {

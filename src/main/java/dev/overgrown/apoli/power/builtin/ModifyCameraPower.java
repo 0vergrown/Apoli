@@ -13,6 +13,7 @@ import dev.overgrown.apoli.data.CameraLook;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.Space;
 import dev.overgrown.apoli.power.PowerType;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.resources.ResourceLocation;
@@ -134,7 +135,9 @@ public final class ModifyCameraPower extends PowerType<ModifyCameraPower.Config>
         return best;
     }
 
-    private static @Nullable Entity firstSelected(ServerPlayer player, String selector) {
+    private static @Nullable Entity firstSelected(ServerPlayer player, String raw) {
+        String selector = StrFill.text(raw, player);
+        if (selector != raw && SELECTORS.size() > 256) SELECTORS.clear();
         Optional<EntitySelector> parsed = SELECTORS.computeIfAbsent(selector, ModifyCameraPower::parse);
         if (parsed.isEmpty()) return null;
         try {
