@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.entity.SavedLocations;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.world.entity.Entity;
 
 import java.util.Optional;
@@ -26,8 +27,9 @@ public final class HasLocationCondition implements ConditionType<EntityCtx, HasL
         if (entity == null || entity.level().isClientSide()) return false;
         SavedLocations locations = SavedLocations.of(entity);
         if (locations == null) return false;
-        return cfg.id.isPresent()
-            ? locations.has(entity.getUUID(), cfg.id.get())
+        Optional<String> id = StrFill.text(cfg.id, entity);
+        return id.isPresent()
+            ? locations.has(entity.getUUID(), id.get())
             : !locations.ids(entity.getUUID()).isEmpty();
     }
 }

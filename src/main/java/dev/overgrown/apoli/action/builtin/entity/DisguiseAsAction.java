@@ -11,6 +11,7 @@ import dev.overgrown.apoli.data.Nbt;
 import dev.overgrown.apoli.entity.disguise.DisguiseData;
 import dev.overgrown.apoli.entity.disguise.DisguiseManager;
 import dev.overgrown.apoli.codec.IdCodecs;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
@@ -55,15 +56,16 @@ public final class DisguiseAsAction implements ActionType<EntityCtx, DisguiseAsA
         cfg.beforeAction.ifPresent(a -> a.run(ctx));
 
         Optional<String> noName = cfg.changeName ? Optional.empty() : Optional.of("");
-        Optional<DisguiseData> data = cfg.playerName.isPresent() || cfg.playerUuid.isPresent()
-            ? resolvePlayer(cfg, ctx.level().getServer())
+        Optional<String> playerName = StrFill.text(cfg.playerName, actor);
+        Optional<DisguiseData> data = playerName.isPresent() || cfg.playerUuid.isPresent()
+            ? resolvePlayer(cfg, playerName, ctx.level().getServer())
             : cfg.entityType.map(type -> new DisguiseData(type, Optional.empty(), cfg.nbt.map(Nbt::tag), noName));
 
         data.ifPresent(d -> DisguiseManager.apply(actor, d, cfg.overwrite));
         cfg.afterAction.ifPresent(a -> a.run(ctx));
     }
 
-    private static Optional<DisguiseData> resolvePlayer(Cfg cfg, MinecraftServer server) {
+    private static Optional<DisguiseData> resolvePlayer(Cfg cfg, Optional<String> playerName, MinecraftServer server) {
         if (server == null) return Optional.empty();
         Optional<GameProfile> profile = Optional.empty();
         if (cfg.playerUuid.isPresent()) {
@@ -72,11 +74,11 @@ public final class DisguiseAsAction implements ActionType<EntityCtx, DisguiseAsA
             } catch (IllegalArgumentException ignored) {
             }
         }
-        if (profile.isEmpty() && cfg.playerName.isPresent()) {
-            profile = server.getProfileCache().get(cfg.playerName.get());
+        if (profile.isEmpty() && playerName.isPresent()) {
+            profile = server.getProfileCache().get(playerName.get());
         }
-        if (profile.isEmpty() && cfg.playerName.isPresent()) {
-            var online = server.getPlayerList().getPlayerByName(cfg.playerName.get());
+        if (profile.isEmpty() && playerName.isPresent()) {
+            var online = server.getPlayerList().getPlayerByName(playerName.get());
             if (online != null) profile = Optional.of(online.getGameProfile());
         }
         return profile.map(p -> new DisguiseData(

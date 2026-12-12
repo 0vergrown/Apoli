@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,7 +31,7 @@ public final class GuiStorage {
         }
     }
 
-    public static State load(@Nullable CompoundTag stored, GuiPower.Config cfg, GuiValues values) {
+    public static State load(@Nullable CompoundTag stored, GuiPower.Config cfg, GuiValues values, @Nullable Entity owner) {
         GuiLayout layout = cfg.layout();
         int slots = layout.slotCount();
         SimpleContainer items = new SimpleContainer(slots);
@@ -39,7 +40,7 @@ public final class GuiStorage {
             sliders[k] = ((GuiElement.Slider) layout.element(layout.sliderElement(k))).start(values);
         }
         String[] texts = new String[layout.textBoxCount()];
-        for (int k = 0; k < texts.length; k++) texts[k] = layout.textBox(k).start();
+        for (int k = 0; k < texts.length; k++) texts[k] = layout.textBox(k).start(owner);
         for (int k = 0; k < slots; k++) {
             if (layout.slot(k).display()) items.setItem(k, layout.slot(k).displayed());
         }
@@ -120,12 +121,12 @@ public final class GuiStorage {
         return slider.start(values);
     }
 
-    public static String text(@Nullable CompoundTag stored, GuiElement.TextBox box, int ordinal) {
+    public static String text(@Nullable CompoundTag stored, GuiElement.TextBox box, int ordinal, @Nullable Entity owner) {
         if (stored != null) {
             CompoundTag saved = stored.getCompound(TEXTS);
             String key = box.storageKey(ordinal);
             if (saved.contains(key, Tag.TAG_STRING)) return saved.getString(key);
         }
-        return box.start();
+        return box.start(owner);
     }
 }

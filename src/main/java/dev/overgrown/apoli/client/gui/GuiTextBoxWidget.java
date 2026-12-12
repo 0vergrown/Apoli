@@ -2,6 +2,8 @@ package dev.overgrown.apoli.client.gui;
 
 import dev.overgrown.apoli.gui.GuiElement;
 import dev.overgrown.apoli.gui.GuiMenu;
+import dev.overgrown.apoli.strings.StrInterp;
+import dev.overgrown.apoli.strings.client.ClientGuiStrings;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
@@ -18,6 +20,7 @@ public final class GuiTextBoxWidget extends EditBox {
     private final int element;
     private final GuiElement.TextBox box;
     private boolean syncing;
+    private Component shownHint;
 
     public GuiTextBoxWidget(GuiScreen screen, Font font, GuiMenu menu, int ordinal) {
         super(font, 0, 0, 1, 1, menu.layout().textBox(ordinal).hint().orElse(Component.empty()));
@@ -77,6 +80,13 @@ public final class GuiTextBoxWidget extends EditBox {
     }
 
     public void draw(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (box.hint().isPresent() && StrInterp.hasTemplate(box.hint().get())) {
+            Component filled = ClientGuiStrings.substitute(box.hint().get(), menu.containerId);
+            if (filled != shownHint) {
+                shownHint = filled;
+                setHint(Component.empty().withStyle(ChatFormatting.GRAY).append(filled));
+            }
+        }
         super.renderWidget(graphics, mouseX, mouseY, partialTick);
     }
 }

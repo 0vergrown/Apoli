@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.data.MacroArguments;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -39,7 +40,7 @@ public final class ExecuteCommandBlockAction implements ActionType<BlockCtx, Exe
         if (!(ctx.level() instanceof ServerLevel serverLevel)) return;
         MinecraftServer server = serverLevel.getServer();
         if (server == null) return;
-        String command = cfg.command;
+        String command = StrFill.text(cfg.command, ctx.actor(), ctx.level());
         if (cfg.arguments.isPresent()) {
             command = MacroArguments.expand(command, cfg.arguments.get().resolve(server, ctx.actor(), null), ctx.actor());
         } else {

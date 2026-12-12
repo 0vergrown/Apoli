@@ -16,6 +16,8 @@ import dev.overgrown.apoli.network.payload.GuiStateS2C;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.builtin.EntitySetPower;
 import dev.overgrown.apoli.power.builtin.GuiPower;
+import dev.overgrown.apoli.strings.GuiStrings;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.nbt.CompoundTag;
@@ -93,7 +95,7 @@ public final class GuiMenu extends AbstractContainerMenu {
         this.data = new int[layout.dataCount()];
         this.values = Arrays.copyOf(values, layout.valueCount());
         this.texts = new String[layout.textBoxCount()];
-        for (int k = 0; k < this.texts.length; k++) this.texts[k] = k < texts.length ? texts[k] : layout.textBox(k).start();
+        for (int k = 0; k < this.texts.length; k++) this.texts[k] = k < texts.length ? texts[k] : layout.textBox(k).start(owner);
         this.sliders = new double[layout.sliderCount()];
         for (int k = 0; k < this.sliders.length; k++) {
             this.sliders[k] = k < sliders.length ? range(k).snap(sliders[k]) : slider(k).start(this::value);
@@ -344,6 +346,7 @@ public final class GuiMenu extends AbstractContainerMenu {
                 lastTick = now;
                 refresh(false);
                 sendState();
+                GuiStrings.tick(this, owner);
                 tickPressed();
                 if (closed) return;
             }
@@ -437,7 +440,7 @@ public final class GuiMenu extends AbstractContainerMenu {
         }
         if (!parsed[ordinal]) {
             parsed[ordinal] = true;
-            String raw = view.selector().orElse("");
+            String raw = StrFill.text(view.selector().orElse(""), owner);
             try {
                 selectors[ordinal] = new EntitySelectorParser(new StringReader(raw), true).parse();
             } catch (CommandSyntaxException e) {
