@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.MacroArguments;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 
@@ -26,7 +27,7 @@ public final class ExecuteCommandAction implements ActionType<EntityCtx, Execute
     public void run(Cfg cfg, EntityCtx ctx) {
         MinecraftServer server = ctx.level().getServer();
         if (server == null) return;
-        String command = cfg.command;
+        String command = StrFill.text(cfg.command, ctx.raw(), ctx.level());
         if (cfg.arguments.isPresent()) {
             command = MacroArguments.expand(command, cfg.arguments.get().resolve(server, ctx.raw(), null), ctx.raw());
         } else {

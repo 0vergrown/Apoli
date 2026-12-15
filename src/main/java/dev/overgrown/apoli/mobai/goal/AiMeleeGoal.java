@@ -1,0 +1,58 @@
+package dev.overgrown.apoli.mobai.goal;
+
+import dev.overgrown.apoli.mobai.PlayerPilot;
+import dev.overgrown.apoli.mobai.RouteBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+
+public final class AiMeleeGoal extends MeleeAttackGoal {
+    private final int cooldown;
+    private final double speed;
+    private long nextChase;
+    private long lastHit = Long.MIN_VALUE / 2;
+
+    public AiMeleeGoal(PathfinderMob mob, double speed, boolean pauseWhenIdle, int cooldown) {
+        super(mob, speed, pauseWhenIdle);
+        this.cooldown = cooldown;
+        this.speed = speed;
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        if (super.canContinueToUse()) return true;
+        LivingEntity target = mob.getTarget();
+        return mob instanceof PlayerPilot && target != null && target.isAlive() && mob.canAttack(target);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        LivingEntity target = mob.getTarget();
+        if (!(mob instanceof PlayerPilot) || target == null || !mob.getNavigation().isDone() || mob.isWithinMeleeAttackRange(target)) return;
+        long now = mob.level().getGameTime();
+        if (now < nextChase) return;
+        nextChase = now + 4;
+        BlockPos at = target.blockPosition();
+        for (int i = 0; i < 4 && !RouteBlocks.solid(mob.level(), at.below()); i++) at = at.below();
+        mob.getNavigation().moveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, speed);
+    }
+
+    @Override
+    protected void resetAttackCooldown() {
+        super.resetAttackCooldown();
+        lastHit = mob.level().getGameTime();
+    }
+
+    @Override
+    protected boolean isTimeToAttack() {
+        if (cooldown > 0) return mob.level().getGameTime() - lastHit >= cooldown;
+        if (mob instanceof PlayerPilot pilot) {
+            ServerPlayer player = pilot.player();
+            if (player != null) return player.getAttackStrengthScale(0.5F) >= 1.0F;
+        }
+        return super.isTimeToAttack();
+    }
+}

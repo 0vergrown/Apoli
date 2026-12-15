@@ -19,8 +19,10 @@ public final class HeldKeys {
     }
 
     public static final int MAX_GRACE = 40;
+    public static final String HORIZONTAL_COLLISION = "apoli:horizontal_collision";
 
     private static final Map<UUID, Set<String>> SERVER = new ConcurrentHashMap<>();
+    private static final Set<UUID> COLLIDING = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, Map<String, Integer>> FORCED = new ConcurrentHashMap<>();
     private static final Map<UUID, Map<String, Long>> RELEASED = new ConcurrentHashMap<>();
     private static final Map<UUID, PressLog> PRESSES = new ConcurrentHashMap<>();
@@ -31,12 +33,28 @@ public final class HeldKeys {
     private HeldKeys() {}
 
     public static void setServerHeld(Entity owner, Collection<String> keys) {
+        keys = splitCollision(owner.getUUID(), keys);
         if (dev.overgrown.apoli.dev.DevMode.isEnabled(owner)) reportChange(owner, keys);
         MinecraftServer server = owner.level().getServer();
         long tick = server == null ? Long.MIN_VALUE : server.getTickCount();
         recordReleases(owner.getUUID(), keys, tick);
         recordPresses(owner.getUUID(), keys, tick);
         setServerHeld(owner.getUUID(), keys);
+    }
+
+    private static Collection<String> splitCollision(UUID owner, Collection<String> keys) {
+        if (keys == null || !keys.contains(HORIZONTAL_COLLISION)) {
+            if (!COLLIDING.isEmpty()) COLLIDING.remove(owner);
+            return keys;
+        }
+        COLLIDING.add(owner);
+        List<String> rest = new ArrayList<>(keys);
+        rest.remove(HORIZONTAL_COLLISION);
+        return rest;
+    }
+
+    public static boolean collidingHorizontally(UUID entity) {
+        return !COLLIDING.isEmpty() && COLLIDING.contains(entity);
     }
 
     private static void recordPresses(UUID player, Collection<String> keys, long tick) {
@@ -167,6 +185,7 @@ public final class HeldKeys {
 
     public static void clearServer(UUID entity) {
         SERVER.remove(entity);
+        COLLIDING.remove(entity);
         FORCED.remove(entity);
         RELEASED.remove(entity);
         PRESSES.remove(entity);

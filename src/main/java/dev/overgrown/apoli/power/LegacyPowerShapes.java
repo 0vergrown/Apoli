@@ -72,6 +72,12 @@ public final class LegacyPowerShapes {
                 return modifyAttribute(power);
             }
         });
+        register(ResourceLocation.tryParse("sync:mobs_ignore"), new Shape() {
+            @Override
+            public <T> Dynamic<T> reshape(Dynamic<T> power) {
+                return syncMobsIgnore(power);
+            }
+        });
     }
 
     private static <T> Dynamic<T> damageOverTime(Dynamic<T> power) {
@@ -152,6 +158,15 @@ public final class LegacyPowerShapes {
         return power.remove("exhaustion")
             .set("interval", power.createInt(interval))
             .set("entity_action", action);
+    }
+
+    private static <T> Dynamic<T> syncMobsIgnore(Dynamic<T> power) {
+        Dynamic<T> condition = power.get("bientity_condition").result().orElse(null);
+        if (condition == null) return power;
+        Dynamic<T> swapped = power.emptyMap()
+            .set("type", power.createString("apoli:invert"))
+            .set("condition", condition);
+        return power.set("bientity_condition", swapped);
     }
 
     private static <T> Dynamic<T> freeze(Dynamic<T> power) {

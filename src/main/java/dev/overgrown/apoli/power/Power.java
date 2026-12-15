@@ -10,6 +10,7 @@ import dev.overgrown.apoli.codec.SingleOrList;
 import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.skill.Skill;
 import dev.overgrown.apoli.skill.SkillInfo;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -50,11 +51,11 @@ public record Power(
     }
 
     public Component displayName(ResourceLocation id) {
-        return name.orElseGet(() -> Component.translatable(translationKey(id, "name")));
+        return StrFill.viewer(name.orElseGet(() -> Component.translatable(translationKey(id, "name"))));
     }
 
     public Component displayDescription(ResourceLocation id) {
-        return description.orElseGet(() -> Component.translatable(translationKey(id, "description")));
+        return StrFill.viewer(description.orElseGet(() -> Component.translatable(translationKey(id, "description"))));
     }
 
     public static String translationKey(ResourceLocation id, String suffix) {

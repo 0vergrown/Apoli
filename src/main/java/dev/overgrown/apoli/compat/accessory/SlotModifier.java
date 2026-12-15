@@ -25,6 +25,6 @@ public record SlotModifier(String slot, ResourceLocation id, double amount, Attr
     );
 
     public AttributeModifier toVanilla() {
-        return new AttributeModifier(id, amount, operation.vanillaOperation());
+        return new AttributeModifier(id, operation.vanillaAmount(amount), operation.vanillaOperation());
     }
 }

@@ -1,11 +1,17 @@
 package dev.overgrown.apoli.action.builtin.entity;
 
 import com.mojang.datafixers.util.Either;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.entity.EntityVariants;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -13,7 +19,29 @@ import net.minecraft.world.entity.Mob;
 import java.util.Optional;
 
 public final class ModifyEntityDataAction implements ActionType<EntityCtx, ModifyEntityDataAction.Cfg> {
-    public record Cfg(DataKey data, Optional<Either<Boolean, Double>> value) {}
+    public record Cfg(DataKey data, Optional<Either<Scalar, Component>> value) {}
+
+    public record Scalar(boolean bool, double number) {
+        static final Codec<Scalar> CODEC = new Codec<>() {
+            @Override
+            public <T> DataResult<Pair<Scalar, T>> decode(DynamicOps<T> ops, T input) {
+                DataResult<Number> number = ops.getNumberValue(input);
+                DataResult<Boolean> bool = ops.getBooleanValue(input);
+                if (number.result().isEmpty() && bool.result().isEmpty()) {
+                    return DataResult.error(() -> "Not a boolean or a number: " + input);
+                }
+                double n = number.result().map(Number::doubleValue).orElse(bool.result().orElse(false) ? 1.0 : 0.0);
+                boolean b = bool.result().orElse(n != 0.0);
+                return DataResult.success(Pair.of(new Scalar(b, n), ops.empty()));
+            }
+
+            @Override
+            public <T> DataResult<T> encode(Scalar scalar, DynamicOps<T> ops, T prefix) {
+                boolean flag = scalar.number == (scalar.bool ? 1.0 : 0.0);
+                return DataResult.success(flag ? ops.createBoolean(scalar.bool) : ops.createDouble(scalar.number));
+            }
+        };
+    }
 
     public enum DataKey implements StringRepresentable {
         NO_GRAVITY("no_gravity"),
@@ -25,7 +53,10 @@ public final class ModifyEntityDataAction implements ActionType<EntityCtx, Modif
         NO_AI("no_ai"),
         FALL_DISTANCE("fall_distance"),
         AIR("air"),
-        FIRE_TICKS("fire_ticks");
+        FIRE_TICKS("fire_ticks"),
+        CUSTOM_NAME("custom_name"),
+        VARIANT("variant"),
+        COLOR("color");
 
         public static final Codec<DataKey> CODEC = StringRepresentable.fromEnum(DataKey::values);
 
@@ -41,7 +72,7 @@ public final class ModifyEntityDataAction implements ActionType<EntityCtx, Modif
         }
     }
 
-    private static final Codec<Either<Boolean, Double>> VALUE_CODEC = Codec.either(Codec.BOOL, Codec.DOUBLE);
+    private static final Codec<Either<Scalar, Component>> VALUE_CODEC = Codec.either(Scalar.CODEC, TextComponent.CODEC);
 
     @Override
     public MapCodec<Cfg> codec() {
@@ -55,21 +86,41 @@ public final class ModifyEntityDataAction implements ActionType<EntityCtx, Modif
     public void run(Cfg cfg, EntityCtx ctx) {
         Entity entity = ctx.raw();
         if (entity == null) return;
-        Optional<Boolean> bool = cfg.value.flatMap(either -> either.left());
-        Optional<Double> number = cfg.value.flatMap(either -> either.right());
+        Scalar scalar = cfg.value.isPresent() ? cfg.value.get().left().orElse(null) : null;
+        Component text = cfg.value.isPresent() ? cfg.value.get().right().orElse(null) : null;
+        Boolean flag = scalar != null ? Boolean.valueOf(scalar.bool) : text != null ? flag(text.getString()) : null;
         switch (cfg.data) {
-            case NO_GRAVITY -> entity.setNoGravity(bool.orElse(!entity.isNoGravity()));
-            case INVULNERABLE -> entity.setInvulnerable(bool.orElse(!entity.isInvulnerable()));
-            case SILENT -> entity.setSilent(bool.orElse(!entity.isSilent()));
-            case GLOWING -> entity.setGlowingTag(bool.orElse(!entity.hasGlowingTag()));
-            case INVISIBLE -> entity.setInvisible(bool.orElse(!entity.isInvisible()));
-            case CUSTOM_NAME_VISIBLE -> entity.setCustomNameVisible(bool.orElse(!entity.isCustomNameVisible()));
+            case NO_GRAVITY -> entity.setNoGravity(flag != null ? flag : !entity.isNoGravity());
+            case INVULNERABLE -> entity.setInvulnerable(flag != null ? flag : !entity.isInvulnerable());
+            case SILENT -> entity.setSilent(flag != null ? flag : !entity.isSilent());
+            case GLOWING -> entity.setGlowingTag(flag != null ? flag : !entity.hasGlowingTag());
+            case INVISIBLE -> entity.setInvisible(flag != null ? flag : !entity.isInvisible());
+            case CUSTOM_NAME_VISIBLE -> entity.setCustomNameVisible(flag != null ? flag : !entity.isCustomNameVisible());
             case NO_AI -> {
-                if (entity instanceof Mob mob) mob.setNoAi(bool.orElse(!mob.isNoAi()));
+                if (entity instanceof Mob mob) mob.setNoAi(flag != null ? flag : !mob.isNoAi());
             }
-            case FALL_DISTANCE -> number.ifPresent(d -> entity.fallDistance = d.floatValue());
-            case AIR -> number.ifPresent(d -> entity.setAirSupply(d.intValue()));
-            case FIRE_TICKS -> number.ifPresent(d -> entity.setRemainingFireTicks(d.intValue()));
+            case FALL_DISTANCE -> {
+                if (scalar != null) entity.fallDistance = (float) scalar.number;
+            }
+            case AIR -> {
+                if (scalar != null) entity.setAirSupply((int) scalar.number);
+            }
+            case FIRE_TICKS -> {
+                if (scalar != null) entity.setRemainingFireTicks((int) scalar.number);
+            }
+            case CUSTOM_NAME -> entity.setCustomName(text);
+            case VARIANT -> {
+                if (text != null) EntityVariants.setVariant(entity, text.getString());
+            }
+            case COLOR -> {
+                if (text != null) EntityVariants.setColor(entity, text.getString());
+            }
         }
+    }
+
+    private static Boolean flag(String text) {
+        if (text.equalsIgnoreCase("true")) return Boolean.TRUE;
+        if (text.equalsIgnoreCase("false")) return Boolean.FALSE;
+        return null;
     }
 }

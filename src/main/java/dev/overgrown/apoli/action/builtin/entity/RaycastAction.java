@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.action.builtin.entity;
 
+import dev.overgrown.apoli.strings.StrFill;
 import dev.overgrown.apoli.util.BlockClips;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -459,14 +460,14 @@ public final class RaycastAction implements ActionType<EntityCtx, RaycastAction.
                     hitPos = hitPos.add(normal.scale(off));
                 }
                 CommandSourceStack atPos = cmdSrc.withPosition(hitPos);
-                server.getCommands().performPrefixedCommand(atPos, cfg.hooks.commandAtHit.get());
+                server.getCommands().performPrefixedCommand(atPos, StrFill.text(cfg.hooks.commandAtHit.get(), ctx.raw(), ctx.level()));
             }
             if (cfg.hooks.commandAlongRay.isPresent() && (!cfg.hooks.commandAlongRayOnlyOnHit || anyHit)) {
                 double total = origin.distanceTo(rayEnd);
                 double step = Math.max(0.1, cfg.hooks.commandStep.eval(source));
                 for (double t = 0; t < total; t += step) {
                     Vec3 p = origin.add(dir.scale(t));
-                    server.getCommands().performPrefixedCommand(cmdSrc.withPosition(p), cfg.hooks.commandAlongRay.get());
+                    server.getCommands().performPrefixedCommand(cmdSrc.withPosition(p), StrFill.text(cfg.hooks.commandAlongRay.get(), ctx.raw(), ctx.level()));
                 }
             }
         }

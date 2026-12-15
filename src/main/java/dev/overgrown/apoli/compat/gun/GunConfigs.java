@@ -69,7 +69,6 @@ public final class GunConfigs {
         ).apply(i, BlockHit::new));
     }
 
-    // Message is shown above the hotbar when something is blocked.
     public record Prevent(GunFilter filter, Optional<Component> message) {
         public static final MapCodec<Prevent> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             GunFilter.MAP_CODEC.forGetter(Prevent::filter),

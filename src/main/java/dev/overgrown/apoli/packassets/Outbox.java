@@ -15,8 +15,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-// Files on their way to players, in 30 KB chunks. A player only gets more once the chunks already handed to the
-// connection are written, so a slow connection isn't flooded. What one player can ask for per list is capped.
 final class Outbox<K> {
     interface ChunkWriter<K> {
         CustomPacketPayload make(int generation, K key, int offset, byte[] slice);
@@ -66,8 +64,6 @@ final class Outbox<K> {
         states.clear();
     }
 
-    // budget is the most bytes one player can be sent for one generation (twice the total, so a failed download
-    // can be retried).
     void request(ServerPlayer player, int generation, boolean first, List<K> keys, Map<K, byte[]> files,
                  long budget, int maxQueued) {
         State<K> state = states.computeIfAbsent(player.getUUID(), id -> new State<>());
@@ -92,8 +88,6 @@ final class Outbox<K> {
             state.served += data.length;
             state.queue.add(new Transfer<>(key, data));
         }
-        // A singleplayer game stops ticking while it's paused, such as while choosing an origin. Its player's files
-        // don't go over a network, so they are all sent right away.
         MinecraftServer server = player.getServer();
         if (server != null && server.isSingleplayerOwner(player.getGameProfile())) send(player, state, Integer.MAX_VALUE);
     }
@@ -120,7 +114,6 @@ final class Outbox<K> {
             byte[] slice = Arrays.copyOfRange(transfer.data, transfer.offset, transfer.offset + length);
             CustomPacketPayload payload = writer.make(state.generation, transfer.key, transfer.offset, slice);
             inFlight.incrementAndGet();
-            // Runs on the network thread once the chunk is written, or the connection failed.
             ServerPlayNetworking.getSender(player).sendPacket(payload,
                 PacketSendListener.thenRun(inFlight::decrementAndGet));
             transfer.offset += length;

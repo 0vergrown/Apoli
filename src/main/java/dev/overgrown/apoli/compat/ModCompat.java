@@ -50,6 +50,8 @@ public final class ModCompat {
 
     public static final boolean SPELL_ENGINE = FabricLoader.getInstance().isModLoaded("spell_engine");
 
+    public static final boolean CARPET = FabricLoader.getInstance().isModLoaded("carpet");
+
     public static final boolean POINT_BLANK = FabricLoader.getInstance().isModLoaded("pointblank");
 
     public static final boolean EXPOSURE = FabricLoader.getInstance().isModLoaded("exposure");

@@ -11,7 +11,6 @@ import net.spell_engine.api.spell.Spell;
 import net.spell_engine.api.spell.container.SpellContainer;
 import net.spell_engine.api.spell.container.SpellContainerHelper;
 
-// The item carries a matching spell: a spell book, scroll or spell weapon. With no spell or school, any spell counts.
 public final class ItemHasSpellCondition implements ConditionType<ItemCtx, SpellFilter> {
     @Override
     public MapCodec<SpellFilter> codec() {

@@ -19,11 +19,13 @@ import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.ItemStackData;
 import dev.overgrown.apoli.data.Nbt;
 import dev.overgrown.apoli.data.TextComponent;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -313,8 +315,9 @@ public sealed interface GuiElement
             return text.length() <= maxLength && (filter.isEmpty() || filter.get().matcher(text).matches());
         }
 
-        public String start() {
-            return startText.length() > maxLength ? startText.substring(0, maxLength) : startText;
+        public String start(@Nullable Entity owner) {
+            String text = owner == null ? startText : StrFill.text(startText, owner);
+            return text.length() > maxLength ? text.substring(0, maxLength) : text;
         }
 
         public String storageKey(int ordinal) {
@@ -331,9 +334,25 @@ public sealed interface GuiElement
         }
     }
 
+    record ButtonStyle(Optional<Integer> hoverTextColor, int disabledTextColor, boolean textShadow,
+                       GuiTextAlign textAlign, int textX, Optional<Integer> textY,
+                       Optional<Integer> textureWidth, Optional<Integer> textureHeight) {
+        public static final MapCodec<ButtonStyle> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            LoggedOptionalField.of("hover_text_color", ColorCodecs.ARGB).forGetter(ButtonStyle::hoverTextColor),
+            LoggedOptionalField.of("disabled_text_color", ColorCodecs.ARGB, 0xFFA0A0A0)
+                .forGetter(ButtonStyle::disabledTextColor),
+            LoggedOptionalField.of("text_shadow", Codec.BOOL, true).forGetter(ButtonStyle::textShadow),
+            LoggedOptionalField.of("text_align", GuiTextAlign.CODEC, GuiTextAlign.CENTER).forGetter(ButtonStyle::textAlign),
+            LoggedOptionalField.of("text_x", Codec.INT, 0).forGetter(ButtonStyle::textX),
+            LoggedOptionalField.of("text_y", Codec.INT).forGetter(ButtonStyle::textY),
+            LoggedOptionalField.of("texture_width", ExtraCodecs.POSITIVE_INT).forGetter(ButtonStyle::textureWidth),
+            LoggedOptionalField.of("texture_height", ExtraCodecs.POSITIVE_INT).forGetter(ButtonStyle::textureHeight)
+        ).apply(i, ButtonStyle::new));
+    }
+
     record Button(GuiPlacement placement, Optional<ResourceLocation> texture, Optional<ResourceLocation> hoverTexture,
                   Optional<ResourceLocation> pressedTexture, Optional<ResourceLocation> disabledTexture,
-                  Optional<Component> text, int textColor, Optional<EntityAction> onPress,
+                  Optional<Component> text, int textColor, ButtonStyle style, Optional<EntityAction> onPress,
                   Optional<EntityAction> whilePressed, Optional<EntityAction> onRelease,
                   Optional<EntityCondition> pressCondition, Expression cooldown) implements GuiElement {
         public static final MapCodec<Button> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -344,6 +363,7 @@ public sealed interface GuiElement
             IdCodecs.ID.optionalFieldOf("disabled_texture_location").forGetter(Button::disabledTexture),
             TextComponent.CODEC.optionalFieldOf("text").forGetter(Button::text),
             LoggedOptionalField.of("text_color", ColorCodecs.ARGB, WHITE).forGetter(Button::textColor),
+            ButtonStyle.MAP_CODEC.forGetter(Button::style),
             LoggedOptionalField.strict("action_on_press", EntityAction.CODEC).forGetter(Button::onPress),
             LoggedOptionalField.strict("action_while_pressed", EntityAction.CODEC).forGetter(Button::whilePressed),
             LoggedOptionalField.strict("action_on_release", EntityAction.CODEC).forGetter(Button::onRelease),

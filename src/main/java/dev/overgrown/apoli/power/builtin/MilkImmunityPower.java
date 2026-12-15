@@ -32,9 +32,9 @@ public final class MilkImmunityPower extends PowerType<MilkImmunityPower.Config>
                          Optional<List<MobEffectCategory>> effectType, boolean inverted) {
         private boolean protects(Holder<MobEffect> target) {
             if (effect.isEmpty() && effects.isEmpty() && effectType.isEmpty()) return !inverted;
-            ResourceLocation id = target.unwrapKey().map(ResourceKey::location).orElse(null);
-            boolean listed = effect.isPresent() && effect.get().equals(id) || effects.contains(id)
+            boolean listed = effect.isPresent() && target.is(effect.get())
                 || effectType.isPresent() && effectType.get().contains(target.value().getCategory());
+            for (int i = 0; !listed && i < effects.size(); i++) listed = target.is(effects.get(i));
             return inverted != listed;
         }
     }
@@ -50,11 +50,18 @@ public final class MilkImmunityPower extends PowerType<MilkImmunityPower.Config>
     }
 
     public static Map<Holder<MobEffect>, MobEffectInstance> protectedEffects(LivingEntity entity, Map<Holder<MobEffect>, MobEffectInstance> active) {
-        if (active.isEmpty() || !IN_USE.inUse()) return Map.of();
-        Map<Holder<MobEffect>, MobEffectInstance> kept = new HashMap<>();
-        active.forEach((effect, instance) -> {
-            if (PowerLookup.anyActive(entity, CANONICAL, Config.class, Config::protects, effect)) kept.put(effect, instance);
-        });
-        return kept;
+        if (active.isEmpty() || !IN_USE.inUse() || !PowerLookup.holdsType(entity, CANONICAL)) return Map.of();
+        List<Config> configs = PowerLookup.active(entity, CANONICAL, Config.class);
+        if (configs.isEmpty()) return Map.of();
+        Map<Holder<MobEffect>, MobEffectInstance> kept = null;
+        for (Map.Entry<Holder<MobEffect>, MobEffectInstance> entry : active.entrySet()) {
+            for (int i = 0; i < configs.size(); i++) {
+                if (!configs.get(i).protects(entry.getKey())) continue;
+                if (kept == null) kept = new HashMap<>();
+                kept.put(entry.getKey(), entry.getValue());
+                break;
+            }
+        }
+        return kept == null ? Map.of() : kept;
     }
 }

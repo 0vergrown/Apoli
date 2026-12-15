@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
-// Draws a picture's view without changing the player's own. Which chunks can be seen is worked out for one camera at a
-// time, so the player's would flicker, and sounds would be heard from the picture until the next frame.
 public final class PictureDraw {
     private @Nullable Object pictureGraph;
     private @Nullable Saved saved;

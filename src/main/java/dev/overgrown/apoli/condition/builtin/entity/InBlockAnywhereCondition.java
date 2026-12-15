@@ -9,6 +9,7 @@ import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Comparison;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
 public final class InBlockAnywhereCondition implements ConditionType<EntityCtx, InBlockAnywhereCondition.Cfg> {
@@ -23,19 +24,23 @@ public final class InBlockAnywhereCondition implements ConditionType<EntityCtx, 
         ).apply(i, Cfg::new));
     }
 
+    private static final double INSET = 0.001;
+
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
         AABB box = ctx.entity().getBoundingBox();
-        int minX = (int) Math.floor(box.minX), maxX = (int) Math.floor(box.maxX);
-        int minY = (int) Math.floor(box.minY), maxY = (int) Math.floor(box.maxY);
-        int minZ = (int) Math.floor(box.minZ), maxZ = (int) Math.floor(box.maxZ);
+        int minX = Mth.floor(box.minX + INSET), maxX = Mth.floor(box.maxX - INSET);
+        int minY = Mth.floor(box.minY + INSET), maxY = Mth.floor(box.maxY - INSET);
+        int minZ = Mth.floor(box.minZ + INSET), maxZ = Mth.floor(box.maxZ - INSET);
+        int stopAt = cfg.comparison == Comparison.GREATER_EQUAL ? cfg.compareTo : cfg.compareTo + 1;
+        var level = ctx.level();
         int count = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        scan:
         for (int x = minX; x <= maxX; x++) for (int y = minY; y <= maxY; y++) for (int z = minZ; z <= maxZ; z++) {
+            if (count >= stopAt) break scan;
             pos.set(x, y, z);
-            if (cfg.blockCondition.test(new BlockCtx(pos.immutable(), ctx.level().getBlockState(pos), ctx.level()))) {
-                count++;
-            }
+            if (cfg.blockCondition.test(new BlockCtx(pos.immutable(), level.getBlockState(pos), level))) count++;
         }
         return cfg.comparison.compare(count, cfg.compareTo);
     }

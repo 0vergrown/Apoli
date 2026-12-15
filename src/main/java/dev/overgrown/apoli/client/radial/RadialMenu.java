@@ -24,14 +24,20 @@ public class RadialMenu {
     private final float[] posX;
     private final float[] posY;
     private boolean buttonsInitialized = false;
+    private final boolean closeable;
 
-    public RadialMenu(List<RadialMenuOpenS2C.Entry> entries, ResourceLocation menuTexture, int nonce) {
+    public boolean closeable() {
+        return closeable;
+    }
+
+    public RadialMenu(List<RadialMenuOpenS2C.Entry> entries, ResourceLocation menuTexture, int nonce, boolean closeable) {
         this.entries = entries;
         this.menuTexture = menuTexture;
         this.nonce = nonce;
         this.buttons = new Button[entries.size()];
         this.posX = new float[entries.size()];
         this.posY = new float[entries.size()];
+        this.closeable = closeable;
     }
 
     public Button[] getButtons() {
@@ -186,5 +192,9 @@ public class RadialMenu {
         ScreenCloseKeys.carryOver();
         ClientPlayNetworking.send(new RadialMenuSelectC2S(nonce, index));
         Minecraft.getInstance().setScreen(null);
+    }
+
+    public void onClose() {
+        ClientPlayNetworking.send(new RadialMenuSelectC2S(nonce, -1));
     }
 }

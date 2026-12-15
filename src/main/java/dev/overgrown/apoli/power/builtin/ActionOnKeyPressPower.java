@@ -126,6 +126,11 @@ public final class ActionOnKeyPressPower extends PowerType<ActionOnKeyPressPower
     }
 
     @Override
+    public boolean mirrorsCooldown() {
+        return true;
+    }
+
+    @Override
 
     public boolean isCooldown() {
 

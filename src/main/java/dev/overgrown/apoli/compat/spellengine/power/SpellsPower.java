@@ -25,7 +25,6 @@ public final class SpellsPower extends PowerType<SpellsPower.Config> {
     public static final ResourceLocation CANONICAL = Apoli.id("spells");
 
     private static final String KEY_PREFIX = "apoli_power:";
-    // Spells from powers with "always": their active spells can be cast whatever the player holds (SpellContainerSourceMixin).
     public static final String ALWAYS_PREFIX = "apoli_power_always:";
     private static final int CHECK_INTERVAL = 10;
 

@@ -1,5 +1,6 @@
 package dev.overgrown.apoli;
 
+import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.effects.CustomEffectNetworking;
 import dev.overgrown.apoli.network.ProtocolCompat;
 import dev.overgrown.apoli.network.payload.ApplyVelocityS2C;
@@ -54,6 +55,10 @@ public final class ApoliNetwork {
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(PowerActivatedS2C.TYPE, PowerActivatedS2C.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(SyncKeybindsS2C.TYPE, SyncKeybindsS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.GunAmmoS2C.TYPE,
             dev.overgrown.apoli.network.payload.GunAmmoS2C.STREAM_CODEC);
@@ -115,6 +120,10 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.RadialMenuSelectC2S.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.JumpC2S.TYPE,
             dev.overgrown.apoli.network.payload.JumpC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE,
+            dev.overgrown.apoli.network.payload.ItemOnItemC2S.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE,
+            dev.overgrown.apoli.network.payload.CarriedItemS2C.STREAM_CODEC);
 
         PayloadTypeRegistry.playS2C().register(
             dev.overgrown.apoli.network.payload.PowerInventoryS2C.TYPE,
@@ -437,10 +446,31 @@ public final class ApoliNetwork {
     public static void openRadialMenu(ServerPlayer player,
                                       java.util.Optional<net.minecraft.resources.ResourceLocation> sprite,
                                       java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display,
-                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions) {
+                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions,
+                                      java.util.Optional<EntityAction> onClose,
+                                      boolean closeable) {
         if (!connected(player)) return;
         if (!ServerPlayNetworking.canSend(player, dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.TYPE)) return;
-        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions);
-        ServerPlayNetworking.send(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display));
+        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
+        ServerPlayNetworking.send(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite,
+            fillTooltips(display, player), closeable));
+    }
+
+    private static java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> fillTooltips(
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display, ServerPlayer player) {
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> out = null;
+        for (int i = 0; i < display.size(); i++) {
+            dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry e = display.get(i);
+            if (e.tooltip().isEmpty()) continue;
+            java.util.Optional<net.minecraft.network.chat.Component> tooltip =
+                dev.overgrown.apoli.strings.StrFill.component(e.tooltip(), player);
+            if (tooltip == e.tooltip()) continue;
+            if (out == null) out = new java.util.ArrayList<>(display);
+            out.set(i, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry(e.item(), e.buttonTexture(), e.icon(),
+                e.highlightIcon(), e.highlightButtonTexture(), tooltip, e.distance(), e.velocity(), e.buttonWidth(),
+                e.buttonHeight(), e.iconWidth(), e.iconHeight(), e.itemWidth(), e.itemHeight(), e.offsetX(), e.offsetY(),
+                e.angle()));
+        }
+        return out == null ? display : out;
     }
 }

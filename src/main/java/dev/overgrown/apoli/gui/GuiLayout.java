@@ -132,6 +132,10 @@ public final class GuiLayout {
         return out;
     }
 
+    public double value(int index, @Nullable Entity entity) {
+        return values.get(index).eval(entity);
+    }
+
     public int textBoxCount() {
         return textBoxes.length;
     }
@@ -215,9 +219,11 @@ public final class GuiLayout {
         return slots[index];
     }
 
+    private static final int[] NO_SLOTS = new int[0];
+
     public int[] slotsNamed(String id) {
         int[] found = slotIds.get(id);
-        return found == null ? new int[0] : found;
+        return found == null ? NO_SLOTS : found;
     }
 
     public @Nullable Grid grid(String id) {

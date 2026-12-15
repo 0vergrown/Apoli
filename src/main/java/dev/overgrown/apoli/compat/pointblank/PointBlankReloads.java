@@ -13,8 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-// Who is reloading which gun. Point Blank reloads on the client; the server hears about it when the client reports the
-// gun's state to show it to other players, and once for each time rounds are loaded.
 public final class PointBlankReloads {
     private PointBlankReloads() {}
 
@@ -36,7 +34,6 @@ public final class PointBlankReloads {
         return reload != null && reload.gun.equals(GunItem.getItemStackId(player.getMainHandItem()));
     }
 
-    // The player's client reports that a gun is, or isn't, in its reload state.
     public static void onState(ServerPlayer player, UUID gun, boolean reloading) {
         ItemStack held = player.getMainHandItem();
         boolean holding = gun.equals(GunItem.getItemStackId(held));
@@ -45,12 +42,10 @@ public final class PointBlankReloads {
             if (holding && (reload == null || !reload.gun.equals(gun)) && canReload(player, held)) start(player, held, gun);
         } else if (reload != null && reload.gun.equals(gun)) {
             RELOADS.remove(player.getUUID());
-            // Without rounds loaded the reload was called off.
             if (reload.loaded && holding) GunPowers.onReload(player, held, PointBlankGuns.gunId(held), ReloadPhase.FINISH);
         }
     }
 
-    // Rounds were loaded. Happens several times for guns loaded shell by shell.
     public static void onLoaded(ServerPlayer player, ItemStack stack) {
         UUID gun = GunItem.getItemStackId(stack);
         if (gun == null || !gun.equals(GunItem.getItemStackId(player.getMainHandItem()))) return;

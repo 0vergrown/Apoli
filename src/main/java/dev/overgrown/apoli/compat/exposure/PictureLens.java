@@ -15,8 +15,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-// Where a picture's camera was and how much it saw, to find what is at a point of the picture.
-// Points go from 0, 0 at the top left to 1, 1 at the bottom right.
 public record PictureLens(Vec3 eye, float yaw, float pitch, double size) {
     private static final String LENS = "apoli_lens";
     private static final String SUBJECTS = "apoli_subjects";

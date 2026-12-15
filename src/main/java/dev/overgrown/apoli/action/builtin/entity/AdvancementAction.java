@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.codec.IdCodecs;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.PlayerAdvancements;
@@ -74,16 +75,16 @@ public final class AdvancementAction implements ActionType<EntityCtx, Advancemen
         AdvancementHolder holder = mgr.get(cfg.advancement.get());
         if (holder == null) return;
         PlayerAdvancements progress = player.getAdvancements();
-        Set<String> criteria = resolveCriteria(cfg, holder);
+        Set<String> criteria = resolveCriteria(cfg, holder, player);
         for (String c : criteria) {
             if (cfg.revoke) progress.revoke(holder, c);
             else progress.award(holder, c);
         }
     }
 
-    private static Set<String> resolveCriteria(Cfg cfg, AdvancementHolder holder) {
-        if (cfg.criteria.isPresent()) return Set.copyOf(cfg.criteria.get());
-        if (cfg.criterion.isPresent()) return Set.of(cfg.criterion.get());
+    private static Set<String> resolveCriteria(Cfg cfg, AdvancementHolder holder, ServerPlayer player) {
+        if (cfg.criteria.isPresent()) return Set.copyOf(StrFill.texts(cfg.criteria.get(), player));
+        if (cfg.criterion.isPresent()) return Set.of(StrFill.text(cfg.criterion.get(), player));
         return holder.value().criteria().keySet();
     }
 }

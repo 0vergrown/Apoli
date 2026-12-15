@@ -514,5 +514,11 @@ public final class ExprVars {
             e != null ? e.level().getBrightness(LightLayer.SKY, e.blockPosition()) : 0);
         register("night_vision", (e, c, l, v) ->
             e instanceof LivingEntity le ? NightVisionPower.effectScale(le) : 0);
+
+        register("gui_scale", (e, c, l, v) -> ScreenMetrics.guiScale());
+        register("gui_width", (e, c, l, v) -> ScreenMetrics.guiWidth());
+        register("gui_height", (e, c, l, v) -> ScreenMetrics.guiHeight());
+        register("window_width", (e, c, l, v) -> ScreenMetrics.windowWidth());
+        register("window_height", (e, c, l, v) -> ScreenMetrics.windowHeight());
     }
 }

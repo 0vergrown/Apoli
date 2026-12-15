@@ -20,9 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// apoli:spells with "always": Spell Engine only takes active spells from the spell item in the main hand. This adds the
-// active spells of those powers to the list on both sides, whatever is held. When nothing held carries spells, they
-// become the active container.
 @Mixin(SpellContainerSource.class)
 public abstract class SpellContainerSourceMixin {
     @WrapOperation(method = "update", at = @At(value = "NEW", target = "Lnet/spell_engine/internals/container/SpellContainerSource$Result;"))

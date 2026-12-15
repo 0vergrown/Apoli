@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.MacroArguments;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
@@ -33,7 +34,7 @@ public final class ExecuteCommandBiEntityAction implements ActionType<BiEntityCt
         if (actor == null || target == null) return;
         MinecraftServer server = ctx.level().getServer();
         if (server == null) return;
-        String command = cfg.command();
+        String command = StrFill.text(cfg.command(), actor, ctx.level());
         if (!cfg.actorSelector().isEmpty()) {
             command = command.replace(cfg.actorSelector(), actor.getStringUUID());
         }

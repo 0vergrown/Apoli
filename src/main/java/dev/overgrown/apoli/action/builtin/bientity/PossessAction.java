@@ -10,7 +10,7 @@ import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.entity.possession.PossessionManager;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Optional;
 
@@ -31,7 +31,7 @@ public final class PossessAction implements ActionType<BiEntityCtx, PossessActio
 
     @Override
     public void run(Cfg cfg, BiEntityCtx ctx) {
-        if (!(ctx.actor() instanceof ServerPlayer possessor) || !(ctx.target() instanceof Mob host)) return;
+        if (!(ctx.actor() instanceof ServerPlayer possessor) || !(ctx.target() instanceof LivingEntity host)) return;
         PossessionManager.start(possessor, host, cfg.duration().evalInt(possessor), cfg.endAction().orElse(null),
             cfg.hostAttacks());
     }

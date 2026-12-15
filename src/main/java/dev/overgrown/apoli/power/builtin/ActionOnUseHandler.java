@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.action.builtin.UseSimulation;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
@@ -19,6 +20,7 @@ public final class ActionOnUseHandler {
     private ActionOnUseHandler() {}
 
     public static InteractionResult fire(Player actor, Entity target, InteractionHand hand) {
+        if (UseSimulation.running() && !actor.level().isClientSide()) return InteractionResult.PASS;
         InteractionResult outcome = fireSide(actor, actor, target, hand, false);
         if (outcome != InteractionResult.PASS) return outcome;
         return fireSide(target, actor, target, hand, true);
@@ -28,6 +30,7 @@ public final class ActionOnUseHandler {
     private static final Map<UUID, Recent> RECENT = new ConcurrentHashMap<>();
 
     public static InteractionResult fireOncePerTick(Player actor, Entity target, InteractionHand hand) {
+        if (UseSimulation.running() && !actor.level().isClientSide()) return InteractionResult.PASS;
         long now = actor.level().getGameTime();
         UUID uuid = actor.getUUID();
         Recent prev = RECENT.get(uuid);

@@ -158,6 +158,11 @@ public final class ActionOnMouseMovementPower extends PowerType<ActionOnMouseMov
     }
 
     @Override
+    public boolean mirrorsCooldown() {
+        return true;
+    }
+
+    @Override
 
     public boolean isCooldown() {
 

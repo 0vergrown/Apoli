@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.power;
 
+import dev.overgrown.apoli.mobai.MobAiPower;
+import dev.overgrown.apoli.mobai.MobPathingPower;
 import com.mojang.serialization.Codec;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasDefault;
@@ -255,7 +257,12 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("modify_projectile_divergence"), new ModifyProjectileDivergencePower());
         PowerTypeRegistry.register(Apoli.id("modify_enchantability"), new ModifyEnchantabilityPower());
         PowerTypeRegistry.register(Apoli.id("infinite_trades"), new InfiniteTradesPower());
-        PowerTypeRegistry.register(Apoli.id("extra_trades"), new ExtraTradesPower());
+        PowerTypeRegistry.register(
+            Apoli.id("modify_trade"),
+            new ModifyTradePower(),
+            AliasingOptions.builder().addTypeAlias(Apoli.id("extra_trades")).build()
+        );
+        PowerTypeRegistry.registerAliasDefaults(Apoli.id("extra_trades"), AliasDefault.of("replace", Codec.BOOL, false));
         PowerTypeRegistry.register(Apoli.id("modify_anvil"), new ModifyAnvilPower());
         PowerTypeRegistry.register(Apoli.id("prevent_level_event"), new PreventLevelEventPower());
         PowerTypeRegistry.register(Apoli.id("action_on_item_use"), new ActionOnItemUsePower());
@@ -263,12 +270,15 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("action_on_collision"), new ActionOnCollisionPower());
         PowerTypeRegistry.register(Apoli.id("replace_sound_emission"), new ReplaceSoundEmissionPower());
         PowerTypeRegistry.register(Apoli.id("replace_sound_reception"), new ReplaceSoundReceptionPower());
+        PowerTypeRegistry.register(Apoli.id("replace_texture"), new ReplaceTexturePower());
         PowerTypeRegistry.register(Apoli.id("action_on_wake_up"), new ActionOnWakeUpPower());
 
         PowerTypeRegistry.register(Apoli.id("shaking"), new ShakingPower());
 
         PowerTypeRegistry.register(Apoli.id("effect_immunity"), new EffectImmunityPower());
         PowerTypeRegistry.register(Apoli.id("milk_immunity"), new MilkImmunityPower());
+        PowerTypeRegistry.register(MobPathingPower.ID, new MobPathingPower());
+        PowerTypeRegistry.register(MobAiPower.ID, new MobAiPower());
         PowerTypeRegistry.register(
             Apoli.id("ignore_fluid"),
             new IgnoreFluidPower(),
@@ -427,6 +437,7 @@ public final class PowerTypes {
 
         PowerTypeRegistry.register(Apoli.id("prevent_entity_selection"), new PreventEntitySelectionPower(), AliasingOptions.builder().addTypeAlias("apugli:prevent_entity_selection").build());
         PowerTypeRegistry.register(Apoli.id("prevent_bee_anger"), new PreventBeeAngerPower());
+        PowerTypeRegistry.register(Apoli.id("mobs_ignore"), new MobsIgnorePower(), AliasingOptions.builder().addTypeAlias("sync:mobs_ignore").build());
         PowerTypeRegistry.register(Apoli.id("modify_bounciness"), new ModifyBouncinessPower(), AliasingOptions.builder().addTypeAlias(Apoli.id("modify_block_bounciness")).build());
 
         PowerTypeRegistry.register(Apoli.id("modify_fog"), new ModifyFogPower(), AliasingOptions.builder().addTypeAlias(Apoli.id("blindness")).build());

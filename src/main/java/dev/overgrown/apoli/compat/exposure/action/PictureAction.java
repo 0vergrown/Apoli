@@ -140,7 +140,7 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
         if (cfg.bientityAction().isPresent() && subjects.isEmpty()) return false;
         Vec3 pos = cfg.at().in(frame);
         BlockCtx block = null;
-        if (cfg.blockAction().isPresent()) {
+        if (cfg.blockAction().isPresent() || cfg.blockCondition().isPresent()) {
             if (pos == null || place == null) return false;
             BlockPos at = BlockPos.containing(pos);
             block = new BlockCtx(at, place.getBlockState(at), place, holder);
@@ -152,7 +152,7 @@ public final class PictureAction implements ActionType<EntityCtx, PictureAction.
             for (Entity subject : subjects) {
                 cfg.bientityAction().ifPresent(action -> action.run(new BiEntityCtx(holder, subject, level)));
             }
-            if (target != null) cfg.blockAction().get().run(target);
+            if (target != null) cfg.blockAction().ifPresent(action -> action.run(target));
             cfg.entityAction().ifPresent(action -> action.run(new EntityCtx(holder, holder.level())));
         });
         return true;

@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.gui;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.strings.FilledMenuProvider;
+import dev.overgrown.apoli.strings.StrFill;
+import dev.overgrown.apoli.strings.StrInterp;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
 import net.minecraft.core.Registry;
@@ -30,7 +33,10 @@ public final class ApoliMenus {
     }
 
     public static void open(ServerPlayer player, MenuProvider provider) {
-        open(player, () -> player.openMenu(provider));
+        Component title = provider.getDisplayName();
+        MenuProvider shown = title != null && !(provider instanceof ExtendedScreenHandlerFactory) && StrInterp.hasTemplate(title)
+            ? new FilledMenuProvider(provider, StrFill.component(title, player)) : provider;
+        open(player, () -> player.openMenu(shown));
     }
 
     public static void open(ServerPlayer player, Runnable opener) {
@@ -45,6 +51,7 @@ public final class ApoliMenus {
     }
 
     public static void openGui(ServerPlayer player, Component title, GuiOpenData data, MenuConstructor factory) {
+        Component shown = StrFill.component(title, player);
         player.openMenu(new ExtendedScreenHandlerFactory<GuiOpenData>() {
             @Override
             public GuiOpenData getScreenOpeningData(ServerPlayer opener) {
@@ -53,7 +60,7 @@ public final class ApoliMenus {
 
             @Override
             public Component getDisplayName() {
-                return title;
+                return shown;
             }
 
             @Override
