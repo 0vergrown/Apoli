@@ -11,7 +11,6 @@ import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Optional;
 
-// Fills a gun's magazine, or adds "amount" rounds without going over its size.
 public record RefillAmmoAction(Optional<Integer> amount) {
     private static final MapCodec<RefillAmmoAction> CODEC =
         LoggedOptionalField.strict("amount", Codec.intRange(1, Integer.MAX_VALUE)).xmap(RefillAmmoAction::new, RefillAmmoAction::amount);

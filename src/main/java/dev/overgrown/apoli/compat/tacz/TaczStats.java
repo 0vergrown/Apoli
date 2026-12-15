@@ -26,8 +26,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
-// modify_gun for TaCZ. Stats change where TaCZ works them out from the gun's attachments, on each side for itself. That
-// happens when a gun is drawn or its attachments change, and here when the player's active modify_gun powers change.
 final class TaczStats {
     private TaczStats() {}
 
@@ -59,7 +57,6 @@ final class TaczStats {
             cache.setCache(GunProperties.PIERCE, (int) Math.max(1L, Math.round(modified)));
         }
 
-        // One map holds the spread of every stance, aiming included.
         Map<InaccuracyType, Float> spread = cache.getCache(GunProperties.INACCURACY);
         if (spread != null) {
             Map<InaccuracyType, Float> modified = new EnumMap<>(InaccuracyType.class);
@@ -80,7 +77,6 @@ final class TaczStats {
         if (client && !player.isLocalPlayer()) return;
         Map<UUID, Applied> all = client ? CLIENT : SERVER;
         Applied applied = all.get(player.getUUID());
-        // A new player entity starts with stats TaCZ works out afresh.
         int before = applied != null && applied.player().get() == player ? applied.signature() : 0;
         if (before == 0 && !PowerLookup.holdsType(player, GunPowers.MODIFY_GUN)) return;
         if (IGun.getIGunOrNull(player.getMainHandItem()) == null) return;
@@ -91,16 +87,24 @@ final class TaczStats {
         AttachmentPropertyManager.postChangeEvent(player, player.getMainHandItem());
     }
 
-    // Changes with the set of active powers and with what their modifiers come to. 0 when there are none.
     private static int signature(Player player) {
         int[] hash = {0};
         GunPowers.active(player, GunPowers.MODIFY_GUN, ModifyGun.class, cfg -> {
-            hash[0] = 31 * hash[0] + System.identityHashCode(cfg) + 1;
-            for (List<AttributeModifier> mods : List.of(cfg.inaccuracy(), cfg.aimInaccuracy(), cfg.aimTime(), cfg.bulletSpeed(),
-                cfg.armorIgnore(), cfg.knockback(), cfg.pierce(), cfg.effectiveRange(), cfg.weight())) {
-                if (!mods.isEmpty()) hash[0] = 31 * hash[0] + Double.hashCode(AttributeModifierHelper.apply(1.0, mods, player));
-            }
+            int h = 31 * hash[0] + System.identityHashCode(cfg) + 1;
+            h = mix(h, cfg.inaccuracy(), player);
+            h = mix(h, cfg.aimInaccuracy(), player);
+            h = mix(h, cfg.aimTime(), player);
+            h = mix(h, cfg.bulletSpeed(), player);
+            h = mix(h, cfg.armorIgnore(), player);
+            h = mix(h, cfg.knockback(), player);
+            h = mix(h, cfg.pierce(), player);
+            h = mix(h, cfg.effectiveRange(), player);
+            hash[0] = mix(h, cfg.weight(), player);
         });
         return hash[0];
+    }
+
+    private static int mix(int hash, List<AttributeModifier> mods, Player player) {
+        return mods.isEmpty() ? hash : 31 * hash + Double.hashCode(AttributeModifierHelper.apply(1.0, mods, player));
     }
 }

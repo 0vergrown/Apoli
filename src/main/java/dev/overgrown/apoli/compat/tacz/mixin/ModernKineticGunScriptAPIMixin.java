@@ -13,8 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
-// ammo_save_chance. Guns fed from the inventory don't take the round; for others it goes back into the magazine, also
-// when it came from the barrel.
 @Mixin(ModernKineticGunScriptAPI.class)
 public abstract class ModernKineticGunScriptAPIMixin {
 

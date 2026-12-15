@@ -82,10 +82,12 @@ public final class BlockedKeys {
     }
 
     public static boolean blocksScroll() {
+        if (dev.overgrown.apoli.mobai.client.PilotClient.driven()) return true;
         return any && scroll;
     }
 
     public static boolean blocks(KeyMapping mapping) {
+        if (dev.overgrown.apoli.mobai.client.PilotClient.blocks(mapping)) return true;
         if (!any) return false;
         if (!forced && ForcedKeys.isForced(mapping)) return false;
         return all || named.contains(mapping.getName());

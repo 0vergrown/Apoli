@@ -55,6 +55,8 @@ public final class ModCompat {
 
     public static final boolean SPELL_ENGINE = ModList.get().isLoaded("spell_engine");
 
+    public static final boolean CARPET = ModList.get().isLoaded("carpet");
+
     public static final boolean POINT_BLANK = ModList.get().isLoaded("pointblank");
 
     public static final boolean EXPOSURE = ModList.get().isLoaded("exposure");

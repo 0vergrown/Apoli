@@ -10,7 +10,6 @@ import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Optional;
@@ -40,17 +39,20 @@ public final class VelocityCondition implements ConditionType<EntityCtx, Velocit
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
         Entity entity = ctx.raw();
-        Vec3 velocity = MovingCondition.movement(entity);
+        double[] movement = MovingCondition.movement(entity);
+        double x = movement[0];
+        double y = movement[1];
+        double z = movement[2];
         if (cfg.perAxis()) {
-            return passes(cfg, cfg.x, velocity.x, entity) && passes(cfg, cfg.y, velocity.y, entity)
-                && passes(cfg, cfg.z, velocity.z, entity);
+            return passes(cfg, cfg.x, x, entity) && passes(cfg, cfg.y, y, entity) && passes(cfg, cfg.z, z, entity);
         }
-        double value = cfg.axes.isEmpty() ? velocity.length() : 0.0;
-        for (Axis axis : cfg.axes) {
-            value += switch (axis) {
-                case X -> velocity.x;
-                case Y -> velocity.y;
-                case Z -> velocity.z;
+        List<Axis> axes = cfg.axes;
+        double value = axes.isEmpty() ? Math.sqrt(x * x + y * y + z * z) : 0.0;
+        for (int i = 0; i < axes.size(); i++) {
+            value += switch (axes.get(i)) {
+                case X -> x;
+                case Y -> y;
+                case Z -> z;
             };
         }
         return cfg.comparison.compare(value, cfg.compareTo.eval(entity));

@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-// Data pack textures: PNG files under data/<namespace>/textures/ are sent to every player and registered on their
-// game as <namespace>:textures/..., so powers can use them without a resource pack.
 public final class PackTextures {
     private PackTextures() {}
 
@@ -46,7 +44,6 @@ public final class PackTextures {
     public static void init() {
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
             event.addListener((ResourceManagerReloadListener) manager -> load(manager)));
-        // Fires when a player joins and after /reload. An empty list tells the client to drop what it had.
         NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> event.getRelevantPlayers().forEach(PackTextures::sendManifest));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) ->
             OUTBOX.tick(event.getServer().getPlayerList().getPlayers(), generation));

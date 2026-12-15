@@ -14,7 +14,7 @@ public class RadialMenuScreen extends Screen {
 
     public RadialMenuScreen(RadialMenuOpenS2C payload) {
         super(Component.translatable("screen.apoli.radial_menu"));
-        this.radialMenu = new RadialMenu(payload.entries(), payload.sprite().orElse(null), payload.nonce());
+        this.radialMenu = new RadialMenu(payload.entries(), payload.sprite().orElse(null), payload.nonce(), payload.closeable());
         this.elapsedTime = 0;
     }
 
@@ -61,6 +61,8 @@ public class RadialMenuScreen extends Screen {
 
     @Override
     public void onClose() {
+        radialMenu.onClose();
+        if (!radialMenu.closeable()) return;
         super.onClose();
         radialMenu.resetButtons();
     }

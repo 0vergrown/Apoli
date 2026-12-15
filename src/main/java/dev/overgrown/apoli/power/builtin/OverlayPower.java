@@ -31,7 +31,7 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
         DrawPhase drawPhase,
         boolean hideWithHud,
         boolean visibleInThirdPerson,
-        int guiScaleLock,
+        Expression guiScaleLock,
         Expression x,
         Expression y,
         Optional<Expression> width,
@@ -138,7 +138,7 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
         DrawPhase.CODEC.optionalFieldOf("draw_phase", DrawPhase.ABOVE_HUD).forGetter(Entry::drawPhase),
         Codec.BOOL.optionalFieldOf("hide_with_hud", true).forGetter(Entry::hideWithHud),
         Codec.BOOL.optionalFieldOf("visible_in_third_person", false).forGetter(Entry::visibleInThirdPerson),
-        Codec.INT.optionalFieldOf("gui_scale_lock", 0).forGetter(Entry::guiScaleLock)
+        Expression.INT_OR_EXPR.optionalFieldOf("gui_scale_lock", Expression.constant(0)).forGetter(Entry::guiScaleLock)
     ).apply(i, (texture, strength, red, green, blue, drawMode, drawPhase, hideWithHud, thirdPerson, guiScaleLock) ->
         new Entry(texture, strength, red, green, blue, drawMode, drawPhase, hideWithHud, thirdPerson, guiScaleLock,
             Expression.constant(0), Expression.constant(0), Optional.empty(), Optional.empty(),

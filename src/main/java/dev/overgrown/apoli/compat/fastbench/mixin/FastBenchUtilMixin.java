@@ -19,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = FastBenchUtil.class, remap = false)
@@ -51,6 +52,16 @@ public abstract class FastBenchUtilMixin {
                                                     CraftingInventoryExt inv, ResultContainer result,
                                                     @Local(ordinal = 1) RecipeHolder<CraftingRecipe> recipe) {
         return ModifyCraftingHandler.modifyResult(player, level, recipe == null ? null : recipe.id(), original);
+    }
+
+    @ModifyArg(method = "handleShiftCraft(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/world/inventory/Slot;Ldev/shadowsoffire/fastbench/util/CraftingInventoryExt;Lnet/minecraft/world/inventory/ResultContainer;Ldev/shadowsoffire/fastbench/util/FastBenchUtil$OutputMover;)Lnet/minecraft/world/item/ItemStack;",
+        at = @At(value = "INVOKE",
+            target = "Ldev/shadowsoffire/fastbench/util/FastBenchUtil$OutputMover;merge(Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/world/item/ItemStack;)Z"),
+        index = 1)
+    private static ItemStack apoli$actOnShiftCraft(ItemStack stack, @Local(argsOnly = true) Player player,
+                                                   @Local(argsOnly = true) Slot resultSlot) {
+        ModifyCraftingHandler.quickCraft(player, resultSlot, stack);
+        return stack;
     }
 
     @ModifyExpressionValue(method = "handleShiftCraft(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/world/inventory/Slot;Ldev/shadowsoffire/fastbench/util/CraftingInventoryExt;Lnet/minecraft/world/inventory/ResultContainer;Ldev/shadowsoffire/fastbench/util/FastBenchUtil$OutputMover;)Lnet/minecraft/world/item/ItemStack;",

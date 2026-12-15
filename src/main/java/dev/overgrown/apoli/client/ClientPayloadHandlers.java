@@ -18,6 +18,11 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class ClientPayloadHandlers {
     private ClientPayloadHandlers() {}
 
+    public static void onCarriedItem(dev.overgrown.apoli.network.payload.CarriedItemS2C msg) {
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) player.containerMenu.setCarried(msg.stack());
+    }
+
     public static void onSyncPowers(SyncPowersS2C msg) {
         ClientPowerState.applyPowersSync(msg);
     }

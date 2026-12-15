@@ -127,7 +127,6 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
         ).apply(i, Config::new));
     }
 
-    // Only where the player clicked comes from the client.
     public static void click(ServerPlayer player, String id, double x, double y, int button) {
         if (!Button.known(button) || !(x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0)) return;
         if (player.isSpectator() || !PowerLookup.holdsType(player, CANONICAL)) return;
@@ -240,7 +239,6 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
         }
     }
 
-    // What the holder could click on in this picture, for the outline.
     public static List<PictureLens.Subject> outlined(@Nullable Entity holder, Frame frame) {
         List<PictureLens.Subject> subjects = new ArrayList<>();
         if (!PowerLookup.holdsType(holder, CANONICAL)) return subjects;
@@ -266,6 +264,11 @@ public final class PictureClickPower extends PowerType<PictureClickPower.Config>
     @Override
     public void onRemoved(ResourceLocation powerId, Config cfg, PowerContainer holder, ResourceLocation source) {
         if (!holder.hasPower(powerId)) cooldowns.remove(new StateKey(holder.rawOwner().getUUID(), powerId));
+    }
+
+    @Override
+    public boolean mirrorsCooldown() {
+        return true;
     }
 
     @Override

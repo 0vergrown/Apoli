@@ -11,9 +11,11 @@ import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -140,6 +142,27 @@ public final class DisableSlotPower extends PowerType<DisableSlotPower.Config> {
             inventory.setItem(index, stack.copyAndClear());
         }
         return stack.isEmpty();
+    }
+
+    public static boolean refuses(Slot slot, ItemStack stack) {
+        return slot.container instanceof Inventory inventory && has(inventory.player)
+            && disabled(inventory.player, slot.getContainerSlot(), stack);
+    }
+
+    public static boolean refusesHandSwap(Player player) {
+        if (!has(player)) return false;
+        ItemStack main = player.getMainHandItem();
+        ItemStack off = player.getOffhandItem();
+        return !main.isEmpty() && disabled(player, Inventory.SLOT_OFFHAND, main)
+            || !off.isEmpty() && disabled(player, player.getInventory().selected, off);
+    }
+
+    public static int containerIndexOf(EquipmentSlot slot) {
+        return switch (slot) {
+            case FEET, LEGS, CHEST, HEAD -> Inventory.INVENTORY_SIZE + slot.getIndex();
+            case OFFHAND -> Inventory.SLOT_OFFHAND;
+            default -> -1;
+        };
     }
 
 }

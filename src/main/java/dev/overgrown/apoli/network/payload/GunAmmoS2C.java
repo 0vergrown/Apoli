@@ -11,8 +11,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
-// The server added rounds to the Point Blank gun in the player's hand. Point Blank's client keeps its own count and
-// would only notice a few seconds later.
 public record GunAmmoS2C(UUID gun, int added) implements CustomPacketPayload {
     public static final Type<GunAmmoS2C> TYPE = new Type<>(Apoli.id("gun_ammo"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GunAmmoS2C> STREAM_CODEC = StreamCodec.composite(

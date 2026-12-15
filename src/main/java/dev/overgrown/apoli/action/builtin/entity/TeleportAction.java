@@ -12,11 +12,15 @@ import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.Space;
+import dev.overgrown.apoli.entity.PendingTeleports;
 import dev.overgrown.apoli.entity.TeleportHelper;
 import dev.overgrown.apoli.power.builtin.PreventTeleportHandler;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
@@ -36,8 +40,31 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
         boolean loadedChunksOnly,
         Optional<EntityAction> beforeAction,
         Optional<EntityAction> successAction,
-        Optional<EntityAction> failAction
+        Optional<EntityAction> failAction,
+        Optional<Surface> heightmap,
+        boolean waitForChunks
     ) {}
+
+    public enum Surface implements StringRepresentable {
+        WORLD_SURFACE("world_surface", Heightmap.Types.WORLD_SURFACE),
+        MOTION_BLOCKING("motion_blocking", Heightmap.Types.MOTION_BLOCKING),
+        MOTION_BLOCKING_NO_LEAVES("motion_blocking_no_leaves", Heightmap.Types.MOTION_BLOCKING_NO_LEAVES),
+        OCEAN_FLOOR("ocean_floor", Heightmap.Types.OCEAN_FLOOR);
+
+        public static final Codec<Surface> CODEC = StringRepresentable.fromEnum(Surface::values);
+        private final String name;
+        private final Heightmap.Types type;
+
+        Surface(String name, Heightmap.Types type) {
+            this.name = name;
+            this.type = type;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return name;
+        }
+    }
 
     @Override
     public MapCodec<Cfg> codec() {
@@ -56,7 +83,9 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
                 Codec.BOOL.optionalFieldOf("loaded_chunks_only", true).forGetter(Cfg::loadedChunksOnly),
                 LoggedOptionalField.of("before_action", EntityAction.CODEC).forGetter(Cfg::beforeAction),
                 LoggedOptionalField.of("success_action", EntityAction.CODEC).forGetter(Cfg::successAction),
-                LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction)
+                LoggedOptionalField.of("fail_action", EntityAction.CODEC).forGetter(Cfg::failAction),
+                Surface.CODEC.optionalFieldOf("heightmap").forGetter(Cfg::heightmap),
+                Codec.BOOL.optionalFieldOf("wait_for_chunks", false).forGetter(Cfg::waitForChunks)
             ).apply(i, Cfg::new)),
             java.util.Map.of("relative_to_position", "relative"));
     }
@@ -75,13 +104,40 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
         Vec3 destination = cfg.relative
             ? entity.position().add(cfg.space.toGlobal(entity, raw))
             : raw;
+        double offset = raw.y;
 
-        if (cfg.loadedChunksOnly && !TeleportHelper.chunkLoaded(level, destination.x, destination.z)) {
-            cfg.failAction.ifPresent(a -> a.run(ctx));
-            return;
+        if (!PendingTeleports.ready(level, destination.x, destination.z)) {
+            if (cfg.waitForChunks) {
+                PendingTeleports.await(entity, level, destination.x, destination.z,
+                    () -> arrive(cfg, entity, level, destination, offset),
+                    () -> cfg.failAction.ifPresent(a -> a.run(EntityCtx.of(entity, entity.level()))));
+                return;
+            }
+            if (cfg.loadedChunksOnly && !TeleportHelper.chunkLoaded(level, destination.x, destination.z)) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
         }
-        if (!TeleportHelper.landingAllowed(entity, level, destination.x, destination.y, destination.z,
-            cfg.landingBlockCondition, cfg.landingCondition)) {
+        arrive(cfg, entity, level, destination, offset);
+    }
+
+    private static void arrive(Cfg cfg, Entity entity, ServerLevel level, Vec3 destination, double offset) {
+        EntityCtx ctx = EntityCtx.of(entity, entity.level());
+        double x = destination.x;
+        double y = destination.y;
+        double z = destination.z;
+        if (cfg.heightmap.isPresent()) {
+            int blockX = Mth.floor(x);
+            int blockZ = Mth.floor(z);
+            int surface = level.getChunk(blockX >> 4, blockZ >> 4)
+                .getHeight(cfg.heightmap.get().type, blockX & 15, blockZ & 15) + 1;
+            if (surface <= level.getMinBuildHeight()) {
+                cfg.failAction.ifPresent(a -> a.run(ctx));
+                return;
+            }
+            y = surface + offset;
+        }
+        if (!TeleportHelper.landingAllowed(entity, level, x, y, z, cfg.landingBlockCondition, cfg.landingCondition)) {
             cfg.failAction.ifPresent(a -> a.run(ctx));
             return;
         }
@@ -96,7 +152,7 @@ public final class TeleportAction implements ActionType<EntityCtx, TeleportActio
             cfg.beforeAction.get().run(ctx);
             if (entity.isRemoved()) return;
         }
-        Entity moved = TeleportHelper.teleport(entity, level, destination.x, destination.y, destination.z, yaw, pitch);
+        Entity moved = TeleportHelper.teleport(entity, level, x, y, z, yaw, pitch);
         if (moved == null) {
             cfg.failAction.ifPresent(a -> a.run(ctx));
             return;

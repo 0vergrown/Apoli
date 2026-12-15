@@ -58,7 +58,6 @@ public abstract class HurtingItemMixin {
         return hurt;
     }
 
-    // How fast damage falls off follows the range too, or hits past the old range would do nothing.
     @ModifyExpressionValue(method = "hurtEntity", at = @At(value = "FIELD",
         target = "Lcom/vicmatskiv/pointblank/item/HurtingItem;maxShootingDistance:D", opcode = Opcodes.GETFIELD))
     private double apoli$modifyRange(double distance, LivingEntity player, EntityHitResult hit, Entity projectile, ItemStack gunStack) {

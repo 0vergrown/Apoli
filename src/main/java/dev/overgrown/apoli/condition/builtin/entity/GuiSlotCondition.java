@@ -34,8 +34,9 @@ public final class GuiSlotCondition implements ConditionType<EntityCtx, GuiSlotC
         GuiMenu menu = GuiPower.openMenu(ctx.entity());
         if (menu == null) return false;
         int count = 0;
-        for (GuiMenu.GuiSlot slot : menu.slotsNamed(cfg.slot())) {
-            ItemStack stack = slot.getItem();
+        int[] slots = menu.layout().slotsNamed(cfg.slot());
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack stack = menu.guiSlot(slots[i]).getItem();
             if (stack.isEmpty()) continue;
             if (cfg.itemCondition().isPresent()
                 && !cfg.itemCondition().get().test(new ItemCtx(stack, ctx.level(), menu.player()))) continue;

@@ -332,7 +332,7 @@ public class SkillTreeScreen extends Screen {
         ResourceLocation box = obtained ? BOX_OBTAINED : BOX_UNOBTAINED;
 
         boolean flipRight = wx + 26 + boxWidth >= INSIDE_W;
-        int bx = flipRight ? wx + 26 - boxWidth : wx;
+        int bx = flipRight ? wx + 32 - boxWidth : wx;
         int by = wy;
 
         int descPanelH = 32 + lines.size() * 9;
@@ -344,7 +344,7 @@ public class SkillTreeScreen extends Screen {
         g.blitSprite(box, 200, 26, 0, 0, bx, by, half, 26);
         g.blitSprite(box, 200, 26, 200 - (boxWidth - half), 0, bx + half, by, boxWidth - half, 26);
         drawFrame(g, wx + 3, wy, e.frame(), obtained);
-        g.drawString(this.font, e.name(), bx + 32, by + 9, 0xFFFFFF);
+        g.drawString(this.font, e.name(), flipRight ? bx + 5 : bx + 32, by + 9, 0xFFFFFF);
         if (!lines.isEmpty()) {
             int textY = flipUp ? by + 26 - descPanelH + 7 : by + 9 + 17;
             for (int i = 0; i < lines.size(); i++) {

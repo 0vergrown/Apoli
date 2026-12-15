@@ -17,6 +17,7 @@ public final class BiEntityActions {
             AliasingOptions.builder().addTypeAlias(Apoli.id("change_resource"))
                 .addTypeAlias("origins:change_resource").build());
         ActionTypes.BI_ENTITY.register(Apoli.id("punch"), new PunchBiEntityAction());
+        ActionTypes.BI_ENTITY.register(Apoli.id("use"), new UseBiEntityAction());
         ActionTypes.BI_ENTITY.register(Apoli.id("teleport_to"), new TeleportToBiEntityAction(false));
         ActionTypes.BI_ENTITY.register(Apoli.id("swap"), new TeleportToBiEntityAction(true));
         ActionTypes.BI_ENTITY.register(Apoli.id("explode"), new ExplodeBiEntityAction());

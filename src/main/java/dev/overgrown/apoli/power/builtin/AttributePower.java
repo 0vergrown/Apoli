@@ -47,6 +47,7 @@ public final class AttributePower extends PowerType<AttributePower.Cfg> {
     private record Plan(Cfg cfg, Optional<EntityCondition> condition, Slot[] slots) {}
 
     private static final Map<ResourceLocation, Plan> PLANS = new ConcurrentHashMap<>();
+    private static final java.util.Set<ResourceLocation> BOUNDED = ConcurrentHashMap.newKeySet();
 
     private static final MapCodec<Cfg> CFG_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
         AttributeModifier.CODEC.optionalFieldOf("modifier").forGetter(c -> Optional.empty()),
@@ -107,7 +108,9 @@ public final class AttributePower extends PowerType<AttributePower.Cfg> {
             if (modifier.attribute().isEmpty()) continue;
             Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(modifier.attribute().get()).orElse(null);
             if (attribute == null) continue;
-            slots.add(new Slot(attribute, ResourceLocation.fromNamespaceAndPath("apoli", prefix + idx),
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("apoli", prefix + idx);
+            if (modifier.operation().bounds()) BOUNDED.add(id);
+            slots.add(new Slot(attribute, id,
                 modifier.operation().vanillaOperation(), attribute.value() == Attributes.MAX_HEALTH.value(), modifier));
         }
         Power loaded = ApoliPowers.get(powerId);
@@ -128,7 +131,9 @@ public final class AttributePower extends PowerType<AttributePower.Cfg> {
                 if (current != null) replace(entity, instance, slot, null, updateHealth);
                 continue;
             }
-            double value = slot.modifier.resolveInput(entity, holder, instance.getBaseValue());
+            double input = slot.modifier.resolveInput(entity, holder, instance.getBaseValue());
+            double value = slot.modifier.operation().contextual() ? contextual(instance, slot, input)
+                : slot.modifier.operation().vanillaAmount(input);
             if (current != null && current.operation() == slot.operation
                     && Math.abs(current.amount() - value) < 1.0e-6) {
                 continue;
@@ -137,6 +142,23 @@ public final class AttributePower extends PowerType<AttributePower.Cfg> {
                 new net.minecraft.world.entity.ai.attributes.AttributeModifier(slot.id, value, slot.operation),
                 updateHealth);
         }
+    }
+
+    private static double contextual(AttributeInstance instance, Slot slot, double input) {
+        double added = instance.getBaseValue();
+        double baseFactor = 1.0;
+        double totalFactor = 1.0;
+        for (net.minecraft.world.entity.ai.attributes.AttributeModifier other : instance.getModifiers()) {
+            if (other.id().equals(slot.id)) continue;
+            switch (other.operation()) {
+                case ADD_VALUE -> {
+                    if (!BOUNDED.contains(other.id())) added += other.amount();
+                }
+                case ADD_MULTIPLIED_BASE -> baseFactor += other.amount();
+                case ADD_MULTIPLIED_TOTAL -> totalFactor *= 1.0 + other.amount();
+            }
+        }
+        return slot.modifier.operation().vanillaAmount(input, added, baseFactor, totalFactor);
     }
 
     private static void strip(LivingEntity entity, Slot[] slots, boolean updateHealth) {

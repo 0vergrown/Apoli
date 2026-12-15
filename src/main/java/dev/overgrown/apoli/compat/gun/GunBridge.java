@@ -22,7 +22,6 @@ public final class GunBridge {
         return null;
     }
 
-    // The gun's type in its own mod, such as "pistol", or null when it has none.
     public static @Nullable String gunType(ResourceLocation gun) {
         if (ModCompat.POINT_BLANK) {
             String type = PointBlankGuns.gunType(gun);
@@ -41,13 +40,11 @@ public final class GunBridge {
         return ModCompat.TACZ && TaczGuns.isReloading(entity);
     }
 
-    // "auto", "semi" or "burst".
     public static @Nullable String fireMode(ItemStack stack) {
         if (ModCompat.POINT_BLANK && PointBlankGuns.isGun(stack)) return PointBlankGuns.fireMode(stack);
         return ModCompat.TACZ ? TaczGuns.fireMode(stack) : null;
     }
 
-    // Rounds in the magazine.
     public static int rounds(ItemStack stack) {
         if (ModCompat.POINT_BLANK && PointBlankGuns.isGun(stack)) return PointBlankGuns.rounds(stack);
         return ModCompat.TACZ ? TaczGuns.rounds(stack) : 0;
@@ -72,7 +69,6 @@ public final class GunBridge {
         return ModCompat.TACZ ? TaczGuns.ammoId(stack) : null;
     }
 
-    // Adds rounds to the magazine, up to its size. The holder is the entity carrying the gun, when known.
     public static void refill(ItemStack stack, int rounds, @Nullable LivingEntity holder) {
         if (stack.isEmpty()) return;
         if (ModCompat.POINT_BLANK && PointBlankGuns.isGun(stack)) PointBlankGuns.refill(stack, rounds, holder);

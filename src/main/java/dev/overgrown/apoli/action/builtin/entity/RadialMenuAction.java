@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.RadialMenuEntry;
 import dev.overgrown.apoli.network.payload.RadialMenuOpenS2C;
@@ -19,13 +20,20 @@ import java.util.Optional;
 
 public final class RadialMenuAction implements ActionType<EntityCtx, RadialMenuAction.Cfg> {
 
-    public record Cfg(List<RadialMenuEntry> entries, Optional<ResourceLocation> sprite) {}
+    public record Cfg(
+        List<RadialMenuEntry> entries,
+        Optional<ResourceLocation> sprite,
+        boolean closeable,
+        Optional<EntityAction> onClose
+    ) {}
 
     @Override
     public MapCodec<Cfg> codec() {
         return RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.list(RadialMenuEntry.CODEC).fieldOf("entries").forGetter(Cfg::entries),
-            IdCodecs.ID.optionalFieldOf("sprite_location").forGetter(Cfg::sprite)
+            IdCodecs.ID.optionalFieldOf("sprite_location").forGetter(Cfg::sprite),
+            Codec.BOOL.optionalFieldOf("closeable", true).forGetter(Cfg::closeable),
+            LoggedOptionalField.of("on_close_action", EntityAction.CODEC).forGetter(Cfg::onClose)
         ).apply(instance, Cfg::new));
     }
 
@@ -59,6 +67,6 @@ public final class RadialMenuAction implements ActionType<EntityCtx, RadialMenuA
         }
         if (display.isEmpty()) return;
 
-        ApoliNetwork.openRadialMenu(player, cfg.sprite, display, actions);
+        ApoliNetwork.openRadialMenu(player, cfg.sprite, display, actions, cfg.onClose, cfg.closeable);
     }
 }

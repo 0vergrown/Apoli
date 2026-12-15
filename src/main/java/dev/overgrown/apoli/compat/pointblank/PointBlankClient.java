@@ -21,14 +21,12 @@ public final class PointBlankClient {
         return state != null && state.isReloading();
     }
 
-    // Adds to the gun's own count on the client, and puts off its next check of the item, which may be older.
     public static void onAmmo(GunAmmoS2C payload) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
         ItemStack held = player.getMainHandItem();
         FireModeInstance mode = GunItem.getFireModeInstance(held);
         if (mode == null || !(held.getItem() instanceof GunItem gun) || !payload.gun().equals(GunItem.getItemStackId(held))) return;
-        // Looked up by slot: in singleplayer the server has a state under the same ID.
         GunClientState state = GunClientState.getState(player, held, player.getInventory().selected, false);
         if (state == null) return;
         GunClientStateAccessor accessor = (GunClientStateAccessor) state;

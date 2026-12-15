@@ -16,6 +16,8 @@ import dev.overgrown.apoli.network.payload.GuiStateS2C;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.builtin.EntitySetPower;
 import dev.overgrown.apoli.power.builtin.GuiPower;
+import dev.overgrown.apoli.strings.GuiStrings;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.nbt.CompoundTag;
@@ -72,6 +74,7 @@ public final class GuiMenu extends AbstractContainerMenu {
     private boolean[] parsed;
     private boolean closing;
     private boolean closed;
+    private boolean closeRequested;
     private long lastTick = Long.MIN_VALUE;
     private int entityRefresh;
 
@@ -92,7 +95,7 @@ public final class GuiMenu extends AbstractContainerMenu {
         this.data = new int[layout.dataCount()];
         this.values = Arrays.copyOf(values, layout.valueCount());
         this.texts = new String[layout.textBoxCount()];
-        for (int k = 0; k < this.texts.length; k++) this.texts[k] = k < texts.length ? texts[k] : layout.textBox(k).start();
+        for (int k = 0; k < this.texts.length; k++) this.texts[k] = k < texts.length ? texts[k] : layout.textBox(k).start(owner);
         this.sliders = new double[layout.sliderCount()];
         for (int k = 0; k < this.sliders.length; k++) {
             this.sliders[k] = k < sliders.length ? range(k).snap(sliders[k]) : slider(k).start(this::value);
@@ -197,6 +200,10 @@ public final class GuiMenu extends AbstractContainerMenu {
         return closing;
     }
 
+    public void requestClose() {
+        closeRequested = true;
+    }
+
     public boolean named(ResourceLocation gui) {
         return storageKey.equals(gui) || powerId.equals(gui);
     }
@@ -271,15 +278,16 @@ public final class GuiMenu extends AbstractContainerMenu {
     }
 
     private void sendState() {
-        Map<Integer, Double> changed = new HashMap<>();
-        double[] now = layout.evaluate(owner);
-        for (int k = 0; k < now.length; k++) {
-            if (now[k] == values[k]) continue;
-            values[k] = now[k];
-            changed.put(k, now[k]);
+        Map<Integer, Double> changed = null;
+        for (int k = 0; k < values.length; k++) {
+            double now = layout.value(k, owner);
+            if (now == values[k]) continue;
+            values[k] = now;
+            if (changed == null) changed = new HashMap<>();
+            changed.put(k, now);
         }
-        if (changed.isEmpty() && staleTexts.isEmpty()) return;
-        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed, Map.copyOf(staleTexts)));
+        if (changed == null && staleTexts.isEmpty()) return;
+        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed == null ? Map.of() : changed, Map.copyOf(staleTexts)));
         staleTexts.clear();
     }
 
@@ -338,6 +346,7 @@ public final class GuiMenu extends AbstractContainerMenu {
                 lastTick = now;
                 refresh(false);
                 sendState();
+                GuiStrings.tick(this, owner);
                 tickPressed();
                 if (closed) return;
             }
@@ -431,7 +440,7 @@ public final class GuiMenu extends AbstractContainerMenu {
         }
         if (!parsed[ordinal]) {
             parsed[ordinal] = true;
-            String raw = view.selector().orElse("");
+            String raw = StrFill.text(view.selector().orElse(""), owner);
             try {
                 selectors[ordinal] = new EntitySelectorParser(new StringReader(raw), true).parse();
             } catch (CommandSyntaxException e) {
@@ -556,7 +565,7 @@ public final class GuiMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player viewer) {
-        return owner == null || !closed && GuiPower.stillValid(viewer, powerId);
+        return owner == null || !closed && !closeRequested && GuiPower.stillValid(viewer, powerId);
     }
 
     @Override

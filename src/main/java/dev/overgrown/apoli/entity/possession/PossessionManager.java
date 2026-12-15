@@ -7,6 +7,7 @@ import dev.overgrown.apoli.network.payload.PossessionSyncS2C;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -22,7 +23,7 @@ import java.util.UUID;
 
 public final class PossessionManager {
 
-    private record Session(ServerPlayer possessor, Mob host, long endTick, @Nullable BiEntityAction endAction,
+    private record Session(ServerPlayer possessor, LivingEntity host, long endTick, @Nullable BiEntityAction endAction,
                            boolean hostAttacks) {}
 
     private static final Map<UUID, Session> BY_POSSESSOR = new HashMap<>();
@@ -31,7 +32,13 @@ public final class PossessionManager {
     private PossessionManager() {}
 
     public static boolean canPossess(ServerPlayer possessor, Entity target) {
-        if (!(target instanceof Mob host) || host instanceof EnderDragon) return false;
+        if (!(target instanceof LivingEntity host) || host == possessor) return false;
+        if (host instanceof Player watched) {
+            if (!(watched instanceof ServerPlayer) || watched.isSpectator()) return false;
+            if (Possession.hostOf(watched) != null || Possession.possessorOf(possessor) != null) return false;
+        } else if (!(host instanceof Mob) || host instanceof EnderDragon) {
+            return false;
+        }
         if (possessor.isRemoved() || !possessor.isAlive() || possessor.isSpectator()) return false;
         if (host.isRemoved() || !host.isAlive()) return false;
         if (host.level() != possessor.level()) return false;
@@ -39,7 +46,7 @@ public final class PossessionManager {
         return current == null || current == possessor;
     }
 
-    public static boolean start(ServerPlayer possessor, Mob host, int duration, @Nullable BiEntityAction endAction,
+    public static boolean start(ServerPlayer possessor, LivingEntity host, int duration, @Nullable BiEntityAction endAction,
                                 boolean hostAttacks) {
         if (!canPossess(possessor, host)) return false;
         long endTick = duration > 0 ? possessor.server.overworld().getGameTime() + duration : -1L;
@@ -53,16 +60,22 @@ public final class PossessionManager {
             if (!canPossess(possessor, host)) return false;
         }
         possessor.stopRiding();
-        host.stopRiding();
-        host.setTarget(null);
-        host.getNavigation().stop();
-        host.setXxa(0.0f);
-        host.setYya(0.0f);
-        host.setZza(0.0f);
-        host.setJumping(false);
+        if (host instanceof Mob mob) {
+            mob.stopRiding();
+            mob.setTarget(null);
+            mob.getNavigation().stop();
+            mob.setXxa(0.0f);
+            mob.setYya(0.0f);
+            mob.setZza(0.0f);
+            mob.setJumping(false);
+        }
         BY_POSSESSOR.put(possessor.getUUID(), new Session(possessor, host, endTick, endAction, hostAttacks));
         Possession.link(possessor, host);
-        possessor.connection.teleport(host.getX(), host.getY(), host.getZ(), host.getYRot(), host.getXRot());
+        if (host instanceof Player) {
+            possessor.setCamera(host);
+        } else {
+            possessor.connection.teleport(host.getX(), host.getY(), host.getZ(), host.getYRot(), host.getXRot());
+        }
         possessor.resetFallDistance();
         possessor.refreshDimensions();
         ApoliNetwork.broadcastPossession(possessor, host, new PossessionSyncS2C(possessor.getId(), host.getId()));
@@ -76,7 +89,7 @@ public final class PossessionManager {
 
     public static boolean hostAttacks(Player possessor) {
         Session session = BY_POSSESSOR.get(possessor.getUUID());
-        return session != null && session.hostAttacks()
+        return session != null && session.hostAttacks() && session.host() instanceof Mob
             && session.host().getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE);
     }
 
@@ -85,10 +98,11 @@ public final class PossessionManager {
         long now = server.overworld().getGameTime();
         for (Session session : BY_POSSESSOR.values()) {
             ServerPlayer possessor = session.possessor();
-            Mob host = session.host();
+            LivingEntity host = session.host();
             if (possessor.isRemoved() || !possessor.isAlive() || possessor.isSpectator()
                 || host.isRemoved() || !host.isAlive() || possessor.level() != host.level()
                 || Possession.hostOf(possessor) != host
+                || (host instanceof Player && possessor.getCamera() != host)
                 || (session.endTick() >= 0 && now >= session.endTick())) {
                 ENDING.add(session);
             }
@@ -126,13 +140,17 @@ public final class PossessionManager {
     private static void finish(Session session) {
         if (BY_POSSESSOR.remove(session.possessor().getUUID()) != session) return;
         ServerPlayer possessor = session.possessor();
-        Mob host = session.host();
+        LivingEntity host = session.host();
         Possession.unlink(possessor);
+        if (host instanceof Player) {
+            if (!possessor.isRemoved() && possessor.getCamera() == host) possessor.setCamera(possessor);
+        } else {
+            host.resetFallDistance();
+            host.setDeltaMovement(Vec3.ZERO);
+            host.setShiftKeyDown(false);
+            host.setSprinting(false);
+        }
         possessor.refreshDimensions();
-        host.resetFallDistance();
-        host.setDeltaMovement(Vec3.ZERO);
-        host.setShiftKeyDown(false);
-        host.setSprinting(false);
         ApoliNetwork.broadcastPossession(possessor, host, new PossessionSyncS2C(possessor.getId(), -1));
         if (session.endAction() != null && !(possessor.isRemoved() && host.isRemoved())) {
             session.endAction().run(new BiEntityCtx(possessor, host, possessor.level()));

@@ -81,6 +81,11 @@ public final class ModelColorState {
         return top != null && top.tinted && top.whole[4] >= 1f;
     }
 
+    public static boolean whitening(Entity rendered) {
+        Frame top = FRAMES.get().top();
+        return top != null && top.rendered == rendered && top.whitening;
+    }
+
     public static float minAlpha(Entity rendered) {
         Frame top = FRAMES.get().top();
         if (top != null && top.rendered == rendered) return top.minAlpha;
@@ -123,11 +128,13 @@ public final class ModelColorState {
         @Nullable
         private Entity source;
         private boolean tinted;
+        private boolean whitening;
         private float minAlpha = 1f;
 
         private boolean resolve(@Nullable Entity source) {
             this.source = source;
             this.tinted = false;
+            this.whitening = false;
             this.minAlpha = 1f;
             this.partColors.clear();
             this.map.reset();
@@ -135,10 +142,14 @@ public final class ModelColorState {
             this.tinted = this.whole[0] != 1f || this.whole[1] != 1f || this.whole[2] != 1f
                 || this.whole[3] != 1f || this.whole[4] != 0f;
             float min = this.whole[3];
+            boolean whitening = this.whole[4] >= 1f;
             for (int i = 0; i < this.partColors.size(); i++) {
-                min = Math.min(min, this.partColors.get(i).tint().alpha(source));
+                ModelColorPower.Tint tint = this.partColors.get(i).tint();
+                min = Math.min(min, tint.alpha(source));
+                if (!whitening && tint.whitens(tint.red(source), tint.green(source), tint.blue(source))) whitening = true;
             }
             this.minAlpha = min;
+            this.whitening = whitening;
             return true;
         }
     }

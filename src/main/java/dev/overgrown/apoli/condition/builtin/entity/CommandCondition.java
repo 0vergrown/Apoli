@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.condition.ConditionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Comparison;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 
@@ -30,7 +31,7 @@ public final class CommandCondition implements ConditionType<EntityCtx, CommandC
             .withPermission(4)
             .withSuppressedOutput()
             .withCallback((success, value) -> result[0] = value);
-        server.getCommands().performPrefixedCommand(source, cfg.command);
+        server.getCommands().performPrefixedCommand(source, StrFill.text(cfg.command, ctx.raw(), ctx.level()));
         return cfg.comparison.compare(result[0], cfg.compareTo);
     }
 }

@@ -30,8 +30,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// Takes the image of a picture again, from the same place. It's saved over the old one, so the item and its subjects
-// stay as they are.
 public final class PictureUpdates {
     private static final String CAPTURE = "apoli_capture";
     private static final String SHUTTER_SPEED = "shutter_speed";
@@ -93,7 +91,6 @@ public final class PictureUpdates {
         update(holder, server, frame, delay, () -> {}, () -> {});
     }
 
-    // Requests for the same picture are one image, taken once the one before it is done.
     public static void tick(MinecraftServer server) {
         if (WAITING.isEmpty()) return;
         Map<String, List<Request>> due = new LinkedHashMap<>();
@@ -134,7 +131,6 @@ public final class PictureUpdates {
         Packets.sendToClient(new CaptureStartS2CP(Pictures.TEMPLATE, parameters), renderer);
     }
 
-    // Saving an image sends this too, but Exposure's client only drops the old image the second time.
     private static void changed(String id) {
         Packets.sendToAllClients(new ExposureDataChangedS2CP(id));
     }

@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ApoliNetwork {
 
-    private static final String PROTOCOL_VERSION = "25";
+    private static final String PROTOCOL_VERSION = "27";
 
     private ApoliNetwork() {}
 
@@ -41,6 +41,7 @@ public final class ApoliNetwork {
         PayloadRegistrar registrar = event.registrar(Apoli.MOD_ID).versioned(PROTOCOL_VERSION);
         dev.overgrown.apoli.packassets.PackTextures.registerPayloads(registrar);
         dev.overgrown.apoli.packassets.PackAssets.registerPayloads(registrar);
+        dev.overgrown.apoli.strings.StringHooks.registerPayloads(registrar);
         registrar.playToClient(SyncPowersS2C.TYPE, SyncPowersS2C.STREAM_CODEC, ApoliNetwork::onSyncPowers);
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.STREAM_CODEC, ApoliNetwork::onSyncPowersChunk);
@@ -58,6 +59,10 @@ public final class ApoliNetwork {
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.STREAM_CODEC, ApoliNetwork::onSyncTrackedEntitySet);
         registrar.playToClient(PowerActivatedS2C.TYPE, PowerActivatedS2C.STREAM_CODEC, ApoliNetwork::onPowerActivated);
+        registrar.playToClient(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.CODEC, ApoliNetwork::onPilot);
+        registrar.playToClient(dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.TYPE,
+            dev.overgrown.apoli.mobai.PilotNetwork.DrivePayload.CODEC, ApoliNetwork::onPilot);
         registrar.playToClient(SyncKeybindsS2C.TYPE, SyncKeybindsS2C.STREAM_CODEC, ApoliNetwork::onSyncKeybinds);
         registrar.playToClient(dev.overgrown.apoli.network.payload.GunAmmoS2C.TYPE,
             dev.overgrown.apoli.network.payload.GunAmmoS2C.STREAM_CODEC, ApoliNetwork::onGunAmmo);
@@ -134,6 +139,10 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.RadialMenuSelectC2S.STREAM_CODEC, ApoliNetwork::onRadialMenuSelect);
         registrar.playToServer(dev.overgrown.apoli.network.payload.JumpC2S.TYPE,
             dev.overgrown.apoli.network.payload.JumpC2S.STREAM_CODEC, ApoliNetwork::onJump);
+        registrar.playToServer(dev.overgrown.apoli.network.payload.ItemOnItemC2S.TYPE,
+            dev.overgrown.apoli.network.payload.ItemOnItemC2S.STREAM_CODEC, ApoliNetwork::onItemOnItem);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE,
+            dev.overgrown.apoli.network.payload.CarriedItemS2C.STREAM_CODEC, ApoliNetwork::onCarriedItem);
 
         registrar.playToClient(RopeCreateS2C.TYPE, RopeCreateS2C.STREAM_CODEC, ApoliNetwork::onRopeCreate);
         registrar.playToClient(RopeDeleteS2C.TYPE, RopeDeleteS2C.STREAM_CODEC, ApoliNetwork::onRopeDelete);
@@ -198,6 +207,10 @@ public final class ApoliNetwork {
                                                IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientEntitySets.applyTracked(
             payload.owner(), payload.powerId(), payload.members()));
+    }
+
+    private static void onPilot(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload));
     }
 
     private static void onPowerActivated(PowerActivatedS2C payload, IPayloadContext ctx) {
@@ -666,6 +679,23 @@ public final class ApoliNetwork {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onRadialMenuOpen(payload));
     }
 
+    private static void onItemOnItem(dev.overgrown.apoli.network.payload.ItemOnItemC2S payload,
+                                     net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> {
+            if (!(ctx.player() instanceof ServerPlayer clicker)) return;
+            net.minecraft.world.item.ItemStack carried = dev.overgrown.apoli.power.builtin.ItemOnItemHandler
+                .creativeClick(clicker, payload.slot(), payload.primary(), payload.carried());
+            if (carried != null && clicker.connection.hasChannel(dev.overgrown.apoli.network.payload.CarriedItemS2C.TYPE)) {
+                PacketDistributor.sendToPlayer(clicker, new dev.overgrown.apoli.network.payload.CarriedItemS2C(carried));
+            }
+        });
+    }
+
+    private static void onCarriedItem(dev.overgrown.apoli.network.payload.CarriedItemS2C payload,
+                                      net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onCarriedItem(payload));
+    }
+
     private static void onJump(dev.overgrown.apoli.network.payload.JumpC2S payload,
                                net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
@@ -687,10 +717,31 @@ public final class ApoliNetwork {
     public static void openRadialMenu(ServerPlayer player,
                                       java.util.Optional<net.minecraft.resources.ResourceLocation> sprite,
                                       java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display,
-                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions) {
+                                      java.util.List<dev.overgrown.apoli.action.EntityAction> actions,
+                                      java.util.Optional<dev.overgrown.apoli.action.EntityAction> onClose,
+                                      boolean closeable) {
         if (!connected(player)) return;
-        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions);
-        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite, display));
+        int nonce = dev.overgrown.apoli.radial.RadialMenuManager.open(player, actions, onClose);
+        PacketDistributor.sendToPlayer(player, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C(nonce, sprite,
+            fillTooltips(display, player), closeable));
+    }
+
+    private static java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> fillTooltips(
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> display, ServerPlayer player) {
+        java.util.List<dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry> out = null;
+        for (int i = 0; i < display.size(); i++) {
+            dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry e = display.get(i);
+            if (e.tooltip().isEmpty()) continue;
+            java.util.Optional<net.minecraft.network.chat.Component> tooltip =
+                dev.overgrown.apoli.strings.StrFill.component(e.tooltip(), player);
+            if (tooltip == e.tooltip()) continue;
+            if (out == null) out = new java.util.ArrayList<>(display);
+            out.set(i, new dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.Entry(e.item(), e.buttonTexture(), e.icon(),
+                e.highlightIcon(), e.highlightButtonTexture(), tooltip, e.distance(), e.velocity(), e.buttonWidth(),
+                e.buttonHeight(), e.iconWidth(), e.iconHeight(), e.itemWidth(), e.itemHeight(), e.offsetX(), e.offsetY(),
+                e.angle()));
+        }
+        return out == null ? display : out;
     }
 
     public static void sendSkillDefs(ServerPlayer recipient) {

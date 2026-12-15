@@ -29,7 +29,6 @@ public final class TaczCompat {
             GunHit.end();
             GunPowers.onHit(event.getAttacker(), event.getHurtEntity(), event.getGunId(), event.isHeadShot(), false);
         });
-        // TaCZ sends this instead of the hurt event when the bullet kills.
         NeoForge.EVENT_BUS.addListener(EntityKillByGunEvent.class, event -> {
             if (!event.getLogicalSide().isServer()) return;
             GunHit.end();
@@ -41,7 +40,6 @@ public final class TaczCompat {
         NeoForge.EVENT_BUS.addListener(GunMeleeEvent.class, event -> {
             if (blocks(event.getShooter(), GunPowers.PREVENT_GUN_MELEE, event.getGunItemStack())) event.setCanceled(true);
         });
-        // Last, and not for cancelled events, so a reload or melee that was blocked runs nothing.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, GunReloadEvent.class, event -> {
             if (event.getLogicalSide().isServer()) reload(event.getEntity(), event.getGunItemStack(), ReloadPhase.START);
         });

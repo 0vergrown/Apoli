@@ -8,18 +8,54 @@ import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public final class ItemOnItemHandler {
 
     private ItemOnItemHandler() {}
+
+    public interface CreativeRelay {
+        boolean relay(Player player, Slot slot, ItemStack carried, boolean primary);
+    }
+
+    private static CreativeRelay creativeRelay = (player, slot, carried, primary) -> false;
+
+    public static void setCreativeRelay(CreativeRelay relay) {
+        creativeRelay = relay;
+    }
+
+    @Nullable
+    public static ItemStack creativeClick(ServerPlayer player, int index, boolean primary, ItemStack carried) {
+        InventoryMenu menu = player.inventoryMenu;
+        if (!player.hasInfiniteMaterials() || player.containerMenu != menu) return null;
+        if (index < 0 || index >= menu.slots.size()) return null;
+        ItemStack[] held = {carried};
+        SlotAccess cursor = new SlotAccess() {
+            @Override
+            public ItemStack get() {
+                return held[0];
+            }
+
+            @Override
+            public boolean set(ItemStack stack) {
+                held[0] = stack;
+                return true;
+            }
+        };
+        boolean applied = handle(player, menu.getSlot(index), cursor, primary ? ClickAction.PRIMARY : ClickAction.SECONDARY);
+        menu.broadcastChanges();
+        return applied ? held[0] : null;
+    }
 
     public static boolean handle(Player player, Slot slot, SlotAccess cursor, ClickAction clickAction) {
         if (player == null) return false;
@@ -55,6 +91,10 @@ public final class ItemOnItemHandler {
             if (server) execute(player, level, slot, cursor, cfg);
         }
 
+        if (applied && !server && player.hasInfiniteMaterials()
+            && player.containerMenu != player.inventoryMenu && player.containerMenu.containerId == 0) {
+            return creativeRelay.relay(player, slot, cursor.get(), clickType == ItemOnItemPower.ClickType.PRIMARY);
+        }
         return applied;
     }
 

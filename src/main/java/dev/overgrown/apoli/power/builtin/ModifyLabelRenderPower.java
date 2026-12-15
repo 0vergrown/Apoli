@@ -15,6 +15,7 @@ import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerType;
+import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
@@ -129,12 +130,13 @@ public final class ModifyLabelRenderPower extends PowerType<ModifyLabelRenderPow
 
     private static Component resolve(Config cfg, LivingEntity owner) {
         if (cfg.text.isEmpty()) return Component.empty();
+        Component text = StrFill.component(cfg.text.get(), owner);
         try {
             return ComponentUtils.updateForEntity(
                 owner.createCommandSourceStack().withPermission(2).withSuppressedOutput(),
-                cfg.text.get(), owner, 0);
+                text, owner, 0);
         } catch (Exception e) {
-            return cfg.text.get();
+            return text;
         }
     }
 

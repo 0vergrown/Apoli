@@ -28,11 +28,16 @@ public final class PowerSyncCache {
     public static void broadcast(MinecraftServer server) {
         ensureCurrent();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            sendTo(p);
+            try {
+                sendTo(p);
+            } catch (RuntimeException e) {
+                Apoli.LOGGER.error("[Apoli] Couldn't send the power set to {}: {}", p.getName().getString(), e.toString());
+            }
         }
     }
 
     public static void sendTo(ServerPlayer player) {
+        if (dev.overgrown.apoli.compat.FakePlayers.isBot(player)) return;
         ensureCurrent();
         for (SyncPowersChunkS2C c : chunks) {
             PacketDistributor.sendToPlayer(player, c);

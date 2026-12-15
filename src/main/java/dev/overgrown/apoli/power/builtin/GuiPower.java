@@ -46,12 +46,13 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
     public static final int DEFAULT_HEIGHT = 166;
 
     public static final class Config {
-        public static final Config EMPTY = new Config(Optional.empty(), Key.DEFAULT_PRIMARY, Optional.empty(),
-            DEFAULT_WIDTH, DEFAULT_HEIGHT, false, 0, 0, false, false, false, List.of());
+        public static final Config EMPTY = new Config(Optional.empty(), Key.DEFAULT_PRIMARY, true, Optional.empty(),
+            DEFAULT_WIDTH, DEFAULT_HEIGHT, false, 0, 0, false, false, false, true, List.of());
 
         public static final MapCodec<Config> CODEC = RecordCodecBuilder.<Config>mapCodec(i -> i.group(
             TextComponent.CODEC.optionalFieldOf("title").forGetter(Config::title),
             Key.CODEC.optionalFieldOf("key", Key.DEFAULT_PRIMARY).forGetter(Config::key),
+            Codec.BOOL.optionalFieldOf("open_with_key", true).forGetter(Config::openWithKey),
             IdCodecs.ID.optionalFieldOf("id").forGetter(Config::id),
             LoggedOptionalField.of("width", ExtraCodecs.POSITIVE_INT, DEFAULT_WIDTH).forGetter(Config::width),
             LoggedOptionalField.of("height", ExtraCodecs.POSITIVE_INT, DEFAULT_HEIGHT).forGetter(Config::height),
@@ -61,12 +62,14 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             Codec.BOOL.optionalFieldOf("show_vanilla_background", false).forGetter(Config::showVanillaBackground),
             Codec.BOOL.optionalFieldOf("memory", true).forGetter(Config::memory),
             Codec.BOOL.optionalFieldOf("pause_game", false).forGetter(Config::pauseGame),
+            Codec.BOOL.optionalFieldOf("closeable", true).forGetter(Config::closeable),
             LoggedOptionalField.strict("elements", GuiElement.CODEC.listOf())
                 .xmap(elements -> elements.orElse(List.of()), Optional::of).forGetter(Config::elements)
         ).apply(i, Config::new)).flatXmap(Config::validate, DataResult::success);
 
         private final Optional<Component> title;
         private final Key key;
+        private final boolean openWithKey;
         private final Optional<ResourceLocation> id;
         private final int width;
         private final int height;
@@ -76,14 +79,17 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         private final boolean showVanillaBackground;
         private final boolean memory;
         private final boolean pauseGame;
+        private final boolean closeable;
         private final List<GuiElement> elements;
         private final GuiLayout layout;
 
-        public Config(Optional<Component> title, Key key, Optional<ResourceLocation> id, int width, int height,
-                      boolean showInventory, int inventoryX, int inventoryY, boolean showVanillaBackground,
-                      boolean memory, boolean pauseGame, List<GuiElement> elements) {
+        public Config(Optional<Component> title, Key key, boolean openWithKey, Optional<ResourceLocation> id,
+                      int width, int height, boolean showInventory, int inventoryX, int inventoryY,
+                      boolean showVanillaBackground, boolean memory, boolean pauseGame, boolean closeable,
+                      List<GuiElement> elements) {
             this.title = title;
             this.key = key;
+            this.openWithKey = openWithKey;
             this.id = id;
             this.width = width;
             this.height = height;
@@ -93,6 +99,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             this.showVanillaBackground = showVanillaBackground;
             this.memory = memory;
             this.pauseGame = pauseGame;
+            this.closeable = closeable;
             this.elements = List.copyOf(elements);
             this.layout = new GuiLayout(this.elements);
         }
@@ -109,6 +116,10 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
 
         public Key key() {
             return key;
+        }
+
+        public boolean openWithKey() {
+            return openWithKey;
         }
 
         public Optional<ResourceLocation> id() {
@@ -147,6 +158,10 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             return pauseGame;
         }
 
+        public boolean closeable() {
+            return closeable;
+        }
+
         public List<GuiElement> elements() {
             return elements;
         }
@@ -173,7 +188,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
 
     private static GuiStorage.State restore(LivingEntity owner, PowerContainerImpl holder, ResourceLocation key, Config cfg) {
         GuiStorage.State state = GuiStorage.load(cfg.memory() ? holder.getAuxNbt(key) : null, cfg, GuiValues.of(owner),
-            owner.registryAccess());
+            owner.registryAccess(), owner);
         if (state.homeless().isEmpty()) return state;
         holder.setAuxNbt(key, GuiStorage.save(state.items(), state.sliders(), state.texts(), cfg, owner.registryAccess()));
         for (ItemStack stack : state.homeless()) giveBack(owner, stack);
@@ -211,7 +226,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         if (sharedByAnother(impl, powerId, key)) return;
         CompoundTag stored = impl.getAuxNbt(key);
         if (stored != null && holder.owner() instanceof ServerPlayer player) {
-            GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(player), player.registryAccess());
+            GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(player), player.registryAccess(), player);
             for (ItemStack stack : state.takeAll(cfg.layout())) giveBack(player, stack);
         }
         impl.removeAux(key);
@@ -299,7 +314,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
             return true;
         }
         CompoundTag stored = impl.getAuxNbt(key);
-        GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(entity), level.registryAccess());
+        GuiStorage.State state = GuiStorage.load(stored, cfg, GuiValues.of(entity), level.registryAccess(), entity);
         impl.setAuxNbt(key, GuiStorage.save(container, state.sliders(), state.texts(), cfg, level.registryAccess()));
         return true;
     }
@@ -331,7 +346,7 @@ public final class GuiPower extends PowerType<GuiPower.Config> {
         GuiMenu live = openMenu(entity, key);
         if (live != null) return live.text(textBoxId);
         CompoundTag stored = cfg.memory() && holder instanceof PowerContainerImpl impl ? impl.getAuxNbt(key) : null;
-        return Optional.of(GuiStorage.text(stored, cfg.layout().textBox(ordinal), ordinal));
+        return Optional.of(GuiStorage.text(stored, cfg.layout().textBox(ordinal), ordinal, entity));
     }
 
     public static double openSlider(@Nullable Entity entity, String id) {

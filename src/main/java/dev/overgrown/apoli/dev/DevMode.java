@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.dev;
 
+import dev.overgrown.apoli.compat.FakePlayers;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +20,7 @@ import java.util.UUID;
 public final class DevMode {
 
     private static final Set<UUID> ENABLED = new HashSet<>();
+    private static final Map<UUID, UUID> BOT_READERS = new HashMap<>();
     private static final Map<Topic, Long> LAST_REPORT = new HashMap<>();
     private static final int MAX_TOPICS = 4096;
     private static volatile boolean any;
@@ -31,12 +34,21 @@ public final class DevMode {
     }
 
     public static boolean toggle(ServerPlayer player) {
+        return toggle(player, null);
+    }
+
+    public static boolean toggle(ServerPlayer player, @Nullable ServerPlayer by) {
         boolean enabled = !ENABLED.remove(player.getUUID());
         if (enabled) ENABLED.add(player.getUUID());
+        boolean bot = FakePlayers.isBot(player);
+        if (bot && enabled && by != null && by != player) BOT_READERS.put(player.getUUID(), by.getUUID());
+        else BOT_READERS.remove(player.getUUID());
         any = !ENABLED.isEmpty();
         if (!any) clearThrottles();
-        dev.overgrown.apoli.ApoliNetwork.sendDevMode(player,
-            new dev.overgrown.apoli.network.payload.DevModeS2C(enabled));
+        if (!bot) {
+            dev.overgrown.apoli.ApoliNetwork.sendDevMode(player,
+                new dev.overgrown.apoli.network.payload.DevModeS2C(enabled));
+        }
         return enabled;
     }
 
@@ -44,11 +56,18 @@ public final class DevMode {
         return any && entity != null && ENABLED.contains(entity.getUUID());
     }
 
+    public static @Nullable ServerPlayer reader(ServerPlayer player) {
+        UUID reader = BOT_READERS.get(player.getUUID());
+        if (reader != null) return player.server.getPlayerList().getPlayer(reader);
+        return FakePlayers.isBot(player) ? null : player;
+    }
+
     public static void echoCommand(@Nullable Entity actor, String command) {
         if (!any || !(actor instanceof ServerPlayer player) || !ENABLED.contains(player.getUUID())) return;
-        player.sendSystemMessage(net.minecraft.network.chat.Component
-            .literal("/" + command)
-            .withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
+        ServerPlayer reader = reader(player);
+        if (reader == null) return;
+        String prefix = reader == player ? "/" : "[" + player.getName().getString() + "] /";
+        reader.sendSystemMessage(Component.literal(prefix + command).withStyle(ChatFormatting.DARK_AQUA));
     }
 
     public static void report(@Nullable Entity subject, String message) {
@@ -56,9 +75,9 @@ public final class DevMode {
         if (!(subject.level() instanceof ServerLevel level)) return;
         List<ServerPlayer> watchers = watchers(level);
         if (watchers.isEmpty()) return;
-        net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component
+        Component text = Component
             .literal("[apoli] " + subject.getName().getString() + ": " + message)
-            .withStyle(net.minecraft.ChatFormatting.RED);
+            .withStyle(ChatFormatting.RED);
         for (int i = 0; i < watchers.size(); i++) {
             watchers.get(i).sendSystemMessage(text);
         }
@@ -79,7 +98,7 @@ public final class DevMode {
         if (!any || lines.isEmpty()) return;
         for (UUID uuid : ENABLED) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player == null) continue;
+            if (player == null || FakePlayers.isBot(player)) continue;
             for (int i = 0; i < lines.size(); i++) {
                 player.sendSystemMessage(lines.get(i));
             }
@@ -87,6 +106,7 @@ public final class DevMode {
     }
 
     public static void forget(UUID uuid) {
+        BOT_READERS.remove(uuid);
         if (ENABLED.remove(uuid)) any = !ENABLED.isEmpty();
         if (!any) clearThrottles();
     }
@@ -103,7 +123,7 @@ public final class DevMode {
         List<ServerPlayer> out = null;
         for (UUID uuid : ENABLED) {
             ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-            if (player == null || player.level() != level) continue;
+            if (player == null || player.level() != level || FakePlayers.isBot(player)) continue;
             if (out == null) out = new ArrayList<>(2);
             out.add(player);
         }
