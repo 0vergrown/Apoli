@@ -160,6 +160,9 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("attached_to_rope"), new AttachedToRopeCondition());
         ConditionTypes.ENTITY.register(Apoli.id("disguised"), new DisguisedCondition());
 
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtMoonCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtSunCondition());
+
         ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());
         ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());
         ConditionTypes.ENTITY.register(Apoli.id("real_time"), new RealTimeCondition());
