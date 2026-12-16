@@ -187,6 +187,10 @@ public final class EntityActions {
         ActionTypes.ENTITY.register(Apoli.id("rope_pull"), new RopePullAction());
         ActionTypes.ENTITY.register(Apoli.id("reset_skills"), new ResetSkillsAction());
 
+        ActionTypes.ENTITY.register(Apoli.id("execute_towards_moon"), new ExecuteTowardsMoonAction());
+        ActionTypes.ENTITY.register(Apoli.id("execute_towards_sun"), new ExecuteTowardsSunAction());
+        ActionTypes.ENTITY.register(Apoli.id("reset_skills"), new SetHealthAction());
+
         ActionTypes.ENTITY.register(Apoli.id("radial_menu"), new RadialMenuAction(),
             AliasingOptions.builder().addTypeAlias("sync:radial_menu").build());
 

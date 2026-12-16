@@ -129,6 +129,8 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("stored_power"), new StoredPowerCondition());
         ConditionTypes.ENTITY.register(Apoli.id("power_active"), new PowerActiveCondition());
         ConditionTypes.ENTITY.register(Apoli.id("power_type"), new PowerTypeCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtSunCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_moon"), new LookingAtMoonCondition());
 
         ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());
         ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());

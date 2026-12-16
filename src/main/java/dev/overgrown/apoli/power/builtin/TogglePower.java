@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Key;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -26,18 +28,27 @@ public final class TogglePower extends PowerType<TogglePower.Config> {
 
     public record Config(boolean activeByDefault, Key key, boolean retainState,
                          Optional<EntityCondition> turnOnCondition,
-                         Optional<EntityCondition> turnOffCondition) {}
+                         Optional<EntityCondition> turnOffCondition,
+                         Optional<EntityAction> turnOnAction,
+                         Optional<EntityAction> turnOffAction,
+                         Optional<EntityAction> tickAction) {}
 
     @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
-            Codec.BOOL.optionalFieldOf("active_by_default", true).forGetter(Config::activeByDefault),
-            Key.CODEC.optionalFieldOf("key", Key.DEFAULT_PRIMARY).forGetter(Config::key),
-            Codec.BOOL.optionalFieldOf("retain_state", true).forGetter(Config::retainState),
-            dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_on_condition", EntityCondition.CODEC)
-                .forGetter(Config::turnOnCondition),
-            dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_off_condition", EntityCondition.CODEC)
-                .forGetter(Config::turnOffCondition)
+                Codec.BOOL.optionalFieldOf("active_by_default", true).forGetter(Config::activeByDefault),
+                Key.CODEC.optionalFieldOf("key", Key.DEFAULT_PRIMARY).forGetter(Config::key),
+                Codec.BOOL.optionalFieldOf("retain_state", true).forGetter(Config::retainState),
+                dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_on_condition", EntityCondition.CODEC)
+                        .forGetter(Config::turnOnCondition),
+                dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_off_condition", EntityCondition.CODEC)
+                        .forGetter(Config::turnOffCondition),
+                dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_on_action", EntityAction.CODEC)
+                        .forGetter(Config::turnOnAction),
+                dev.overgrown.apoli.codec.LoggedOptionalField.strict("turn_off_action", EntityAction.CODEC)
+                        .forGetter(Config::turnOffAction),
+                dev.overgrown.apoli.codec.LoggedOptionalField.strict("tick_action", EntityAction.CODEC)
+                        .forGetter(Config::tickAction)
         ).apply(i, Config::new));
     }
 
@@ -56,9 +67,17 @@ public final class TogglePower extends PowerType<TogglePower.Config> {
 
     @Override
     public void tick(ResourceLocation powerId, Config cfg, PowerContainer holder) {
+        boolean active = holder.getAuxInt(powerId).orElse(0) != 0;
+
+        if (active && cfg.tickAction.isPresent()) {
+            Entity owner = holder.rawOwner();
+            Level level = owner.level();
+            cfg.tickAction.ifPresent(action -> action.run(new EntityCtx(owner, level)));
+        }
+
         if (cfg.retainState) return;
         if (!(holder instanceof PowerContainerImpl impl)) return;
-        if (impl.getAuxIntOr(powerId, 0) == 0) return;
+        if (!active) return;
         LivingEntity owner = holder.owner();
         if (owner == null || !(owner.level() instanceof ServerLevel level)) return;
         Power loaded = ApoliPowers.get(powerId);
@@ -81,8 +100,26 @@ public final class TogglePower extends PowerType<TogglePower.Config> {
             Entity owner = holder.rawOwner();
             if (owner == null || !(owner.level() instanceof ServerLevel level)) return false;
             if (!gate.get().test(EntityCtx.of(owner, level))) return false;
+
+        }
+        if (cfg.turnOnAction.isPresent()) {
+            Entity owner = holder.rawOwner();
+            if (owner == null || !(owner.level() instanceof ServerLevel level)) return false;
+            if (cur == 0) {
+                cfg.turnOnAction.ifPresent(action -> action.run(new EntityCtx(owner, level)));
+            }
+        }
+        if (cfg.turnOffAction.isPresent()) {
+            Entity owner = holder.rawOwner();
+            if (owner == null || !(owner.level() instanceof ServerLevel level)) return false;
+            if (cur == 1) {
+                cfg.turnOffAction.ifPresent(action -> action.run(new EntityCtx(owner, level)));
+            }
         }
         impl.setAuxInt(powerId, cur == 0 ? 1 : 0);
+
+
+
         return true;
     }
 
