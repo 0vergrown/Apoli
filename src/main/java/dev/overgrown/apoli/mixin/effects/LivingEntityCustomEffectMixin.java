@@ -4,7 +4,9 @@ import dev.overgrown.apoli.effects.CustomEffectRegistry;
 import dev.overgrown.apoli.effects.CustomMobEffect;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +20,13 @@ public class LivingEntityCustomEffectMixin {
         if (!(mobEffectInstance.getEffect().value() instanceof CustomMobEffect effect)) return;
         PowerContainer holder = PowerContainer.of((LivingEntity) (Object) this);
         if (holder != null) effect.revokePowers(holder);
+    }
+
+    @Inject(method = "onEffectUpdated", at = @At(value = "HEAD"))
+    private void apoli$onUpdateEffect(MobEffectInstance mobEffectInstance, boolean forced, @Nullable Entity source, CallbackInfo ci) {
+        if (forced && mobEffectInstance.getEffect().value() instanceof CustomMobEffect effect && effect.hasAmplifierPowers()) {
+            effect.syncPowers((LivingEntity) (Object) this, mobEffectInstance.getAmplifier());
+        }
     }
 
     @Inject(method = "canBeAffected", at = @At(value = "HEAD"), cancellable = true)

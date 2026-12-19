@@ -205,15 +205,19 @@ public final class LoadProblems {
         String tidy = ErrorLocator.tidy(message);
         java.util.regex.Matcher chain = FIELD_CHAIN.matcher(tidy);
         String field = null;
+        String dropped = null;
         int end = 0;
         while (chain.find()) {
             if (chain.start() != end) break;
             field = chain.group(1);
+            if (dropped == null && chain.group().contains("so it was ignored")) dropped = field;
             end = chain.end();
         }
-        boolean dropped = tidy.startsWith("The '") && tidy.contains("so it was ignored and everything else loaded");
         if (field != null) {
-            tidy = (dropped ? "Ignored the '" + field + "' field, everything else loaded. " : "'" + field + "': ") + tidy.substring(end);
+            String cause = "'" + field + "': ";
+            tidy = (dropped == null ? cause
+                : "Ignored the '" + dropped + "' field, everything else loaded. " + (field.equals(dropped) ? "" : cause))
+                + tidy.substring(end);
         }
         List<String> out = new ArrayList<>(2);
         for (String part : tidy.split("; ")) {

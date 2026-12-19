@@ -46,6 +46,15 @@ public enum Space implements StringRepresentable {
         return transformVectorToBase(forward, input, entity.getYRot(), normalize);
     }
 
+    public Vec3 toGlobal(Entity entity, Vec3 input, float yaw, float pitch) {
+        return switch (this) {
+            case LOCAL -> transformVectorToBase(Vec3.directionFromRotation(pitch, yaw), input, yaw, false);
+            case LOCAL_HORIZONTAL -> transformVectorToBase(horizontal(Vec3.directionFromRotation(pitch, yaw)), input, yaw, false);
+            case LOCAL_HORIZONTAL_NORMALIZED -> rotateByYaw(input, yaw);
+            default -> toGlobal(entity, input);
+        };
+    }
+
     public Vec3 position(Entity entity, Vector offset) {
         Vec3 origin = entity.position();
         if (offset.isZero()) return origin;

@@ -1,6 +1,8 @@
 package dev.overgrown.apoli.gui;
 
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.strings.StrInterp;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -9,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,6 +58,7 @@ public final class GuiLayout {
     private final int sliderBase;
     private final int entityBase;
     private final int dataCount;
+    private final String[] stringSources;
 
     public GuiLayout(List<GuiElement> elements) {
         this.elements = List.copyOf(elements);
@@ -110,6 +114,21 @@ public final class GuiLayout {
         this.sliderBase = progressBase + progressCount;
         this.entityBase = sliderBase + sliderCount;
         this.dataCount = entityBase + entityCount * 2;
+        this.stringSources = collectStringSources(this.elements);
+    }
+
+    private static String[] collectStringSources(List<GuiElement> elements) {
+        Set<String> found = new LinkedHashSet<>();
+        for (GuiElement element : elements) {
+            element.texts(text -> StrInterp.sources(text, found::add));
+            for (Component line : element.placement().tooltip()) StrInterp.sources(line, found::add);
+            if (element instanceof GuiElement.TextBox box) box.hint().ifPresent(hint -> StrInterp.sources(hint, found::add));
+        }
+        return found.toArray(new String[0]);
+    }
+
+    public String[] stringSources() {
+        return stringSources;
     }
 
     private void addValue(Expression expression) {

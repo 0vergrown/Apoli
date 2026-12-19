@@ -8,6 +8,7 @@ import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.ItemSlot;
 import dev.overgrown.apoli.data.ProcessMode;
+import dev.overgrown.apoli.data.SlotStacks;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -86,6 +87,50 @@ public final class InventoryHelper {
     }
 
     private static final EquipmentSlot[] EQUIPMENT = EquipmentSlot.values();
+
+    private static final int[] PLAYER_SLOTS = {
+        ItemSlot.CURSOR, ItemSlot.CRAFTING, ItemSlot.CRAFTING + 1, ItemSlot.CRAFTING + 2, ItemSlot.CRAFTING + 3
+    };
+
+    public static int countPlayerSlots(Player player, Optional<ItemCondition> itemCondition, Optional<ItemSlot> slot,
+                                       Optional<List<ItemSlot>> slots, ProcessMode mode) {
+        int count = 0;
+        for (int index : PLAYER_SLOTS) {
+            if (!listed(index, slot, slots)) continue;
+            ItemStack stack = SlotStacks.playerSlotStack(player, index);
+            if (stack.isEmpty()) continue;
+            if (itemCondition.isPresent()
+                && !itemCondition.get().test(new ItemCtx(stack, player.level(), player))) continue;
+            count += mode == ProcessMode.ITEMS ? stack.getCount() : 1;
+        }
+        return count;
+    }
+
+    public static int walkPlayerSlots(Player player, Optional<ItemCondition> itemCondition, Optional<ItemSlot> slot,
+                                      Optional<List<ItemSlot>> slots, ProcessMode mode, int limit, boolean includeEmpty,
+                                      int visited, SlotVisitor visitor) {
+        boolean fillEmpty = includeEmpty && (slot.isPresent() || slots.isPresent());
+        for (int index : PLAYER_SLOTS) {
+            if (limit > 0 && visited >= limit) break;
+            if (!listed(index, slot, slots)) continue;
+            if (!fillEmpty && SlotStacks.playerSlotStack(player, index).isEmpty()) continue;
+            visited = visitSlot(player, SlotStacks.playerSlot(player, index), itemCondition, mode, limit, fillEmpty,
+                visited, visitor);
+        }
+        return visited;
+    }
+
+    private static boolean listed(int index, Optional<ItemSlot> slot, Optional<List<ItemSlot>> slots) {
+        if (slot.isEmpty() && slots.isEmpty()) return true;
+        if (slot.isPresent() && slot.get().index() == index) return true;
+        if (slots.isPresent()) {
+            List<ItemSlot> list = slots.get();
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).index() == index) return true;
+            }
+        }
+        return false;
+    }
 
     public interface SlotVisitor {
         void accept(SlotAccess slot, ItemStack stack);

@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.strings.StringChat;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +15,10 @@ public final class MessagePowerHandler {
         ServerPlayer sender = event.getPlayer();
         if (sender == null) return;
         try {
-            run(event, sender);
+            StringChat.with(event.getRawText(), () -> {
+                run(event, sender);
+                return true;
+            });
         } catch (Throwable t) {
             Apoli.LOGGER.error("[Apoli] action_on_sending_message failed while handling \"{}\" from {}; "
                 + "letting the message through.", event.getRawText(), sender.getName().getString(), t);

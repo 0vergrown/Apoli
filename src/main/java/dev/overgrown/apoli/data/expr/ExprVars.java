@@ -12,6 +12,8 @@ import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.NightVisionPower;
+import dev.overgrown.apoli.util.KnownMotion;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -465,9 +467,9 @@ public final class ExprVars {
         register("z", (e, c, l, v) -> e != null ? e.getZ() : 0);
         register("yaw", (e, c, l, v) -> e != null ? e.getYRot() : 0);
         register("pitch", (e, c, l, v) -> e != null ? e.getXRot() : 0);
-        register("velocity_x", (e, c, l, v) -> e != null ? e.getDeltaMovement().x : 0);
-        register("velocity_y", (e, c, l, v) -> e != null ? e.getDeltaMovement().y : 0);
-        register("velocity_z", (e, c, l, v) -> e != null ? e.getDeltaMovement().z : 0);
+        register("velocity_x", (e, c, l, v) -> e != null ? KnownMotion.velocity(e, Direction.Axis.X) : 0);
+        register("velocity_y", (e, c, l, v) -> e != null ? KnownMotion.velocity(e, Direction.Axis.Y) : 0);
+        register("velocity_z", (e, c, l, v) -> e != null ? KnownMotion.velocity(e, Direction.Axis.Z) : 0);
         register("eye_y", (e, c, l, v) -> e != null ? e.getEyeY() : 0);
         register("look_x", (e, c, l, v) -> e != null
             ? Math.sin(Math.toRadians(-e.getYRot())) * Math.cos(Math.toRadians(e.getXRot())) : 0);

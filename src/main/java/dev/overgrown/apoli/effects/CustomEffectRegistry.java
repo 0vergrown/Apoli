@@ -5,6 +5,7 @@ import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,7 @@ public final class CustomEffectRegistry {
     private static Set<ResourceLocation> ids = Set.of();
     private static CustomEffectNetworking.SyncCustomEffectsPayload payload =
             new CustomEffectNetworking.SyncCustomEffectsPayload(List.of());
+    private static volatile boolean gainedIds = false;
 
     private CustomEffectRegistry() {}
 
@@ -61,9 +63,11 @@ public final class CustomEffectRegistry {
     }
 
     public static void stage(ResourceManager resourceManager) {
+        Set<ResourceLocation> before = ids;
         previousDefinitions = definitions;
         definitions = CustomEffectLoader.load(resourceManager);
         installDefinitions(definitions);
+        gainedIds = !before.containsAll(ids);
     }
 
     public static void finishReload(boolean success) {
@@ -83,6 +87,13 @@ public final class CustomEffectRegistry {
                     Apoli.LOGGER.warn("[Apoli] Custom effect {} lists unknown power {}; it will not be granted.", definition.id(), power);
                 }
             }
+            for (List<ResourceLocation> tier : definition.amplifierPowers().values()) {
+                for (ResourceLocation power : tier) {
+                    if (ApoliPowers.get(power) == null) {
+                        Apoli.LOGGER.warn("[Apoli] Custom effect {} lists unknown power {}; it will not be granted.", definition.id(), power);
+                    }
+                }
+            }
         }
     }
 
@@ -90,7 +101,7 @@ public final class CustomEffectRegistry {
         List<CustomMobEffect> effects = new ArrayList<>(source.size());
         for (CustomEffect definition : source) {
             effects.add(new CustomMobEffect(definition.id(), definition.mobEffectCategory(), definition.colorInt(),
-                    definition.powers(), definition.name(), definition.icon()));
+                    definition.powers(), definition.amplifierPowers(), definition.name(), definition.icon()));
         }
         install(effects);
         payload = CustomEffectNetworking.SyncCustomEffectsPayload.of(active);
@@ -189,6 +200,10 @@ public final class CustomEffectRegistry {
         waiting.remove(player.getUUID());
         if (!success) {
             Apoli.LOGGER.warn("[Apoli] {} could not apply the server's custom effects.", player.getGameProfile().getName());
+            return;
+        }
+        if (gainedIds && !dev.overgrown.apoli.brewing.BrewingRecipes.isEmpty()) {
+            player.connection.send(new ClientboundUpdateRecipesPacket(player.server.getRecipeManager().getOrderedRecipes()));
         }
     }
 

@@ -103,6 +103,11 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
     }
 
     @Override
+    public boolean syncsAuxNbt() {
+        return true;
+    }
+
+    @Override
     public void onRemoved(ResourceLocation powerId, Config cfg, PowerContainer holder, ResourceLocation source) {
         if (holder.allPowers().contains(powerId)) return;
         if (!(holder instanceof PowerContainerImpl impl)) return;
@@ -174,18 +179,6 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
         inv.setItem(slot, stack);
         if (live == null) impl.setAuxNbt(powerId, save(inv, level.registryAccess()));
         return ItemStack.EMPTY;
-    }
-
-    public static void syncAll(ServerPlayer player) {
-        if (!(PowerContainer.of(player) instanceof PowerContainerImpl impl)) return;
-        for (ResourceLocation powerId : impl.allPowers()) {
-            CompoundTag stored = impl.getAuxNbt(powerId);
-            if (stored == null) continue;
-            Power loaded = ApoliPowers.get(powerId);
-            if (loaded == null || !(loaded.config() instanceof Config)) continue;
-            dev.overgrown.apoli.ApoliNetwork.sendPowerInventory(player,
-                new dev.overgrown.apoli.network.payload.PowerInventoryS2C(powerId, stored));
-        }
     }
 
     private static java.util.function.BiFunction<LivingEntity, ResourceLocation, CompoundTag> CLIENT_LOOKUP =

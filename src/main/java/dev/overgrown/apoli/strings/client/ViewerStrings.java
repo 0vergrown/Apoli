@@ -2,9 +2,11 @@ package dev.overgrown.apoli.strings.client;
 
 import dev.overgrown.apoli.strings.StrInterp;
 import dev.overgrown.apoli.strings.StringExpression;
+import dev.overgrown.apoli.strings.Strs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -19,9 +21,9 @@ public final class ViewerStrings {
     private ViewerStrings() {}
 
     public static Component fill(Component text) {
-        if (text == null || filling || !StrInterp.hasTemplate(text)) return text;
+        if (text == null || filling) return text;
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.isSameThread()) return text;
+        if (!mc.isSameThread() || !StrInterp.hasTemplate(text)) return text;
         Component hit = MEMO.get(text);
         if (hit != null) return hit;
         LocalPlayer player = mc.player;
@@ -35,6 +37,19 @@ public final class ViewerStrings {
         if (MEMO.size() >= MEMO_LIMIT) MEMO.clear();
         MEMO.put(text, out);
         return out;
+    }
+
+    public static @Nullable Component value(String source) {
+        if (filling) return null;
+        StringExpression parsed = StringExpression.cachedExpression(source);
+        if (parsed == null) return null;
+        LocalPlayer player = Minecraft.getInstance().player;
+        filling = true;
+        try {
+            return Strs.component(parsed.eval(player, player == null ? null : player.level()));
+        } finally {
+            filling = false;
+        }
     }
 
     public static void clear() {

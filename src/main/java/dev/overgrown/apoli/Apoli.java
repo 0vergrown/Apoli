@@ -78,6 +78,7 @@ public final class Apoli {
             dev.overgrown.apoli.client.config.ApoliConfigScreens.register(container);
             dev.overgrown.apoli.packassets.client.ClientPackTextures.init();
             dev.overgrown.apoli.packassets.client.ClientPackAssets.init();
+            dev.overgrown.apoli.strings.client.ClientGuiStrings.registerEvents();
             dev.overgrown.apoli.client.retexture.RetextureClient.init(modBus);
         }
 
@@ -121,8 +122,11 @@ public final class Apoli {
         modBus.addListener(ApoliNetwork::register);
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
-        dev.overgrown.apoli.strings.StringHooks.register();
         modBus.addListener(dev.overgrown.apoli.item.ApoliLootFunctions::register);
+        modBus.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::register);
+        modBus.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::modifyDefaultComponents);
+        modBus.addListener(dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects::register);
+        NeoForge.EVENT_BUS.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::onTagsUpdated);
         modBus.addListener(Apoli::onConfigTasks);
 
         NeoForge.EVENT_BUS.register(this);
@@ -164,6 +168,7 @@ public final class Apoli {
         event.addListener(skillLoader);
         event.addListener(new dev.overgrown.apoli.global.GlobalPowerLoader());
         event.addListener(new dev.overgrown.apoli.script.ScriptLoader());
+        event.addListener(new dev.overgrown.apoli.brewing.ContextNumberLoader());
         event.addListener(dev.overgrown.apoli.gamerule.DataGameRules.newLoader());
     }
 
@@ -313,6 +318,13 @@ public final class Apoli {
         LivingEntity victim = event.getEntity();
         LivingEntity attacker = event.getSource().getEntity() instanceof LivingEntity le ? le : null;
         HitActionHandler.fire(attacker, victim, event.getSource(), event.getNewDamage(), victim.level(), true);
+    }
+
+    @SubscribeEvent
+    public void onLivingUseTotem(net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent event) {
+        if (dev.overgrown.apoli.power.builtin.PreventTotemPopHandler.blocks(event.getEntity(), event.getSource())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent

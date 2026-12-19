@@ -161,6 +161,11 @@ public final class PowerTypes {
             AliasingOptions.builder().addTypeAlias(Apoli.id("self_glow")).build()
         );
         PowerTypeRegistry.registerAliasDefaults(Apoli.id("self_glow"), selfGlowTarget(true));
+        PowerTypeRegistry.register(
+            Apoli.id("modify_entity_render"),
+            new ModifyEntityRenderPower(),
+            AliasingOptions.builder().addTypeAlias(Apoli.id("perceive_as")).build()
+        );
 
         PowerTypeRegistry.register(Apoli.id("elytra_flight"), new ElytraFlightPower());
         PowerTypeRegistry.register(Apoli.id("invisibility"), new InvisibilityPower());
@@ -216,6 +221,14 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("prevent_block_selection"), new PreventBlockSelectionPower());
         PowerTypeRegistry.register(Apoli.id("prevent_block_use"), new PreventBlockUsePower());
         PowerTypeRegistry.register(Apoli.id("prevent_death"), new PreventDeathPower());
+        PowerTypeRegistry.register(
+            Apoli.id("prevent_totem_pop"),
+            new PreventTotemPopPower(),
+            AliasingOptions.builder()
+                .addTypeAlias(Apoli.id("prevent_totem_of_undying_use"))
+                .addTypeAlias(Apoli.id("prevent_totem_of_undying"))
+                .build()
+        );
         PowerTypeRegistry.register(Apoli.id("prevent_elytra_flight"), new PreventElytraFlightPower());
         PowerTypeRegistry.register(Apoli.id("prevent_entity_collision"), new PreventEntityCollisionPower());
         PowerTypeRegistry.register(Apoli.id("prevent_entity_render"), new PreventEntityRenderPower());
@@ -287,7 +300,11 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("keep_inventory"), new KeepInventoryPower());
         PowerTypeRegistry.register(Apoli.id("instant_respawn"), new InstantRespawnPower());
         PowerTypeRegistry.register(Apoli.id("starting_equipment"), new StartingEquipmentPower());
-        PowerTypeRegistry.register(Apoli.id("replace_loot_table"), new ReplaceLootTablePower());
+        PowerTypeRegistry.register(
+            Apoli.id("modify_loot_table"),
+            new ModifyLootTablePower(),
+            AliasingOptions.builder().addTypeAlias(Apoli.id("replace_loot_table")).build()
+        );
         PowerTypeRegistry.register(Apoli.id("stacking_status_effect"), new StackingStatusEffectPower());
         PowerTypeRegistry.register(Apoli.id("toggle"), new TogglePower());
         PowerTypeRegistry.register(Apoli.id("prevent_powers"), new PreventPowersPower());

@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -44,7 +45,7 @@ public final class CustomEffectNetworking {
         }
 
         public CustomMobEffect toEffect() {
-            return new CustomMobEffect(id, category, color, List.of(), name, icon);
+            return new CustomMobEffect(id, category, color, List.of(), Map.of(), name, icon);
         }
     }
 

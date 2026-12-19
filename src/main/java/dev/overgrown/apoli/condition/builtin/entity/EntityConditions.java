@@ -8,6 +8,7 @@ import dev.overgrown.apoli.compat.accessory.condition.entity.AccessorySlotCountC
 import dev.overgrown.apoli.compat.hardcorerevival.condition.KnockedOutCondition;
 import dev.overgrown.apoli.compat.walkers.condition.ShapeConditions;
 import dev.overgrown.apoli.condition.ConditionTypes;
+import dev.overgrown.apoli.data.CelestialBody;
 
 public final class EntityConditions {
     private EntityConditions() {}
@@ -158,10 +159,11 @@ public final class EntityConditions {
 
 
         ConditionTypes.ENTITY.register(Apoli.id("attached_to_rope"), new AttachedToRopeCondition());
-        ConditionTypes.ENTITY.register(Apoli.id("disguised"), new DisguisedCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("disguised"), new DisguisedCondition(),
+            dev.overgrown.apoli.alias.AliasingOptions.builder().addTypeAlias(Apoli.id("disguised_as")).build());
 
-        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtMoonCondition());
-        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtSunCondition());
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_sun"), new LookingAtCelestialCondition(CelestialBody.SUN));
+        ConditionTypes.ENTITY.register(Apoli.id("looking_at_moon"), new LookingAtCelestialCondition(CelestialBody.MOON));
 
         ConditionTypes.ENTITY.register(Apoli.id("fps"), new FpsCondition());
         ConditionTypes.ENTITY.register(Apoli.id("ram"), new RamCondition());

@@ -4,13 +4,16 @@ import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.PowerContainerAttachment;
 import dev.overgrown.apoli.access.ItemPowerSlots;
 import dev.overgrown.apoli.data.EquipmentSlot;
+import dev.overgrown.apoli.enchantment.EnchantmentPowerLookup;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerContainerImpl;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.OptionalDouble;
 import java.util.Set;
 
@@ -49,7 +52,17 @@ public final class ItemPowerHandler {
         ItemStack stack = entity.getItemBySlot(slot.vanilla());
         ItemStack previous = lastStacks[index];
         lastStacks[index] = stack;
-        Set<ResourceLocation> desired = ItemPowers.powerIdsForSlot(stack, slot);
+        Set<ResourceLocation> desired = stack.has(DataComponents.STORED_ENCHANTMENTS) ? Set.of() : ItemPowers.powerIdsForSlot(stack, slot);
+        Set<ResourceLocation> enchanted = EnchantmentPowerLookup.powerIdsForSlot(stack, slot);
+        if (!enchanted.isEmpty()) {
+            if (desired.isEmpty()) {
+                desired = enchanted;
+            } else {
+                Set<ResourceLocation> merged = new LinkedHashSet<>(desired);
+                merged.addAll(enchanted);
+                desired = merged;
+            }
+        }
         PowerContainer container = desired.isEmpty()
             ? PowerContainer.of(entity)
             : PowerContainerAttachment.getOrCreate(entity);

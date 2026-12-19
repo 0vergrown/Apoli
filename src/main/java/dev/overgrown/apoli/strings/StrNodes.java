@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.strings;
 
+import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -48,26 +49,27 @@ public final class StrNodes {
         }
     }
 
-    public record Compare(StrNode left, String op, StrNode right) implements StrNode {
+    public record Compare(StrNode left, Comparison op, boolean equality, StrNode right) implements StrNode {
+        public static Compare of(StrNode left, String symbol, StrNode right) {
+            return switch (symbol) {
+                case "==", "=" -> new Compare(left, Comparison.EQUAL, true, right);
+                case "!=", "<>" -> new Compare(left, Comparison.NOT_EQUAL, true, right);
+                case "<" -> new Compare(left, Comparison.LESS, false, right);
+                case "<=" -> new Compare(left, Comparison.LESS_EQUAL, false, right);
+                case ">" -> new Compare(left, Comparison.GREATER, false, right);
+                case ">=" -> new Compare(left, Comparison.GREATER_EQUAL, false, right);
+                default -> new Compare(left, Comparison.EQUAL, false, right);
+            };
+        }
+
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             Object l = left.eval(entity, level);
             Object r = right.eval(entity, level);
-            boolean equality = op.equals("==") || op.equals("=") || op.equals("!=") || op.equals("<>");
             if (equality && !(l instanceof Double && r instanceof Double)) {
-                return Strs.plain(l).equals(Strs.plain(r)) == (op.equals("==") || op.equals("=")) ? 1.0 : 0.0;
+                return Strs.bool(Strs.plain(l).equals(Strs.plain(r)) == (op == Comparison.EQUAL));
             }
-            double x = Strs.number(l);
-            double y = Strs.number(r);
-            boolean result = switch (op) {
-                case "<" -> x < y;
-                case "<=" -> x <= y;
-                case ">" -> x > y;
-                case ">=" -> x >= y;
-                case "!=", "<>" -> x != y;
-                default -> x == y;
-            };
-            return result ? 1.0 : 0.0;
+            return Strs.bool(op.compare(Strs.number(l), Strs.number(r)));
         }
     }
 
@@ -75,8 +77,8 @@ public final class StrNodes {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             boolean l = Strs.truthy(left.eval(entity, level));
-            if (and ? !l : l) return l ? 1.0 : 0.0;
-            return Strs.truthy(right.eval(entity, level)) ? 1.0 : 0.0;
+            if (and ? !l : l) return Strs.bool(l);
+            return Strs.bool(Strs.truthy(right.eval(entity, level)));
         }
     }
 
@@ -92,25 +94,21 @@ public final class StrNodes {
     public record Template(Object[] parts) implements StrNode {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
-            Object[] values = new Object[parts.length];
-            boolean rich = false;
-            for (int i = 0; i < parts.length; i++) {
-                Object part = parts[i];
+            StringBuilder text = new StringBuilder();
+            MutableComponent rich = null;
+            for (Object part : parts) {
                 Object value = part instanceof StrNode node ? node.eval(entity, level) : part;
-                if (value instanceof Component) rich = true;
-                values[i] = value;
+                if (rich == null && value instanceof Component) {
+                    rich = Component.empty();
+                    if (!text.isEmpty()) rich.append(text.toString());
+                }
+                if (rich != null) {
+                    rich.append(Strs.component(value));
+                } else if (text.length() <= Strs.MAX_LENGTH) {
+                    text.append(Strs.plain(value));
+                }
             }
-            if (rich) {
-                MutableComponent out = Component.empty();
-                for (Object value : values) out.append(Strs.component(value));
-                return out;
-            }
-            StringBuilder out = new StringBuilder();
-            for (Object value : values) {
-                out.append(Strs.plain(value));
-                if (out.length() > Strs.MAX_LENGTH) return Strs.cap(out.toString());
-            }
-            return out.toString();
+            return rich != null ? rich : Strs.cap(text.toString());
         }
     }
 }

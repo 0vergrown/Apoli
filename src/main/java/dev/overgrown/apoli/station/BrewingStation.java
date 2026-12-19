@@ -1,5 +1,8 @@
 package dev.overgrown.apoli.station;
 
+import dev.overgrown.apoli.brewing.BrewingFuel;
+import dev.overgrown.apoli.brewing.BrewingFuels;
+import dev.overgrown.apoli.brewing.ScaledBrewingData;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -25,6 +28,8 @@ public final class BrewingStation extends StationContainer {
     private int brewTime;
     private int brewTimeTotal = BREW_TIME;
     private int fuel;
+    private int fuelTotal = FUEL_USES;
+    private float speedMultiplier = 1.0F;
     private Item ingredient = Items.AIR;
 
     private final ContainerData data = new ContainerData() {
@@ -32,7 +37,7 @@ public final class BrewingStation extends StationContainer {
         public int get(int index) {
             return switch (index) {
                 case 0 -> brewTime <= 0 ? 0 : Math.max(1, Mth.ceil(brewTime * (float) BREW_TIME / brewTimeTotal));
-                case 1 -> Math.min(fuel, FUEL_USES);
+                case 1 -> fuel <= 0 ? 0 : ScaledBrewingData.scale(fuel, fuelTotal, FUEL_USES);
                 default -> 0;
             };
         }
@@ -86,13 +91,27 @@ public final class BrewingStation extends StationContainer {
         if (fuel <= 0) {
             if (settings.fuel() == FuelMode.ITEMS) {
                 ItemStack fuelStack = getItem(FUEL);
-                if (fuelStack.is(Items.BLAZE_POWDER)) {
-                    fuel = Math.max(1, Math.round(FUEL_USES * settings.fuelEfficiency()));
+                BrewingFuel brewingFuel = BrewingFuels.of(fuelStack);
+                if (brewingFuel != null) {
+                    fuel = Math.max(1, Math.round(brewingFuel.resolveUses() * settings.fuelEfficiency()));
+                    fuelTotal = fuel;
+                    speedMultiplier = brewingFuel.resolveSpeedMultiplier();
+                    Item fuelItem = fuelStack.getItem();
                     fuelStack.shrink(1);
+                    if (fuelItem.hasCraftingRemainingItem()) {
+                        ItemStack remainder = new ItemStack(fuelItem.getCraftingRemainingItem());
+                        if (fuelStack.isEmpty()) {
+                            setItem(FUEL, remainder);
+                        } else {
+                            holder.getInventory().placeItemBackInInventory(remainder);
+                        }
+                    }
                     changed = true;
                 }
             } else if (brewable && StationFuel.pay(holder, settings)) {
                 fuel = settings.fuel() == FuelMode.NONE ? FUEL_USES : Math.max(1, Math.round(settings.fuelEfficiency()));
+                fuelTotal = fuel;
+                speedMultiplier = 1.0F;
             }
         }
 
@@ -108,7 +127,8 @@ public final class BrewingStation extends StationContainer {
             }
         } else if (brewable && fuel > 0) {
             fuel--;
-            brewTimeTotal = Math.max(1, Mth.ceil(BREW_TIME / settings.cookSpeed()));
+            float speed = speedMultiplier > 0.0F ? speedMultiplier : 1.0F;
+            brewTimeTotal = Math.max(1, Mth.ceil(BREW_TIME / (settings.cookSpeed() * speed)));
             brewTime = brewTimeTotal;
             ingredient = ingredientStack.getItem();
             changed = true;
@@ -157,6 +177,8 @@ public final class BrewingStation extends StationContainer {
         tag.putInt("BrewTime", brewTime);
         tag.putInt("BrewTimeTotal", brewTimeTotal);
         tag.putInt("Fuel", fuel);
+        tag.putInt("FuelTotal", fuelTotal);
+        tag.putFloat("SpeedMultiplier", speedMultiplier);
         tag.putString("Ingredient", BuiltInRegistries.ITEM.getKey(ingredient).toString());
     }
 
@@ -165,6 +187,8 @@ public final class BrewingStation extends StationContainer {
         brewTime = tag.getInt("BrewTime");
         brewTimeTotal = Math.max(1, tag.contains("BrewTimeTotal") ? tag.getInt("BrewTimeTotal") : BREW_TIME);
         fuel = tag.getInt("Fuel");
+        fuelTotal = tag.contains("FuelTotal") ? Math.max(1, tag.getInt("FuelTotal")) : FUEL_USES;
+        speedMultiplier = tag.contains("SpeedMultiplier") ? tag.getFloat("SpeedMultiplier") : 1.0F;
         ResourceLocation id = ResourceLocation.tryParse(tag.getString("Ingredient"));
         ingredient = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
     }

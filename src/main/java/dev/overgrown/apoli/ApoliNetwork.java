@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ApoliNetwork {
 
-    private static final String PROTOCOL_VERSION = "27";
+    private static final String PROTOCOL_VERSION = "28";
 
     private ApoliNetwork() {}
 
@@ -41,7 +41,6 @@ public final class ApoliNetwork {
         PayloadRegistrar registrar = event.registrar(Apoli.MOD_ID).versioned(PROTOCOL_VERSION);
         dev.overgrown.apoli.packassets.PackTextures.registerPayloads(registrar);
         dev.overgrown.apoli.packassets.PackAssets.registerPayloads(registrar);
-        dev.overgrown.apoli.strings.StringHooks.registerPayloads(registrar);
         registrar.playToClient(SyncPowersS2C.TYPE, SyncPowersS2C.STREAM_CODEC, ApoliNetwork::onSyncPowers);
         registrar.playToClient(dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.TYPE,
             dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.STREAM_CODEC, ApoliNetwork::onSyncPowersChunk);
@@ -416,7 +415,21 @@ public final class ApoliNetwork {
     public static void sendPowers(ServerPlayer recipient) {
         if (!connected(recipient)) return;
         dev.overgrown.apoli.network.PowerSyncCache.sendTo(recipient);
-        dev.overgrown.apoli.power.builtin.InventoryPower.syncAll(recipient);
+        sendAuxNbt(recipient);
+    }
+
+    private static void sendAuxNbt(ServerPlayer recipient) {
+        if (!(dev.overgrown.apoli.power.PowerContainer.of(recipient) instanceof dev.overgrown.apoli.power.PowerContainerImpl impl)) return;
+        for (net.minecraft.resources.ResourceLocation powerId : impl.allPowers()) {
+            net.minecraft.nbt.CompoundTag stored = impl.getAuxNbt(powerId);
+            if (stored == null) continue;
+            dev.overgrown.apoli.power.Power loaded = dev.overgrown.apoli.power.ApoliPowers.get(powerId);
+            if (loaded == null) continue;
+            dev.overgrown.apoli.power.PowerType<?> type = dev.overgrown.apoli.power.PowerTypeRegistry.get(loaded.typeId());
+            if (type != null && type.syncsAuxNbt()) {
+                sendPowerInventory(recipient, new dev.overgrown.apoli.network.payload.PowerInventoryS2C(powerId, stored));
+            }
+        }
     }
 
     public static void sendBlockGlows(ServerPlayer recipient, dev.overgrown.apoli.network.payload.BlockGlowsS2C payload) {
