@@ -139,7 +139,7 @@ public final class StrParser {
                     op.append(toks.get(end).text());
                     end++;
                 }
-                return new StrNodes.Compare(span(a, i), op.toString(), span(end, b));
+                return StrNodes.Compare.of(span(a, i), op.toString(), span(end, b));
             }
         }
         return null;

@@ -16,8 +16,9 @@ import dev.overgrown.apoli.network.payload.GuiStateS2C;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.builtin.EntitySetPower;
 import dev.overgrown.apoli.power.builtin.GuiPower;
-import dev.overgrown.apoli.strings.GuiStrings;
 import dev.overgrown.apoli.strings.StrFill;
+import dev.overgrown.apoli.strings.StringExpression;
+import net.minecraft.network.chat.Component;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.nbt.CompoundTag;
@@ -61,6 +62,7 @@ public final class GuiMenu extends AbstractContainerMenu {
     private final double[] values;
     private final String[] texts;
     private final Map<Integer, String> staleTexts = new HashMap<>();
+    private final Map<String, Component> sentStrings = new HashMap<>();
     private final boolean[] pressed;
     private final long[] readyAt;
     private final int guiSlots;
@@ -286,9 +288,30 @@ public final class GuiMenu extends AbstractContainerMenu {
             if (changed == null) changed = new HashMap<>();
             changed.put(k, now);
         }
-        if (changed == null && staleTexts.isEmpty()) return;
-        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed == null ? Map.of() : changed, Map.copyOf(staleTexts)));
+        Map<String, Component> strings = changedStrings();
+        if (changed == null && staleTexts.isEmpty() && strings == null) return;
+        ApoliNetwork.sendGuiState(owner, new GuiStateS2C(containerId, changed == null ? Map.of() : changed,
+            Map.copyOf(staleTexts), strings == null ? Map.of() : strings));
         staleTexts.clear();
+    }
+
+    private @Nullable Map<String, Component> changedStrings() {
+        Map<String, Component> changed = null;
+        for (String source : layout.stringSources()) {
+            StringExpression expression = StringExpression.cachedExpression(source);
+            Component value;
+            if (expression != null) {
+                value = expression.evalComponent(owner);
+                if (value.equals(sentStrings.get(source))) continue;
+            } else {
+                if (sentStrings.containsKey(source)) continue;
+                value = Component.literal("${" + source + "}");
+            }
+            sentStrings.put(source, value);
+            if (changed == null) changed = new HashMap<>();
+            changed.put(source, value);
+        }
+        return changed;
     }
 
     public boolean isVisible(int element) {
@@ -346,7 +369,6 @@ public final class GuiMenu extends AbstractContainerMenu {
                 lastTick = now;
                 refresh(false);
                 sendState();
-                GuiStrings.tick(this, owner);
                 tickPressed();
                 if (closed) return;
             }

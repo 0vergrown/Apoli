@@ -64,8 +64,8 @@ public final class InventoryAction implements ActionType<EntityCtx, InventoryAct
             InventoryType.CODEC.optionalFieldOf("inventory_type", InventoryType.INVENTORY).forGetter(Cfg::inventoryType),
             dev.overgrown.apoli.codec.LoggedOptionalField.of("entity_action", EntityAction.CODEC).forGetter(Cfg::entityAction),
             dev.overgrown.apoli.codec.LoggedOptionalField.strict("item_condition", ItemCondition.CODEC).forGetter(Cfg::itemCondition),
-            ItemSlot.CODEC.optionalFieldOf("slot").forGetter(Cfg::slot),
-            Codec.list(ItemSlot.CODEC).optionalFieldOf("slots").forGetter(Cfg::slots),
+            dev.overgrown.apoli.codec.LoggedOptionalField.strict("slot", ItemSlot.CODEC).forGetter(Cfg::slot),
+            dev.overgrown.apoli.codec.LoggedOptionalField.strict("slots", Codec.list(ItemSlot.CODEC)).forGetter(Cfg::slots),
             IdCodecs.ID.optionalFieldOf("power").forGetter(Cfg::power),
             ProcessMode.CODEC.optionalFieldOf("process_mode", ProcessMode.STACKS).forGetter(Cfg::processMode),
             Codec.INT.optionalFieldOf("limit", 0).forGetter(Cfg::limit),
@@ -93,17 +93,25 @@ public final class InventoryAction implements ActionType<EntityCtx, InventoryAct
             return;
         }
         if (entity instanceof Player player) {
-            apply(cfg, player.getInventory(), entity, ctx);
+            int visited = apply(cfg, player.getInventory(), entity, ctx);
+            applyToPlayerSlots(cfg, player, ctx, visited);
         } else {
             applyToSlots(cfg, entity, ctx);
         }
     }
 
-    private void apply(Cfg cfg, Container container, LivingEntity entity, EntityCtx ctx) {
+    private int apply(Cfg cfg, Container container, LivingEntity entity, EntityCtx ctx) {
         ProcessMode mode = cfg.operation == Operation.MODIFY ? cfg.processMode : ProcessMode.STACKS;
-        InventoryHelper.walk(container, entity, cfg.itemCondition, cfg.slot, cfg.slots, mode, cfg.limit,
+        return InventoryHelper.walk(container, entity, cfg.itemCondition, cfg.slot, cfg.slots, mode, cfg.limit,
             cfg.operation == Operation.REPLACE,
             (idx, stack) -> visit(cfg, SlotAccess.forContainer(container, idx), stack, entity, ctx));
+    }
+
+    private void applyToPlayerSlots(Cfg cfg, Player player, EntityCtx ctx, int visited) {
+        ProcessMode mode = cfg.operation == Operation.MODIFY ? cfg.processMode : ProcessMode.STACKS;
+        InventoryHelper.walkPlayerSlots(player, cfg.itemCondition, cfg.slot, cfg.slots, mode, cfg.limit,
+            cfg.operation == Operation.REPLACE, visited,
+            (access, stack) -> visit(cfg, access, stack, player, ctx));
     }
 
     private void applyToSlots(Cfg cfg, LivingEntity entity, EntityCtx ctx) {

@@ -1,0 +1,13 @@
+{
+  "values": [
+    "#minecraft:skeletons",
+    "#minecraft:zombies",
+    "minecraft:wither",
+    "minecraft:phantom",
+    {
+      "id": "minecraft:bogged",
+      "required": false
+    },
+    "minecraft:skeleton_horse"
+  ]
+}

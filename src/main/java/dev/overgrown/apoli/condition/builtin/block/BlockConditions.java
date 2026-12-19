@@ -27,6 +27,7 @@ public final class BlockConditions {
         ConditionTypes.BLOCK.register(Apoli.id("light_level"), new LightLevelBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("movement_blocking"), new MovementBlockingBlockCondition());
         ConditionTypes.BLOCK.register(Apoli.id("nbt"), new NbtBlockCondition());
+        ConditionTypes.BLOCK.register(Apoli.id("standing_on"), new StandingOnBlockCondition());
         ConditionTypes.BLOCK.register(
             Apoli.id("replacable"),
             new ReplacableBlockCondition(),

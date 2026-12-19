@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 public final class StrFill {
-    private static UnaryOperator<Component> viewer = UnaryOperator.identity();
+    private static @Nullable UnaryOperator<Component> viewer;
 
     private StrFill() {}
 
@@ -61,8 +61,8 @@ public final class StrFill {
     }
 
     public static Component viewer(Component text) {
-        if (text == null || !StrInterp.hasTemplate(text)) return text;
-        return viewer.apply(text);
+        UnaryOperator<Component> fill = viewer;
+        return fill == null || text == null ? text : fill.apply(text);
     }
 
     public static List<Component> viewer(List<Component> texts) {

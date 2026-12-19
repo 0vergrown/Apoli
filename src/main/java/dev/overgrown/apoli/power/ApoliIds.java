@@ -20,6 +20,7 @@ public final class ApoliIds {
     public static final ResourceLocation PREVENT_TELEPORT = Apoli.id("prevent_teleport");
     public static final ResourceLocation PREVENT_USE = Apoli.id("prevent_use");
     public static final ResourceLocation ENTITY_GLOW = Apoli.id("entity_glow");
+    public static final ResourceLocation MODIFY_ENTITY_RENDER = Apoli.id("modify_entity_render");
     public static final ResourceLocation ENTITY_SET = Apoli.id("entity_set");
     public static final ResourceLocation RESTRICT_ARMOR = Apoli.id("restrict_armor");
     public static final ResourceLocation PREVENT_GAME_EVENT = Apoli.id("prevent_game_event");

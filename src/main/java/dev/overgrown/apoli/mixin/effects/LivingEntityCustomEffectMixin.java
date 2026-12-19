@@ -25,7 +25,14 @@ public class LivingEntityCustomEffectMixin {
     @Inject(method = "onEffectAdded", at = @At(value = "HEAD"))
     private void apoli$onAddedEffect(MobEffectInstance mobEffectInstance, @Nullable Entity entity, CallbackInfo ci) {
         if (mobEffectInstance.getEffect() instanceof CustomMobEffect effect) {
-            effect.grantPowers((LivingEntity) (Object) this);
+            effect.syncPowers((LivingEntity) (Object) this, mobEffectInstance.getAmplifier());
+        }
+    }
+
+    @Inject(method = "onEffectUpdated", at = @At(value = "HEAD"))
+    private void apoli$onUpdateEffect(MobEffectInstance mobEffectInstance, boolean forced, @Nullable Entity source, CallbackInfo ci) {
+        if (forced && mobEffectInstance.getEffect() instanceof CustomMobEffect effect && effect.hasAmplifierPowers()) {
+            effect.syncPowers((LivingEntity) (Object) this, mobEffectInstance.getAmplifier());
         }
     }
 

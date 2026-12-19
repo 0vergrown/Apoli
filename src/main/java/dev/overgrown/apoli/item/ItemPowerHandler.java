@@ -4,13 +4,19 @@ import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.PowerContainerAttachment;
 import dev.overgrown.apoli.access.ItemPowerSlots;
 import dev.overgrown.apoli.data.EquipmentSlot;
+import dev.overgrown.apoli.enchantment.EnchantmentPowerLookup;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerContainerImpl;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.OptionalDouble;
 import java.util.Set;
 
@@ -49,7 +55,17 @@ public final class ItemPowerHandler {
         ItemStack stack = entity.getItemBySlot(slot.vanilla());
         ItemStack previous = lastStacks[index];
         lastStacks[index] = stack;
-        Set<ResourceLocation> desired = ItemPowers.powerIdsForSlot(stack, slot);
+        Set<ResourceLocation> desired = isStoredEnchantmentItem(stack) ? Set.of() : ItemPowers.powerIdsForSlot(stack, slot);
+        Set<ResourceLocation> enchanted = EnchantmentPowerLookup.powerIdsForSlot(stack, slot);
+        if (!enchanted.isEmpty()) {
+            if (desired.isEmpty()) {
+                desired = enchanted;
+            } else {
+                Set<ResourceLocation> merged = new LinkedHashSet<>(desired);
+                merged.addAll(enchanted);
+                desired = merged;
+            }
+        }
         PowerContainer container = desired.isEmpty()
             ? PowerContainer.of(entity)
             : PowerContainerAttachment.getOrCreate(entity);
@@ -88,5 +104,11 @@ public final class ItemPowerHandler {
             }
         }
         return out == null ? Set.of() : out;
+    }
+
+    private static boolean isStoredEnchantmentItem(ItemStack stack) {
+        if (stack.is(Items.ENCHANTED_BOOK)) return true;
+        CompoundTag tag = stack.getTag();
+        return tag != null && tag.contains(EnchantedBookItem.TAG_STORED_ENCHANTMENTS, Tag.TAG_LIST);
     }
 }

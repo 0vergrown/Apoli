@@ -32,7 +32,21 @@ public final class ApoliNetwork {
     public static void sendPowers(ServerPlayer recipient) {
         if (!connected(recipient)) return;
         dev.overgrown.apoli.network.PowerSyncCache.sendTo(recipient);
-        dev.overgrown.apoli.power.builtin.InventoryPower.syncAll(recipient);
+        sendAuxNbt(recipient);
+    }
+
+    public static void sendAuxNbt(ServerPlayer recipient) {
+        if (!(dev.overgrown.apoli.power.PowerContainer.of(recipient) instanceof dev.overgrown.apoli.power.PowerContainerImpl impl)) return;
+        for (net.minecraft.resources.ResourceLocation powerId : impl.allPowers()) {
+            net.minecraft.nbt.CompoundTag stored = impl.getAuxNbt(powerId);
+            if (stored == null) continue;
+            dev.overgrown.apoli.power.Power loaded = dev.overgrown.apoli.power.ApoliPowers.get(powerId);
+            if (loaded == null) continue;
+            dev.overgrown.apoli.power.PowerType<?> type = dev.overgrown.apoli.power.PowerTypeRegistry.get(loaded.typeId());
+            if (type != null && type.syncsAuxNbt()) {
+                sendPowerInventory(recipient, new dev.overgrown.apoli.network.payload.PowerInventoryS2C(powerId, stored));
+            }
+        }
     }
 
     public static void sendPowerInventory(ServerPlayer recipient,
@@ -345,12 +359,6 @@ public final class ApoliNetwork {
                 e.angle()));
         }
         return out == null ? display : out;
-    }
-
-    public static void sendGuiStrings(ServerPlayer recipient, dev.overgrown.apoli.strings.GuiStringsPayload payload) {
-        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.strings.GuiStringsPayload.CHANNEL)) {
-            send(recipient, dev.overgrown.apoli.strings.GuiStringsPayload.CHANNEL, payload::write);
-        }
     }
 
     public static void sendCarriedItem(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {

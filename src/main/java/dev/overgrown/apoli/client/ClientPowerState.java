@@ -142,6 +142,12 @@ public final class ClientPowerState {
         holdersGeneration = generation;
     }
 
+    public static void putLocalEntityPowers(int entityId, Map<ResourceLocation, Set<ResourceLocation>> powers) {
+        ENTITY_POWERS.put(entityId, Map.copyOf(powers));
+        CONTAINERS.remove(entityId);
+        holdersDirty = true;
+    }
+
     public static void removeEntity(int entityId) {
         holdersDirty = true;
         ENTITY_POWERS.remove(entityId);

@@ -1,0 +1,9 @@
+{
+  "values": [
+    {
+      "id": "minecraft:campfire",
+      "required": false
+    },
+    "minecraft:hot_floor"
+  ]
+}

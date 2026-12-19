@@ -106,6 +106,10 @@ public final class Apoli implements ModInitializer {
         dev.overgrown.apoli.gui.ApoliMenus.register();
         dev.overgrown.apoli.particle.ApoliParticles.register();
         dev.overgrown.apoli.item.ApoliLootFunctions.register();
+        dev.overgrown.apoli.brewing.ApoliBrewing.init();
+        dev.overgrown.apoli.enchantment.ApoliEnchantments.init();
+        net.fabricmc.fabric.api.item.v1.ModifyItemAttributeModifiersCallback.EVENT.register((stack, slot, modifiers) ->
+            dev.overgrown.apoli.enchantment.EnchantmentEngine.forEachModifier(stack, slot, modifiers::put));
         java.util.Objects.requireNonNull(PowerContainerAttachment.TYPE);
         java.util.Objects.requireNonNull(dev.overgrown.apoli.skill.SkillDataAttachment.TYPE);
 
@@ -122,9 +126,12 @@ public final class Apoli implements ModInitializer {
             new IdentifiedReloader(id("global_powers_reloader"), new dev.overgrown.apoli.global.GlobalPowerLoader()));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
             new IdentifiedReloader(id("scripts_reloader"), new dev.overgrown.apoli.script.ScriptLoader()));
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
+            new IdentifiedReloader(id("context_numbers_reloader"), new dev.overgrown.apoli.brewing.ContextNumberLoader()));
         dev.overgrown.apoli.gamerule.DataGameRules.init();
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            dev.overgrown.apoli.enchantment.EnchantmentHooks.attach(server);
             powerLoader.attachServer(server);
             keybindLoader.attachServer(server);
             dev.overgrown.apoli.entity.GrabManager.clearAll();
@@ -140,6 +147,7 @@ public final class Apoli implements ModInitializer {
             ApoliNetwork.broadcastPowers(server);
             ApoliNetwork.broadcastKeybinds(server, SyncKeybindsS2C.fromCurrent());
             if (EffectConfig.get().enabled()) CustomEffectRegistry.finishReload(true);
+            dev.overgrown.apoli.enchantment.EnchantmentRuntime.finishReload(true);
             dev.overgrown.apoli.recipe.ApoliPowerRecipes.inject(server);
             if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.onPowersReloaded(server);
         });
@@ -156,7 +164,9 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.recipe.ApoliPowerRecipes.inject(server);
             if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.onPowersReloaded(server);
             if (EffectConfig.get().enabled()) CustomEffectRegistry.finishReload(success);
+            dev.overgrown.apoli.enchantment.EnchantmentRuntime.finishReload(success);
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                dev.overgrown.apoli.enchantment.EnchantmentNetworking.sync(player, server.isSingleplayerOwner(player.getGameProfile()));
                 dev.overgrown.apoli.skill.SkillTrees.grantOnJoin(player);
                 ApoliNetwork.sendSkillDefs(player);
                 ApoliNetwork.sendSkillState(player);
@@ -171,6 +181,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.station.StationStorage.flushAll(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            dev.overgrown.apoli.enchantment.EnchantmentHooks.attach(null);
             PoweredEntities.clear();
             dev.overgrown.apoli.power.builtin.EntitySetPower.reset();
             dev.overgrown.apoli.entity.OfflinePlayers.clear();
@@ -183,6 +194,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.station.StationStorage.clear();
             dev.overgrown.apoli.entity.PlayerModelTypes.clear();
             dev.overgrown.apoli.tick.TickRates.clear();
+            dev.overgrown.apoli.enchantment.EnchantmentRuntime.clear();
             DelayedActionQueue.clear();
             dev.overgrown.apoli.entity.PendingTeleports.clear();
             dev.overgrown.apoli.mobai.PlayerAi.clear();
@@ -256,7 +268,6 @@ public final class Apoli implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Apoli::onServerTick);
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
-        dev.overgrown.apoli.strings.StringHooks.register();
 
         EntityElytraEvents.CUSTOM.register((entity, tickElytra) ->
             PowerLookup.hasActive(entity, dev.overgrown.apoli.power.ApoliIds.ELYTRA_FLIGHT));
@@ -434,6 +445,7 @@ public final class Apoli implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register(((handler, sender, server) -> {
             CustomEffectNetworking.syncOnJoin(handler.player, server.isSingleplayerOwner(handler.player.getGameProfile()));
+            dev.overgrown.apoli.enchantment.EnchantmentNetworking.syncOnJoin(handler.player, server.isSingleplayerOwner(handler.player.getGameProfile()));
         }));
 
         ServerPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ProtocolVersionPayload.CHANNEL,
@@ -454,8 +466,9 @@ public final class Apoli implements ModInitializer {
                         ApoliNetwork.sendSkillState(player);
                     }
                     dev.overgrown.apoli.network.PowerSyncCache.onProtocolEcho(player);
-                    dev.overgrown.apoli.strings.StringResourcePower.resync(player);
+                    ApoliNetwork.sendAuxNbt(player);
                     CustomEffectNetworking.syncIfPending(player, server.isSingleplayerOwner(player.getGameProfile()));
+                    dev.overgrown.apoli.enchantment.EnchantmentNetworking.syncIfPending(player, server.isSingleplayerOwner(player.getGameProfile()));
                 });
             });
 
@@ -621,6 +634,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.power.ResolvedPowers.forget(handler.player.getUUID());
             CustomEffectRegistry.waiting.remove(handler.player.getUUID());
             CustomEffectNetworking.forget(handler.player.getUUID());
+            dev.overgrown.apoli.enchantment.EnchantmentNetworking.forget(handler.player.getUUID());
         });
 
         LOGGER.info("[Apoli] Ready. {} power type(s).", PowerTypeRegistry.view().size());

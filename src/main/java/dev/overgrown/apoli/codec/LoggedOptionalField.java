@@ -39,6 +39,11 @@ public final class LoggedOptionalField<A> extends MapCodec<Optional<A>> {
         return new LoggedOptionalField<>(name, elementCodec, true);
     }
 
+    public static <A> MapCodec<A> strict(String name, Codec<A> elementCodec, A fallback) {
+        return new LoggedOptionalField<>(name, elementCodec, true)
+            .xmap(o -> o.orElse(fallback), Optional::ofNullable);
+    }
+
     public static void setContext(ResourceLocation id) {
         CONTEXT.set(id == null ? null : id.toString());
     }

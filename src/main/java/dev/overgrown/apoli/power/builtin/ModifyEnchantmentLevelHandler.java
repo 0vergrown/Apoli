@@ -10,6 +10,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -51,6 +52,9 @@ public final class ModifyEnchantmentLevelHandler {
     private static @Nullable ItemStack scopeStack;
     private static @Nullable Owner scopeOwner;
     private static @Nullable Thread scopeThread;
+    private static @Nullable ItemStack hintStack;
+    private static @Nullable Owner hintOwner;
+    private static @Nullable Thread hintThread;
 
     public static void beginScan() {
         scanned = 0;
@@ -114,6 +118,29 @@ public final class ModifyEnchantmentLevelHandler {
     public static ListTag enchantmentTags(ItemStack stack, ListTag base) {
         if (inactive()) return base;
         Owner owner = resolve(stack);
+        return owner == null ? base : tags(owner, stack, base);
+    }
+
+    public static void hintAttacker(ItemStack weapon, DamageSource source) {
+        if (inactive()) return;
+        Owner owner = source.getEntity() instanceof LivingEntity attacker ? stateOf(attacker) : null;
+        if (owner == null) return;
+        hintStack = weapon;
+        hintOwner = owner;
+        hintThread = Thread.currentThread();
+    }
+
+    public static ListTag hintedTags(ItemStack stack, ListTag base) {
+        if (inactive()) return base;
+        Owner hinted = takeHint(stack);
+        Owner owner = resolve(stack);
+        if (owner == null) owner = hinted;
+        return owner == null ? base : tags(owner, stack, base);
+    }
+
+    public static ListTag tagsFor(LivingEntity holder, ItemStack stack, ListTag base) {
+        if (inactive()) return base;
+        Owner owner = stateOf(holder);
         return owner == null ? base : tags(owner, stack, base);
     }
 
@@ -309,6 +336,15 @@ public final class ModifyEnchantmentLevelHandler {
         }
         Owner local = client;
         return local != null && local.entity == entity ? local : null;
+    }
+
+    private static @Nullable Owner takeHint(ItemStack stack) {
+        if (hintStack != stack || hintThread != Thread.currentThread()) return null;
+        Owner owner = hintOwner;
+        hintStack = null;
+        hintOwner = null;
+        hintThread = null;
+        return owner;
     }
 
     private static @Nullable Owner find(Owner[] owners, LivingEntity entity) {

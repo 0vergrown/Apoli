@@ -74,18 +74,24 @@ public final class ModifyEntityDataAction implements ActionType<EntityCtx, Modif
 
     private static final Codec<Either<Scalar, Component>> VALUE_CODEC = Codec.either(Scalar.CODEC, TextComponent.CODEC);
 
+    public static final MapCodec<Cfg> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        DataKey.CODEC.fieldOf("data").forGetter(Cfg::data),
+        VALUE_CODEC.optionalFieldOf("value").forGetter(Cfg::value)
+    ).apply(i, Cfg::new));
+
     @Override
     public MapCodec<Cfg> codec() {
-        return RecordCodecBuilder.mapCodec(i -> i.group(
-            DataKey.CODEC.fieldOf("data").forGetter(Cfg::data),
-            VALUE_CODEC.optionalFieldOf("value").forGetter(Cfg::value)
-        ).apply(i, Cfg::new));
+        return CODEC;
     }
 
     @Override
     public void run(Cfg cfg, EntityCtx ctx) {
         Entity entity = ctx.raw();
         if (entity == null) return;
+        apply(cfg, entity);
+    }
+
+    public static void apply(Cfg cfg, Entity entity) {
         Scalar scalar = cfg.value.isPresent() ? cfg.value.get().left().orElse(null) : null;
         Component text = cfg.value.isPresent() ? cfg.value.get().right().orElse(null) : null;
         Boolean flag = scalar != null ? Boolean.valueOf(scalar.bool) : text != null ? flag(text.getString()) : null;

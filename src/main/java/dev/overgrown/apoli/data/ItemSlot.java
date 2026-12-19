@@ -12,6 +12,9 @@ public record ItemSlot(String name, int index) {
     public static final int LEGS = 101;
     public static final int CHEST = 102;
     public static final int HEAD = 103;
+    public static final int CURSOR = 499;
+    public static final int CRAFTING = 500;
+    public static final int CRAFTING_SLOTS = 4;
 
     public static final Codec<ItemSlot> CODEC = Codec.STRING.comapFlatMap(
         ItemSlot::parse,
@@ -46,6 +49,11 @@ public record ItemSlot(String name, int index) {
                 default       -> parseInt(tail, 0, 14, n -> new ItemSlot(s, n + 500));
             };
             case "villager" -> parseInt(tail, 0, 7, n -> new ItemSlot(s, n + 300));
+            case "player" -> tail.equals("cursor")
+                ? DataResult.success(new ItemSlot(s, CURSOR))
+                : tail.startsWith("crafting.")
+                    ? parseInt(tail.substring("crafting.".length()), 0, CRAFTING_SLOTS - 1, n -> new ItemSlot(s, n + CRAFTING))
+                    : DataResult.error(() -> "Unknown player slot: " + s);
             default -> DataResult.error(() -> "Unknown slot: " + s);
         };
     }

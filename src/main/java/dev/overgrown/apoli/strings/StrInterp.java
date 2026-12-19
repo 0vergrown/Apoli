@@ -5,6 +5,7 @@ import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.LiteralContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.locale.Language;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
@@ -18,11 +19,19 @@ public final class StrInterp {
     public static boolean hasTemplate(Component text) {
         ComponentContents contents = text.getContents();
         if (contents instanceof LiteralContents plain && plain.text().contains(OPEN)) return true;
-        if (contents instanceof TranslatableContents translated && argsHaveTemplate(translated)) return true;
+        if (contents instanceof TranslatableContents translated
+            && (argsHaveTemplate(translated) || translationTemplate(translated) != null)) return true;
         for (Component sibling : text.getSiblings()) {
             if (hasTemplate(sibling)) return true;
         }
         return false;
+    }
+
+    private static @Nullable String translationTemplate(TranslatableContents translated) {
+        String fallback = translated.getFallback();
+        Language language = Language.getInstance();
+        String value = fallback == null ? language.getOrDefault(translated.getKey()) : language.getOrDefault(translated.getKey(), fallback);
+        return value.contains(OPEN) ? value : null;
     }
 
     private static boolean argsHaveTemplate(TranslatableContents translated) {
@@ -67,24 +76,39 @@ public final class StrInterp {
         if (contents instanceof LiteralContents plain && plain.text().contains(OPEN)) {
             out = Component.empty();
             fill(out, plain.text(), values);
-        } else if (contents instanceof TranslatableContents translated && argsHaveTemplate(translated)) {
-            Object[] args = translated.getArgs().clone();
-            for (int i = 0; i < args.length; i++) {
-                if (args[i] instanceof Component nested) {
-                    args[i] = rewrite(nested, values);
-                } else if (args[i] instanceof String literal && literal.contains(OPEN)) {
-                    MutableComponent filled = Component.empty();
-                    fill(filled, literal, values);
-                    args[i] = filled;
-                }
+        } else if (contents instanceof TranslatableContents translated) {
+            String template = translationTemplate(translated);
+            Object[] args = argsHaveTemplate(translated) ? rewriteArgs(translated.getArgs(), values) : translated.getArgs();
+            if (template != null) {
+                MutableComponent filled = Component.empty();
+                fill(filled, template, values);
+                String shown = filled.getString();
+                out = Component.translatableWithFallback(shown, shown, args);
+            } else if (args != translated.getArgs()) {
+                out = Component.translatableWithFallback(translated.getKey(), translated.getFallback(), args);
+            } else {
+                out = MutableComponent.create(contents);
             }
-            out = Component.translatableWithFallback(translated.getKey(), translated.getFallback(), args);
         } else {
             out = MutableComponent.create(contents);
         }
         out.setStyle(text.getStyle());
         for (Component sibling : text.getSiblings()) out.append(rewrite(sibling, values));
         return out;
+    }
+
+    private static Object[] rewriteArgs(Object[] source, Function<String, @Nullable Component> values) {
+        Object[] args = source.clone();
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] instanceof Component nested) {
+                args[i] = rewrite(nested, values);
+            } else if (args[i] instanceof String literal && literal.contains(OPEN)) {
+                MutableComponent filled = Component.empty();
+                fill(filled, literal, values);
+                args[i] = filled;
+            }
+        }
+        return args;
     }
 
     private static void fill(MutableComponent out, String text, Function<String, @Nullable Component> values) {

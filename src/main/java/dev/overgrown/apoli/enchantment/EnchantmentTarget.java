@@ -1,0 +1,23 @@
+package dev.overgrown.apoli.enchantment;
+
+import com.mojang.serialization.Codec;
+import net.minecraft.util.StringRepresentable;
+
+public enum EnchantmentTarget implements StringRepresentable {
+    ATTACKER("attacker"),
+    DAMAGING_ENTITY("damaging_entity"),
+    VICTIM("victim");
+
+    public static final Codec<EnchantmentTarget> CODEC = StringRepresentable.fromEnum(EnchantmentTarget::values);
+
+    private final String id;
+
+    EnchantmentTarget(String id) {
+        this.id = id;
+    }
+
+    @Override
+    public String getSerializedName() {
+        return id;
+    }
+}

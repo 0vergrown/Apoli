@@ -2,6 +2,7 @@ package dev.overgrown.apoli.data;
 
 import dev.overgrown.apoli.condition.context.DamageCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.enchantment.EnchantmentEngine;
 import dev.overgrown.apoli.mixin.damage.LivingEntityLastHurtAccessor;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
@@ -12,6 +13,7 @@ import dev.overgrown.apoli.power.builtin.ModifyProjectileDamageHandler;
 import dev.overgrown.apoli.power.builtin.PreventDeathPower;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.damagesource.CombatRules;
@@ -66,8 +68,10 @@ public final class DamagePrediction {
                                     DamageSource source, float f, Level level) {
         if (source.is(DamageTypeTags.BYPASSES_ARMOR)) return f;
         if (!ModifyDamageHandler.shouldApplyArmor(target, attacker, source, f, level)) return f;
-        return CombatRules.getDamageAfterAbsorb(f, target.getArmorValue(),
-            (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+        float armor = target.getArmorValue();
+        float toughness = (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        float adjusted = EnchantmentEngine.damageAfterArmor(target, source, f, armor, toughness);
+        return Float.isNaN(adjusted) ? CombatRules.getDamageAfterAbsorb(f, armor, toughness) : adjusted;
     }
 
     private static float afterMagic(LivingEntity target, DamageSource source, float f, Level level) {
@@ -78,8 +82,11 @@ public final class DamagePrediction {
         }
         if (f <= 0.0F) return 0.0F;
         if (source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS)) return f;
-        int protection = EnchantmentHelper.getDamageProtection(target.getArmorSlots(), source);
-        return protection > 0 ? CombatRules.getDamageAfterMagicAbsorb(f, protection) : f;
+        float protection = EnchantmentHelper.getDamageProtection(target.getArmorSlots(), source);
+        if (EnchantmentEngine.active() && level instanceof ServerLevel serverLevel) {
+            protection += EnchantmentEngine.getDamageProtection(serverLevel, target, source);
+        }
+        return protection > 0.0F ? CombatRules.getDamageAfterMagicAbsorb(f, protection) : f;
     }
 
     private static boolean preventsDeath(LivingEntity target, DamageSource source, float amount) {

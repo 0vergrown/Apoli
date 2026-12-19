@@ -77,6 +77,13 @@ public final class CustomEffectRegistry {
                     Apoli.LOGGER.warn("[Apoli] Custom effect {} lists unknown power {}; it will not be granted.", definition.id(), power);
                 }
             }
+            for (List<ResourceLocation> tier : definition.amplifierPowers().values()) {
+                for (ResourceLocation power : tier) {
+                    if (ApoliPowers.get(power) == null) {
+                        Apoli.LOGGER.warn("[Apoli] Custom effect {} lists unknown power {}; it will not be granted.", definition.id(), power);
+                    }
+                }
+            }
         }
     }
 
@@ -84,7 +91,7 @@ public final class CustomEffectRegistry {
         List<CustomMobEffect> effects = new ArrayList<>(source.size());
         for (CustomEffect definition : source) {
             effects.add(new CustomMobEffect(definition.id(), definition.mobEffectCategory(), definition.colorInt(),
-                    definition.powers(), definition.name(), definition.icon()));
+                    definition.powers(), definition.amplifierPowers(), definition.name(), definition.icon()));
         }
         install(effects);
         payload = CustomEffectNetworking.SyncCustomEffectsPacket.of(active);

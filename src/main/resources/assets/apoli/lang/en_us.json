@@ -40,5 +40,17 @@
     "apoli.config.hud_offset_x": "Bar X Offset: %s",
     "apoli.config.hud_offset_x.tooltip": "Nudges the power bars sideways from wherever they would otherwise sit.",
     "apoli.config.hud_offset_y": "Bar Y Offset: %s",
-    "apoli.config.hud_offset_y.tooltip": "Nudges the power bars down (positive) or up (negative) from wherever they would otherwise sit."
+    "apoli.config.hud_offset_y.tooltip": "Nudges the power bars down (positive) or up (negative) from wherever they would otherwise sit.",
+    "attribute.name.generic.burning_time": "Burning Time",
+    "attribute.name.generic.explosion_knockback_resistance": "Explosion Knockback Resistance",
+    "attribute.name.generic.movement_efficiency": "Movement Efficiency",
+    "attribute.name.generic.oxygen_bonus": "Oxygen Bonus",
+    "attribute.name.generic.water_movement_efficiency": "Water Movement Efficiency",
+    "attribute.name.player.mining_efficiency": "Mining Efficiency",
+    "attribute.name.player.sneaking_speed": "Sneaking Speed",
+    "attribute.name.player.submerged_mining_speed": "Submerged Mining Speed",
+    "attribute.name.player.sweeping_damage_ratio": "Sweeping Damage Ratio",
+    "attribute.name.player.block_interaction_range": "Block Interaction Range",
+    "attribute.name.player.entity_interaction_range": "Entity Interaction Range",
+    "enchantment.minecraft.sweeping_edge": "Sweeping Edge"
 }

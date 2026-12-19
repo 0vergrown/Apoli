@@ -9,6 +9,7 @@ import dev.overgrown.apoli.gui.GuiMenu;
 import dev.overgrown.apoli.gui.GuiValues;
 import dev.overgrown.apoli.mixin.item.SlotPositionAccessor;
 import dev.overgrown.apoli.power.builtin.GuiPower;
+import dev.overgrown.apoli.strings.client.ClientGuiStrings;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -397,7 +398,7 @@ public class GuiScreen extends AbstractContainerScreen<GuiMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (hasTitle) graphics.drawString(font, title, titleLabelX, titleLabelY, LABEL_COLOR, false);
+        if (hasTitle) graphics.drawString(font, ClientGuiStrings.substitute(title, menu.containerId), titleLabelX, titleLabelY, LABEL_COLOR, false);
         if (config.showInventory()) {
             graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL_COLOR, false);
         }

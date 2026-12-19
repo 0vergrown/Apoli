@@ -13,6 +13,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -46,7 +47,7 @@ public final class CustomEffectNetworking {
         }
 
         public CustomMobEffect toEffect() {
-            return new CustomMobEffect(id, category, color, List.of(), name, icon);
+            return new CustomMobEffect(id, category, color, List.of(), Map.of(), name, icon);
         }
     }
 

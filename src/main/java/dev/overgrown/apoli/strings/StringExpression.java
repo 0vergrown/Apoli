@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.power.ApoliPowers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -20,6 +21,7 @@ public final class StringExpression {
     private static final Map<String, StringExpression> TEMPLATES = new ConcurrentHashMap<>();
     private static final Map<String, StringExpression> EXPRESSIONS = new ConcurrentHashMap<>();
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    private static int cacheGeneration = Integer.MIN_VALUE;
 
     private record Wrapped(String expression) {}
 
@@ -139,6 +141,11 @@ public final class StringExpression {
     }
 
     private static @Nullable StringExpression cached(Map<String, StringExpression> cache, String source, boolean expression) {
+        int generation = ApoliPowers.generation();
+        if (generation != cacheGeneration) {
+            cacheGeneration = generation;
+            clearCaches();
+        }
         StringExpression hit = cache.get(source);
         if (hit != null) return hit == EMPTY ? null : hit;
         StringExpression built;

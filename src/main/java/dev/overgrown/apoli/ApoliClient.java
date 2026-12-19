@@ -143,6 +143,10 @@ public final class ApoliClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(CustomEffectNetworking.SyncCustomEffectsPacket.CHANNEL, (mc, listener, byteBuf, sender) -> SyncCustomEffectRegistry.sync(mc, byteBuf, sender));
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.enchantment.EnchantmentNetworking.SyncEnchantmentsPacket.CHANNEL,
+            (mc, listener, byteBuf, sender) -> dev.overgrown.apoli.client.SyncEnchantmentRegistry.sync(mc, listener, byteBuf));
+        ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) ->
+            dev.overgrown.apoli.client.SyncEnchantmentRegistry.disconnect(mc));
 
         ClientPlayNetworking.registerGlobalReceiver(SyncPowersS2C.CHANNEL, (mc, handler, buf, sender) -> {
             SyncPowersS2C payload = SyncPowersS2C.read(buf);
@@ -338,11 +342,6 @@ public final class ApoliClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiStateS2C.CHANNEL, (mc, handler, buf, sender) -> {
             dev.overgrown.apoli.network.payload.GuiStateS2C payload = dev.overgrown.apoli.network.payload.GuiStateS2C.read(buf);
             mc.execute(() -> dev.overgrown.apoli.client.gui.GuiNet.applyState(payload));
-        });
-
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.strings.GuiStringsPayload.CHANNEL, (mc, handler, buf, sender) -> {
-            dev.overgrown.apoli.strings.GuiStringsPayload payload = dev.overgrown.apoli.strings.GuiStringsPayload.read(buf);
-            mc.execute(() -> dev.overgrown.apoli.strings.client.ClientGuiStrings.receive(payload));
         });
 
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ForceKeyS2C.CHANNEL, (mc, handler, buf, sender) -> {

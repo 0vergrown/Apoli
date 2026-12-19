@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.Apoli;
+import com.google.common.collect.MapMaker;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -23,10 +24,8 @@ import org.jetbrains.annotations.Nullable;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 import java.util.Optional;
 
 public final class StringResourcePower extends PowerType<StringResourcePower.Cfg> {
@@ -35,7 +34,7 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
     private static final String TEXT = "text";
     private static final String COMPONENT = "component";
     private static final int MAX_ACTION_DEPTH = 64;
-    private static final Map<Tag, Object> DECODED = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Tag, Object> DECODED = new MapMaker().weakKeys().makeMap();
     private static final ThreadLocal<int[]> DEPTH = ThreadLocal.withInitial(() -> new int[1]);
 
     public record Cfg(int minLength, int maxLength, StringExpression startValue,
@@ -55,6 +54,11 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
     }
 
     @Override
+    public boolean syncsAuxNbt() {
+        return true;
+    }
+
+    @Override
     public void onAdded(ResourceLocation powerId, Cfg cfg, PowerContainer holder, ResourceLocation source) {
         if (!(holder instanceof PowerContainerImpl impl) || impl.getAuxNbt(powerId) != null) return;
         Entity owner = holder.rawOwner();
@@ -69,7 +73,7 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
 
     public static @Nullable Cfg config(ResourceLocation powerId) {
         Power power = ApoliPowers.get(powerId);
-        return power != null && ID.equals(power.typeId()) && power.config() instanceof Cfg cfg ? cfg : null;
+        return power != null && power.config() instanceof Cfg cfg ? cfg : null;
     }
 
     public static @Nullable Object read(Entity entity, ResourceLocation powerId) {
@@ -77,14 +81,6 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
             return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT ? dev.overgrown.apoli.strings.client.ClientStringResources.read(entity, powerId) : null;
         }
         return read(PowerContainer.of(entity), powerId);
-    }
-
-    public static void resync(ServerPlayer player) {
-        if (!(PowerContainer.of(player) instanceof PowerContainerImpl impl)) return;
-        for (ResourceLocation id : impl.allPowers()) {
-            CompoundTag tag = config(id) == null ? null : impl.getAuxNbt(id);
-            if (tag != null) impl.setAuxNbt(id, tag);
-        }
     }
 
     private static void store(PowerContainerImpl impl, ResourceLocation powerId, CompoundTag tag) {

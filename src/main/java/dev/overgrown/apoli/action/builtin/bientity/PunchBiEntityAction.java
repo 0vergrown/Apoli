@@ -10,6 +10,7 @@ import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.Hand;
 import dev.overgrown.apoli.data.ItemStackData;
+import dev.overgrown.apoli.enchantment.EnchantmentEngine;
 import dev.overgrown.apoli.mixin.damage.LivingEntityAttackStrengthAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -81,7 +82,7 @@ public final class PunchBiEntityAction implements ActionType<BiEntityCtx, PunchB
             } else if (actor instanceof Mob mob && mob.getAttribute(Attributes.ATTACK_DAMAGE) != null) {
                 mob.doHurtTarget(target);
             } else {
-                hurt(actor, target, actor.damageSources().mobAttack(actor));
+                hurt(actor, target, level, actor.damageSources().mobAttack(actor));
             }
             if (cfg.swingHand) actor.swing(cfg.hand.vanilla(), true);
         } finally {
@@ -103,14 +104,16 @@ public final class PunchBiEntityAction implements ActionType<BiEntityCtx, PunchB
         Optional<Holder.Reference<DamageType>> holder = level.registryAccess()
             .registryOrThrow(Registries.DAMAGE_TYPE).getHolder(key);
         if (holder.isEmpty()) return;
-        hurt(actor, target, new DamageSource(holder.get(), actor));
+        hurt(actor, target, level, new DamageSource(holder.get(), actor));
     }
 
-    private static void hurt(LivingEntity actor, Entity target, DamageSource source) {
+    private static void hurt(LivingEntity actor, Entity target, ServerLevel level, DamageSource source) {
         float base = (float) attackDamage(actor);
         float charge = actor instanceof Player player ? player.getAttackStrengthScale(0.5F) : 1.0F;
         MobType mobType = target instanceof LivingEntity living ? living.getMobType() : MobType.UNDEFINED;
-        float enchanted = EnchantmentHelper.getDamageBonus(actor.getMainHandItem(), mobType);
+        ItemStack weapon = actor.getMainHandItem();
+        float enchanted = EnchantmentHelper.getDamageBonus(weapon, mobType);
+        if (EnchantmentEngine.active()) enchanted += EnchantmentEngine.modifyDamage(level, weapon, target, source, base) - base;
         float amount = base * (0.2F + charge * charge * 0.8F) + enchanted * charge;
         if (actor instanceof Player player) player.resetAttackStrengthTicker();
         if (amount > 0.0F) target.hurt(source, amount);

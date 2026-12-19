@@ -5,6 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.serialization.Lifecycle;
 import dev.overgrown.apoli.effects.CustomMobEffect;
 import dev.overgrown.apoli.effects.RuntimeMobEffectRegistry;
+import dev.overgrown.apoli.enchantment.DataEnchantment;
+import dev.overgrown.apoli.enchantment.RuntimeEnchantmentRegistry;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 import net.minecraft.core.Holder;
@@ -24,9 +26,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 @Mixin(MappedRegistry.class)
-public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMobEffectRegistry {
+public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMobEffectRegistry, RuntimeEnchantmentRegistry {
     @Final
     @Shadow
     private ResourceKey<? extends Registry<T>> key;
@@ -75,11 +78,21 @@ public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMo
     @Override
     public void apoli$unregisterCustom(Set<ResourceLocation> keep) {
         if (!this.key.equals(Registries.MOB_EFFECT)) return;
+        apoli$unregister(value -> value instanceof CustomMobEffect effect && !keep.contains(effect.id));
+    }
 
+    @Override
+    public void apoli$unregisterData(Set<ResourceLocation> keep) {
+        if (!this.key.equals(Registries.ENCHANTMENT)) return;
+        apoli$unregister(value -> value instanceof DataEnchantment enchantment && !keep.contains(enchantment.id));
+    }
+
+    @Unique
+    private void apoli$unregister(Predicate<Object> retires) {
         Iterator<Map.Entry<ResourceKey<T>, Holder.Reference<T>>> keys = this.byKey.entrySet().iterator();
         while (keys.hasNext()) {
             Map.Entry<ResourceKey<T>, Holder.Reference<T>> entry = keys.next();
-            if (!apoli$retires(entry.getValue(), keep)) continue;
+            if (!apoli$retires(entry.getValue(), retires)) continue;
             ResourceKey<T> retiredKey = entry.getKey();
             Holder.Reference<T> retiredReference = entry.getValue();
             keys.remove();
@@ -89,29 +102,18 @@ public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMo
 
         Iterator<Holder.Reference<T>> locations = this.byLocation.values().iterator();
         while (locations.hasNext()) {
-            if (apoli$retires(locations.next(), keep)) locations.remove();
+            if (apoli$retires(locations.next(), retires)) locations.remove();
         }
 
-        Iterator<T> values = this.byValue.keySet().iterator();
-        while (values.hasNext()) {
-            if (apoli$retires(values.next(), keep)) values.remove();
-        }
-
-        Iterator<T> numbered = this.toId.keySet().iterator();
-        while (numbered.hasNext()) {
-            if (apoli$retires(numbered.next(), keep)) numbered.remove();
-        }
-
-        Iterator<T> lifecycleKeys = this.lifecycles.keySet().iterator();
-        while (lifecycleKeys.hasNext()) {
-            if (apoli$retires(lifecycleKeys.next(), keep)) lifecycleKeys.remove();
-        }
+        this.byValue.keySet().removeIf(retires);
+        this.toId.keySet().removeIf(retires);
+        this.lifecycles.keySet().removeIf(retires);
 
         this.holdersInOrder = null;
 
         int first = -1;
         for (int i = 0; i < this.byId.size(); i++) {
-            if (apoli$retires(this.byId.get(i), keep)) {
+            if (apoli$retires(this.byId.get(i), retires)) {
                 first = i;
                 break;
             }
@@ -121,7 +123,7 @@ public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMo
         int write = first;
         for (int read = first; read < this.byId.size(); read++) {
             Holder.Reference<T> reference = this.byId.get(read);
-            if (reference == null || apoli$retires(reference, keep)) continue;
+            if (reference == null || apoli$retires(reference, retires)) continue;
             this.byId.set(write, reference);
             this.toId.put(reference.value(), write);
             write++;
@@ -161,7 +163,42 @@ public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMo
     @SuppressWarnings("unchecked")
     public boolean apoli$placeAt(CustomMobEffect effect, int id) {
         if (!this.key.equals(Registries.MOB_EFFECT)) return false;
-        T value = (T) effect;
+        return apoli$swapTo((T) effect, id);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public DataEnchantment apoli$registerData(DataEnchantment enchantment) {
+        if (!this.key.equals(Registries.ENCHANTMENT)) return enchantment;
+
+        ResourceKey<T> resourceKey = ResourceKey.create(this.key, enchantment.id);
+        DataEnchantment installed = enchantment;
+        if (this.apoli$retired != null) {
+            Holder.Reference<T> previous = this.apoli$retired.remove(resourceKey);
+            if (previous != null) {
+                this.byKey.put(resourceKey, previous);
+                if (previous.isBound() && previous.value() instanceof DataEnchantment earlier) installed = earlier;
+            }
+        }
+
+        this.apoli$allowWrite = true;
+        try {
+            Registry.register((Registry<T>) (Object) this, resourceKey, (T) installed);
+        } finally {
+            this.apoli$allowWrite = false;
+        }
+        return installed;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public boolean apoli$placeDataAt(DataEnchantment enchantment, int id) {
+        if (!this.key.equals(Registries.ENCHANTMENT)) return false;
+        return apoli$swapTo((T) enchantment, id);
+    }
+
+    @Unique
+    private boolean apoli$swapTo(T value, int id) {
         int current = this.toId.getInt(value);
         if (current < 0 || id < 0 || id >= this.byId.size()) return false;
         if (current == id) return true;
@@ -176,12 +213,7 @@ public abstract class MobEffectRegistryCustomEffectMixin<T> implements RuntimeMo
     }
 
     @Unique
-    private static boolean apoli$retires(Holder.Reference<?> reference, Set<ResourceLocation> keep) {
-        return reference != null && reference.isBound() && apoli$retires(reference.value(), keep);
-    }
-
-    @Unique
-    private static boolean apoli$retires(Object value, Set<ResourceLocation> keep) {
-        return value instanceof CustomMobEffect effect && !keep.contains(effect.id);
+    private static boolean apoli$retires(Holder.Reference<?> reference, Predicate<Object> retires) {
+        return reference != null && reference.isBound() && retires.test(reference.value());
     }
 }

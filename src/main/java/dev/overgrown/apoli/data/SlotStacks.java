@@ -3,6 +3,7 @@ package dev.overgrown.apoli.data;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -45,6 +46,7 @@ public final class SlotStacks {
             return entity instanceof LivingEntity living ? living.getItemBySlot(equipment) : ItemStack.EMPTY;
         }
         if (!(entity instanceof Player player)) return ItemStack.EMPTY;
+        if (isPlayerSlot(slot.index())) return playerSlotStack(player, slot.index());
         if (slot.isEnderChest()) {
             int index = slot.enderChestIndex();
             return index < player.getEnderChestInventory().getContainerSize()
@@ -54,6 +56,50 @@ public final class SlotStacks {
         int index = slot.toContainerIndex();
         if (index < 0 || index >= player.getInventory().getContainerSize()) return ItemStack.EMPTY;
         return player.getInventory().getItem(index);
+    }
+
+    public static boolean isPlayerSlot(int index) {
+        return index == ItemSlot.CURSOR
+            || index >= ItemSlot.CRAFTING && index < ItemSlot.CRAFTING + ItemSlot.CRAFTING_SLOTS;
+    }
+
+    public static ItemStack playerSlotStack(Player player, int index) {
+        if (index == ItemSlot.CURSOR) return player.containerMenu.getCarried();
+        int craft = index - ItemSlot.CRAFTING;
+        if (craft >= 0 && craft < ItemSlot.CRAFTING_SLOTS) return player.inventoryMenu.getCraftSlots().getItem(craft);
+        return ItemStack.EMPTY;
+    }
+
+    public static SlotAccess playerSlot(Player player, int index) {
+        if (index == ItemSlot.CURSOR) {
+            return new SlotAccess() {
+                @Override
+                public ItemStack get() {
+                    return player.containerMenu.getCarried();
+                }
+
+                @Override
+                public boolean set(ItemStack stack) {
+                    player.containerMenu.setCarried(stack);
+                    return true;
+                }
+            };
+        }
+        int craft = index - ItemSlot.CRAFTING;
+        if (craft < 0 || craft >= ItemSlot.CRAFTING_SLOTS) return SlotAccess.NULL;
+        return new SlotAccess() {
+            @Override
+            public ItemStack get() {
+                return player.inventoryMenu.getCraftSlots().getItem(craft);
+            }
+
+            @Override
+            public boolean set(ItemStack stack) {
+                player.inventoryMenu.getCraftSlots().setItem(craft, stack);
+                player.inventoryMenu.slotsChanged(player.getInventory());
+                return true;
+            }
+        };
     }
 
     @Nullable

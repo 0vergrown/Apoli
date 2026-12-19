@@ -11,27 +11,32 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class CustomMobEffect extends MobEffect {
+    public static final String NBT_ID = "id";
     public final ResourceLocation id;
     public final ResourceLocation source;
     public volatile Optional<String> name;
     public volatile Optional<ResourceLocation> icon;
     private volatile MobEffectCategory category;
     private volatile int color;
-    private volatile List<ResourceLocation> powers;
+    private volatile Grants grants;
     private volatile String descriptionId;
 
     CustomMobEffect(ResourceLocation id, MobEffectCategory category, int color, List<ResourceLocation> powers,
-                    Optional<String> name, Optional<ResourceLocation> icon) {
+                    Map<Integer, List<ResourceLocation>> amplifierPowers, Optional<String> name, Optional<ResourceLocation> icon) {
         super(category, color);
         this.id = id;
         this.source = Apoli.id("effect/" + id.getNamespace() + "/" + id.getPath());
         this.category = category;
         this.color = color;
-        this.powers = List.copyOf(powers);
+        this.grants = Grants.of(powers, amplifierPowers);
         this.name = name;
         this.icon = icon;
         this.descriptionId = name.orElseGet(() -> Util.makeDescriptionId("effect", id));
@@ -40,14 +45,18 @@ public final class CustomMobEffect extends MobEffect {
     public void copyFrom(CustomMobEffect source) {
         this.category = source.category;
         this.color = source.color;
-        this.powers = source.powers;
+        this.grants = source.grants;
         this.name = source.name;
         this.icon = source.icon;
         this.descriptionId = source.descriptionId;
     }
 
     public List<ResourceLocation> powers() {
-        return powers;
+        return grants.base;
+    }
+
+    public boolean hasAmplifierPowers() {
+        return grants.amplifiers.length > 0;
     }
 
     @Override
@@ -65,12 +74,13 @@ public final class CustomMobEffect extends MobEffect {
         return category == MobEffectCategory.BENEFICIAL;
     }
 
-    public void grantPowers(LivingEntity entity) {
-        List<ResourceLocation> granted = powers;
-        if (granted.isEmpty() || entity.level().isClientSide()) return;
+    public void syncPowers(LivingEntity entity, int amplifier) {
+        if (entity.level().isClientSide()) return;
+        Grants current = grants;
+        List<ResourceLocation> wanted = current.at(amplifier);
         PowerContainer holder = null;
-        for (int i = 0; i < granted.size(); i++) {
-            ResourceLocation power = granted.get(i);
+        for (int i = 0; i < wanted.size(); i++) {
+            ResourceLocation power = wanted.get(i);
             if (ApoliPowers.get(power) == null) continue;
             if (holder == null) {
                 holder = PowerContainerAttachment.getOrCreate(entity);
@@ -78,12 +88,43 @@ public final class CustomMobEffect extends MobEffect {
             }
             holder.addPower(power, source);
         }
+        if (current.amplifiers.length == 0) return;
+        if (holder == null && (holder = PowerContainer.of(entity)) == null) return;
+        for (int i = 0; i < current.all.size(); i++) {
+            ResourceLocation power = current.all.get(i);
+            if (!wanted.contains(power)) holder.removePower(power, source);
+        }
     }
 
     public void revokePowers(PowerContainer holder) {
         holder.removeAllFromSource(source);
-        List<ResourceLocation> granted = powers;
+        List<ResourceLocation> granted = grants.all;
         for (int i = 0; i < granted.size(); i++) holder.removePower(granted.get(i), id);
+    }
+
+    private record Grants(List<ResourceLocation> base, int[] amplifiers, List<List<ResourceLocation>> tiers,
+                          List<ResourceLocation> all) {
+        private static final int[] NONE = new int[0];
+
+        static Grants of(List<ResourceLocation> powers, Map<Integer, List<ResourceLocation>> byAmplifier) {
+            List<ResourceLocation> base = List.copyOf(powers);
+            if (byAmplifier.isEmpty()) return new Grants(base, NONE, List.of(), base);
+            int[] amplifiers = byAmplifier.keySet().stream().mapToInt(Integer::intValue).sorted().toArray();
+            List<List<ResourceLocation>> tiers = new ArrayList<>(amplifiers.length);
+            Set<ResourceLocation> all = new LinkedHashSet<>(base);
+            for (int amplifier : amplifiers) {
+                List<ResourceLocation> tier = List.copyOf(byAmplifier.get(amplifier));
+                tiers.add(tier);
+                all.addAll(tier);
+            }
+            return new Grants(base, amplifiers, List.copyOf(tiers), List.copyOf(all));
+        }
+
+        List<ResourceLocation> at(int amplifier) {
+            List<ResourceLocation> found = base;
+            for (int i = 0; i < amplifiers.length && amplifiers[i] <= amplifier; i++) found = tiers.get(i);
+            return found;
+        }
     }
 
     @Override

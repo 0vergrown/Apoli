@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.strings;
 
+import dev.overgrown.apoli.data.NbtPathValue;
+import dev.overgrown.apoli.data.NbtSources;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -8,13 +10,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.NbtPathArgument;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.server.MinecraftServer;
 
 import java.util.HashMap;
 import java.util.List;
@@ -66,8 +65,8 @@ public final class StrFunctions {
         return Math.max(0, Math.min(length, index));
     }
 
-    private static double bool(boolean value) {
-        return value ? 1.0 : 0.0;
+    private static Double bool(boolean value) {
+        return Strs.bool(value);
     }
 
     static {
@@ -166,14 +165,12 @@ public final class StrFunctions {
 
         register("nbt", 1, 1, (a, e, l) -> {
             if (e == null || e.level().isClientSide) return "";
-            return read(entityData(e), text(a, 0, e, l));
+            return read(NbtSources.ofEntity(e), text(a, 0, e, l));
         });
         register("storage", 2, 2, (a, e, l) -> {
-            Level at = e != null ? e.level() : l;
-            MinecraftServer server = at == null ? null : at.getServer();
             ResourceLocation id = ResourceLocation.tryParse(text(a, 0, e, l));
-            if (server == null || id == null) return "";
-            return read(server.getCommandStorage().get(id), text(a, 1, e, l));
+            if (id == null) return "";
+            return read(NbtSources.ofStorage(e != null ? e.level() : l, id), text(a, 1, e, l));
         });
 
         registerTwin("length", 1, 1, (a, e, l) -> (double) text(a, 0, e, l).length());
@@ -200,34 +197,13 @@ public final class StrFunctions {
 
     private static final Map<String, NbtPathArgument.NbtPath> PATHS = new ConcurrentHashMap<>();
 
-    private static final class DataMemo {
-        java.lang.ref.WeakReference<Entity> entity = new java.lang.ref.WeakReference<>(null);
-        long time = Long.MIN_VALUE;
-        CompoundTag tag;
-    }
-
-    private static final ThreadLocal<DataMemo> DATA = ThreadLocal.withInitial(DataMemo::new);
-
-    private static CompoundTag entityData(Entity entity) {
-        DataMemo memo = DATA.get();
-        long now = entity.level().getGameTime();
-        if (memo.entity.get() != entity || memo.time != now || memo.tag == null) {
-            memo.entity = new java.lang.ref.WeakReference<>(entity);
-            memo.time = now;
-            memo.tag = entity.saveWithoutId(new CompoundTag());
-        }
-        return memo.tag;
-    }
-
-    private static String read(CompoundTag root, String path) {
+    private static String read(@Nullable Tag root, String path) {
+        if (root == null) return "";
         if (path.isEmpty()) return Strs.cap(root.getAsString());
         NbtPathArgument.NbtPath parsed = PATHS.get(path);
         if (parsed == null) {
-            try {
-                parsed = new NbtPathArgument().parse(new StringReader(path));
-            } catch (CommandSyntaxException ex) {
-                return "";
-            }
+            parsed = NbtPathValue.parse(path);
+            if (parsed == null) return "";
             if (PATHS.size() < 256) PATHS.putIfAbsent(path, parsed);
         }
         try {
