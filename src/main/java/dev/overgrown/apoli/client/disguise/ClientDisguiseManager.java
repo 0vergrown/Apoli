@@ -58,6 +58,19 @@ public final class ClientDisguiseManager {
             public boolean isDisguisedAs(int actorNetId, Entity target) {
                 return DisguiseManager.matches(DISGUISES.get(actorNetId), target);
             }
+
+            @Override
+            public DisguiseData data(int netId) {
+                return DISGUISES.get(netId);
+            }
+
+            @Override
+            public String profileName(java.util.UUID uuid) {
+                ClientPacketListener connection = Minecraft.getInstance().getConnection();
+                if (connection == null) return null;
+                PlayerInfo info = connection.getPlayerInfo(uuid);
+                return info == null ? null : info.getProfile().getName();
+            }
         });
     }
 
@@ -77,6 +90,7 @@ public final class ClientDisguiseManager {
     }
 
     public static void clear() {
+        ClientPerceptions.clear();
         DISGUISES.clear();
         DUMMIES.clear();
         UNTICKABLE.clear();
@@ -103,6 +117,7 @@ public final class ClientDisguiseManager {
     }
 
     public static void tick(Minecraft mc) {
+        ClientPerceptions.tick(mc);
         if (DUMMIES.isEmpty()) return;
         Level level = mc.level;
         if (level == null) {
@@ -130,32 +145,46 @@ public final class ClientDisguiseManager {
             Entity actor = level.getEntity(netId);
             if (actor == null) continue;
 
-            mirrorPose(actor, dummy);
-            mirrorState(actor, dummy);
-            if (!(dummy instanceof LivingEntity)) continue;
-            if (!UNTICKABLE.contains(netId)) {
-                try {
-                    dummy.tick();
-                } catch (Throwable t) {
-                    UNTICKABLE.add(netId);
-                    Apoli.LOGGER.warn("[Apoli] Disguise dummy {} threw while ticking; its animations are disabled", data.entityTypeId(), t);
-                }
-                if (dummy.isRemoved()) UNTICKABLE.add(netId);
-            }
-            mirrorAnimation(actor, dummy);
+            boolean tickable = !UNTICKABLE.contains(netId);
+            if (!advance(actor, dummy, tickable, data.entityTypeId()) && tickable) UNTICKABLE.add(netId);
         }
     }
 
+    static boolean advance(Entity actor, Entity dummy, boolean tickable, Object label) {
+        mirrorPose(actor, dummy);
+        mirrorState(actor, dummy);
+        if (!(dummy instanceof LivingEntity)) return tickable;
+        if (tickable) {
+            try {
+                dummy.tick();
+            } catch (Throwable t) {
+                tickable = false;
+                Apoli.LOGGER.warn("[Apoli] Disguise dummy {} threw while ticking; its animations are disabled", label, t);
+            }
+            if (dummy.isRemoved()) tickable = false;
+        }
+        mirrorAnimation(actor, dummy);
+        return tickable;
+    }
+
     public static void onSwing(Entity actor, InteractionHand hand) {
-        Entity dummy = dummyFor(actor);
+        swingDummy(actor, dummyFor(actor), hand);
+        swingDummy(actor, ClientPerceptions.activeDummy(actor), hand);
+    }
+
+    public static void onEntityEvent(Entity actor, byte eventId) {
+        eventDummy(actor, dummyFor(actor), eventId);
+        eventDummy(actor, ClientPerceptions.activeDummy(actor), eventId);
+    }
+
+    private static void swingDummy(Entity actor, @Nullable Entity dummy, InteractionHand hand) {
         if (dummy == null) return;
         dummy.tickCount = actor.tickCount;
         if (dummy instanceof LivingEntity living) living.swing(hand);
         fireEvent(dummy, ATTACK_EVENT);
     }
 
-    public static void onEntityEvent(Entity actor, byte eventId) {
-        Entity dummy = dummyFor(actor);
+    private static void eventDummy(Entity actor, @Nullable Entity dummy, byte eventId) {
         if (dummy == null) return;
         dummy.tickCount = actor.tickCount;
         fireEvent(dummy, eventId);
@@ -234,11 +263,11 @@ public final class ClientDisguiseManager {
         return actor != null && rendered.getId() == dummyId(actor.getId()) ? actor : rendered;
     }
 
-    private static int dummyId(int netId) {
+    static int dummyId(int netId) {
         return -netId - 1;
     }
 
-    private static void mirrorPose(Entity actor, Entity dummy) {
+    static void mirrorPose(Entity actor, Entity dummy) {
         dummy.setPos(actor.getX(), actor.getY(), actor.getZ());
         dummy.xo = actor.xo;
         dummy.yo = actor.yo;
@@ -263,7 +292,7 @@ public final class ClientDisguiseManager {
         }
     }
 
-    private static void mirrorAnimation(Entity actor, Entity dummy) {
+    static void mirrorAnimation(Entity actor, Entity dummy) {
         if (!(dummy instanceof Player dummyPlayer) || !(actor instanceof LivingEntity actorLiving)) return;
         WalkAnimationState source = actorLiving.walkAnimation;
         WalkAnimationState target = dummyPlayer.walkAnimation;
@@ -274,7 +303,7 @@ public final class ClientDisguiseManager {
         dummyPlayer.attackAnim = actorLiving.attackAnim;
     }
 
-    private static void mirrorState(Entity actor, Entity dummy) {
+    static void mirrorState(Entity actor, Entity dummy) {
         dummy.setDeltaMovement(Vec3.ZERO);
         dummy.setOnGround(actor.onGround());
         dummy.setPose(actor.getPose());
@@ -295,16 +324,20 @@ public final class ClientDisguiseManager {
         try {
             Entity dummy = data.isPlayerDisguise() ? createPlayerDummy(mc, data) : createEntityDummy(mc, data);
             if (dummy == null) return null;
-            dummy.setId(dummyId(netId));
-            dummy.setSilent(true);
-            dummy.setNoGravity(true);
-            dummy.noPhysics = true;
+            prepareDummy(dummy, netId);
             DUMMIES.put(netId, dummy);
             UNTICKABLE.remove(netId);
             return dummy;
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    static void prepareDummy(Entity dummy, int netId) {
+        dummy.setId(dummyId(netId));
+        dummy.setSilent(true);
+        dummy.setNoGravity(true);
+        dummy.noPhysics = true;
     }
 
     @Nullable

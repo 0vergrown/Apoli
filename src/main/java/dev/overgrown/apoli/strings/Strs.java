@@ -12,6 +12,12 @@ import java.util.regex.PatternSyntaxException;
 
 public final class Strs {
     public static final int MAX_LENGTH = 21845;
+    public static final Double TRUE = 1.0;
+    public static final Double FALSE = 0.0;
+
+    public static Double bool(boolean value) {
+        return value ? TRUE : FALSE;
+    }
     private static final int PATTERN_CACHE_LIMIT = 256;
     private static final Map<String, Pattern> PATTERNS = new ConcurrentHashMap<>();
     private static final Pattern INVALID = Pattern.compile("(?!)");

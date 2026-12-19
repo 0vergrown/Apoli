@@ -3,6 +3,7 @@ package dev.overgrown.apoli.mixin.disguise;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.overgrown.apoli.client.disguise.ClientDisguiseManager;
+import dev.overgrown.apoli.client.disguise.ClientPerceptions;
 import dev.overgrown.apoli.entity.disguise.DisguiseData;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -31,6 +32,12 @@ public abstract class EntityRenderDispatcherDisguiseMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void apoli$renderDisguise(E entity, double x, double y, double z, float yaw, float partialTick,
                                                          PoseStack pose, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        Entity perceived = ClientPerceptions.dummyFor(entity);
+        if (perceived != null) {
+            ((EntityRenderDispatcher) (Object) this).render(perceived, x, y, z, yaw, partialTick, pose, buffers, light);
+            ci.cancel();
+            return;
+        }
         DisguiseData data = ClientDisguiseManager.get(entity.getId());
         if (data == null) return;
         if (data.isPlayerDisguise() && entity instanceof Player) return;

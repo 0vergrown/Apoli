@@ -25,12 +25,15 @@ public final class HealAction implements ActionType<EntityCtx, HealAction.Cfg> {
         if (amount > 0.0F) {
             living.heal(amount);
         } else if (amount < 0.0F) {
-            float health = living.getHealth() + amount;
-            if (health > 0.0F) {
-                living.setHealth(health);
-            } else {
-                living.hurt(living.damageSources().generic(), Float.MAX_VALUE);
-            }
+            setHealth(living, living.getHealth() + amount);
+        }
+    }
+
+    static void setHealth(LivingEntity living, float health) {
+        if (health > 0.0F) {
+            living.setHealth(health);
+        } else {
+            living.hurt(living.damageSources().generic(), Float.MAX_VALUE);
         }
     }
 }

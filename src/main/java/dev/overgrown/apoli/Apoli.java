@@ -108,6 +108,8 @@ public final class Apoli implements ModInitializer {
         dev.overgrown.apoli.gui.ApoliMenus.register();
         dev.overgrown.apoli.particle.ApoliParticles.register();
         dev.overgrown.apoli.item.ApoliLootFunctions.register();
+        dev.overgrown.apoli.brewing.ApoliBrewing.init();
+        dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects.register();
 
         java.util.Objects.requireNonNull(PowerContainerAttachment.TYPE);
         java.util.Objects.requireNonNull(dev.overgrown.apoli.skill.SkillDataAttachment.TYPE);
@@ -130,6 +132,8 @@ public final class Apoli implements ModInitializer {
             new IdentifiedReloader(id("global_powers_reloader"), new dev.overgrown.apoli.global.GlobalPowerLoader()));
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
             new IdentifiedReloader(id("scripts_reloader"), new dev.overgrown.apoli.script.ScriptLoader()));
+        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
+            new IdentifiedReloader(id("context_numbers_reloader"), new dev.overgrown.apoli.brewing.ContextNumberLoader()));
         dev.overgrown.apoli.gamerule.DataGameRules.init();
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -273,7 +277,6 @@ public final class Apoli implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(Apoli::onServerTick);
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
-        dev.overgrown.apoli.strings.StringHooks.register();
 
         EntityElytraEvents.CUSTOM.register((entity, tickElytra) ->
             PowerLookup.hasActive(entity, dev.overgrown.apoli.power.ApoliIds.ELYTRA_FLIGHT));

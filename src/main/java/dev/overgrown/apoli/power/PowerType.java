@@ -36,6 +36,10 @@ public abstract class PowerType<C> {
         return false;
     }
 
+    public boolean syncsAuxNbt() {
+        return false;
+    }
+
     public boolean mirrorsCooldown() {
         return false;
     }

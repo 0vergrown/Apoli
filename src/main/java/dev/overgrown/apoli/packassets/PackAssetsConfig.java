@@ -3,7 +3,6 @@ package dev.overgrown.apoli.packassets;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -13,21 +12,22 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets, int dataPackAssetsMaxTotalMb,
                                int dataPackAssetsMaxFileMb, int dataPackAssetsMaxFiles) {
     private static final Gson PRINTER = new GsonBuilder().setPrettyPrinting().create();
     private static final PackAssetsConfig DEFAULTS = new PackAssetsConfig(true, true, 64, 16, 4096);
-    private static final String[] KEYS = {"data_pack_textures", "data_pack_assets", "data_pack_assets_max_total_mb",
-        "data_pack_assets_max_file_mb", "data_pack_assets_max_files"};
-
     private static final Codec<PackAssetsConfig> CODEC = RecordCodecBuilder.create(i -> i.group(
-        Codec.BOOL.optionalFieldOf("data_pack_textures", true).forGetter(PackAssetsConfig::dataPackTextures),
-        Codec.BOOL.optionalFieldOf("data_pack_assets", true).forGetter(PackAssetsConfig::dataPackAssets),
-        Codec.INT.optionalFieldOf("data_pack_assets_max_total_mb", 64).forGetter(PackAssetsConfig::dataPackAssetsMaxTotalMb),
-        Codec.INT.optionalFieldOf("data_pack_assets_max_file_mb", 16).forGetter(PackAssetsConfig::dataPackAssetsMaxFileMb),
-        Codec.INT.optionalFieldOf("data_pack_assets_max_files", 4096).forGetter(PackAssetsConfig::dataPackAssetsMaxFiles)
-    ).apply(i, PackAssetsConfig::new));
+        Codec.BOOL.optionalFieldOf("data_pack_textures").forGetter(c -> Optional.of(c.dataPackTextures)),
+        Codec.BOOL.optionalFieldOf("data_pack_assets").forGetter(c -> Optional.of(c.dataPackAssets)),
+        Codec.INT.optionalFieldOf("data_pack_assets_max_total_mb").forGetter(c -> Optional.of(c.dataPackAssetsMaxTotalMb)),
+        Codec.INT.optionalFieldOf("data_pack_assets_max_file_mb").forGetter(c -> Optional.of(c.dataPackAssetsMaxFileMb)),
+        Codec.INT.optionalFieldOf("data_pack_assets_max_files").forGetter(c -> Optional.of(c.dataPackAssetsMaxFiles))
+    ).apply(i, (textures, assets, totalMb, fileMb, files) -> new PackAssetsConfig(
+        textures.orElse(DEFAULTS.dataPackTextures), assets.orElse(DEFAULTS.dataPackAssets),
+        totalMb.orElse(DEFAULTS.dataPackAssetsMaxTotalMb), fileMb.orElse(DEFAULTS.dataPackAssetsMaxFileMb),
+        files.orElse(DEFAULTS.dataPackAssetsMaxFiles))));
 
     private static volatile PackAssetsConfig instance;
 
@@ -56,11 +56,9 @@ public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets,
                     .orElse(null);
                 if (loaded != null) {
                     loaded = loaded.clamped();
-                    for (String key : KEYS) {
-                        if (!json.getAsJsonObject().has(key)) {
-                            loaded.save();
-                            break;
-                        }
+                    JsonElement full = CODEC.encodeStart(JsonOps.INSTANCE, loaded).result().orElse(null);
+                    if (full != null && !json.getAsJsonObject().keySet().containsAll(full.getAsJsonObject().keySet())) {
+                        loaded.save();
                     }
                     return loaded;
                 }
@@ -95,13 +93,10 @@ public record PackAssetsConfig(boolean dataPackTextures, boolean dataPackAssets,
         try {
             Path path = path();
             Files.createDirectories(path.getParent());
-            JsonObject json = new JsonObject();
-            json.addProperty("data_pack_textures", dataPackTextures);
-            json.addProperty("data_pack_assets", dataPackAssets);
-            json.addProperty("data_pack_assets_max_total_mb", dataPackAssetsMaxTotalMb);
-            json.addProperty("data_pack_assets_max_file_mb", dataPackAssetsMaxFileMb);
-            json.addProperty("data_pack_assets_max_files", dataPackAssetsMaxFiles);
-            Files.writeString(path, PRINTER.toJson(json));
+            JsonElement json = CODEC.encodeStart(JsonOps.INSTANCE, this)
+                .resultOrPartial(err -> Apoli.LOGGER.warn("[Apoli] apoli-pack-assets.json: {}", err))
+                .orElse(null);
+            if (json != null) Files.writeString(path, PRINTER.toJson(json));
         } catch (Exception e) {
             Apoli.LOGGER.warn("[Apoli] Could not write apoli-pack-assets.json", e);
         }

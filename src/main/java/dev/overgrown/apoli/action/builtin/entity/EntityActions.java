@@ -5,6 +5,7 @@ import dev.overgrown.apoli.action.ActionTypes;
 import dev.overgrown.apoli.compat.walkers.action.ShapeActions;
 import dev.overgrown.apoli.alias.AliasingOptions;
 import dev.overgrown.apoli.compat.ModCompat;
+import dev.overgrown.apoli.data.CelestialBody;
 import dev.overgrown.apoli.compat.accessory.action.ModifyAccessoryAction;
 import dev.overgrown.apoli.compat.hardcorerevival.action.KnockOutAction;
 import dev.overgrown.apoli.compat.hardcorerevival.action.ReviveAction;
@@ -187,9 +188,9 @@ public final class EntityActions {
         ActionTypes.ENTITY.register(Apoli.id("rope_pull"), new RopePullAction());
         ActionTypes.ENTITY.register(Apoli.id("reset_skills"), new ResetSkillsAction());
 
-        ActionTypes.ENTITY.register(Apoli.id("execute_towards_moon"), new ExecuteTowardsMoonAction());
-        ActionTypes.ENTITY.register(Apoli.id("execute_towards_sun"), new ExecuteTowardsSunAction());
-        ActionTypes.ENTITY.register(Apoli.id("reset_skills"), new SetHealthAction());
+        ActionTypes.ENTITY.register(Apoli.id("execute_towards_moon"), new ExecuteCommandAction(CelestialBody.MOON));
+        ActionTypes.ENTITY.register(Apoli.id("execute_towards_sun"), new ExecuteCommandAction(CelestialBody.SUN));
+        ActionTypes.ENTITY.register(Apoli.id("set_health"), new SetHealthAction());
 
         ActionTypes.ENTITY.register(Apoli.id("radial_menu"), new RadialMenuAction(),
             AliasingOptions.builder().addTypeAlias("sync:radial_menu").build());

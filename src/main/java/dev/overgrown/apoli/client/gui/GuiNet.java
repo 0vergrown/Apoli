@@ -3,6 +3,7 @@ package dev.overgrown.apoli.client.gui;
 import dev.overgrown.apoli.gui.GuiMenu;
 import dev.overgrown.apoli.network.payload.GuiSliderC2S;
 import dev.overgrown.apoli.network.payload.GuiStateS2C;
+import dev.overgrown.apoli.strings.client.ClientGuiStrings;
 import dev.overgrown.apoli.network.payload.GuiTextC2S;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -18,6 +19,7 @@ public final class GuiNet {
     }
 
     public static void applyState(GuiStateS2C state) {
+        if (!state.strings().isEmpty()) ClientGuiStrings.receive(state.containerId(), state.strings());
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !(minecraft.player.containerMenu instanceof GuiMenu menu)) return;
         if (menu.containerId == state.containerId()) menu.applyState(state);

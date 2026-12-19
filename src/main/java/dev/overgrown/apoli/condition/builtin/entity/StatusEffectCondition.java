@@ -22,8 +22,15 @@ public final class StatusEffectCondition implements ConditionType<EntityCtx, Sta
         Optional<Integer> minAmplifier,
         Optional<Integer> maxAmplifier,
         Optional<Integer> minDuration,
-        Optional<Integer> maxDuration
-    ) {}
+        Optional<Integer> maxDuration,
+        ResourceKey<MobEffect> key
+    ) {
+        public Cfg(ResourceLocation effect, Optional<Integer> minAmplifier, Optional<Integer> maxAmplifier,
+                   Optional<Integer> minDuration, Optional<Integer> maxDuration) {
+            this(effect, minAmplifier, maxAmplifier, minDuration, maxDuration,
+                ResourceKey.create(net.minecraft.core.registries.Registries.MOB_EFFECT, effect));
+        }
+    }
 
     @Override
     public MapCodec<Cfg> codec() {
@@ -38,9 +45,7 @@ public final class StatusEffectCondition implements ConditionType<EntityCtx, Sta
 
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
-        Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT
-            .getHolder(ResourceKey.create(net.minecraft.core.registries.Registries.MOB_EFFECT, cfg.effect))
-            .orElse(null);
+        Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.getHolder(cfg.key).orElse(null);
         if (holder == null) return false;
         LivingEntity living = ctx.living();
         if (living == null) return false;

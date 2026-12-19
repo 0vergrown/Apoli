@@ -7,6 +7,7 @@ import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.InventoryType;
 import dev.overgrown.apoli.data.ItemSlot;
+import dev.overgrown.apoli.data.SlotStacks;
 import dev.overgrown.apoli.power.builtin.InventoryPower;
 import dev.overgrown.apoli.codec.IdCodecs;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +17,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Optional;
@@ -83,6 +85,9 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
                 default -> null;
             };
             if (equipment != null) return SlotAccess.forEquipmentSlot(living, equipment);
+        }
+        if (entity instanceof Player player && SlotStacks.isPlayerSlot(slot.index())) {
+            return SlotStacks.playerSlot(player, slot.index());
         }
         return entity.getSlot(slot.index());
     }

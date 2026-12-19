@@ -17,9 +17,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 public final class InventoryCondition implements ConditionType<EntityCtx, InventoryCondition.Cfg> {
     public record Cfg(
@@ -39,37 +41,43 @@ public final class InventoryCondition implements ConditionType<EntityCtx, Invent
             InventoryType.LIST_OR_SINGLE.optionalFieldOf("inventory_types").forGetter(Cfg::inventoryTypes),
             ProcessMode.CODEC.optionalFieldOf("process_mode", ProcessMode.ITEMS).forGetter(Cfg::processMode),
             dev.overgrown.apoli.codec.LoggedOptionalField.strict("item_condition", ItemCondition.CODEC).forGetter(Cfg::itemCondition),
-            Codec.list(ItemSlot.CODEC).optionalFieldOf("slots").forGetter(Cfg::slots),
-            ItemSlot.CODEC.optionalFieldOf("slot").forGetter(Cfg::slot),
+            dev.overgrown.apoli.codec.LoggedOptionalField.strict("slots", Codec.list(ItemSlot.CODEC)).forGetter(Cfg::slots),
+            dev.overgrown.apoli.codec.LoggedOptionalField.strict("slot", ItemSlot.CODEC).forGetter(Cfg::slot),
             IdCodecs.ID.optionalFieldOf("power").forGetter(Cfg::power),
             Comparison.CODEC.optionalFieldOf("comparison", Comparison.GREATER).forGetter(Cfg::comparison),
             Codec.INT.optionalFieldOf("compare_to", 0).forGetter(Cfg::compareTo)
         ).apply(i, Cfg::new));
     }
 
+    private static final List<InventoryType> DEFAULT_TYPES = List.of(InventoryType.INVENTORY);
+    private static final BiConsumer<Integer, ItemStack> COUNT_ONLY = (idx, stack) -> {};
+    private static final InventoryHelper.SlotVisitor COUNT_ONLY_SLOT = (access, stack) -> {};
+
     @Override
     public boolean test(Cfg cfg, EntityCtx ctx) {
         LivingEntity entity = ctx.living();
         if (entity == null) return false;
-        List<InventoryType> types = cfg.inventoryTypes.orElse(List.of(InventoryType.INVENTORY));
-        int[] count = {0};
+        List<InventoryType> types = cfg.inventoryTypes.orElse(DEFAULT_TYPES);
+        int count = 0;
 
         if (types.contains(InventoryType.INVENTORY)) {
             if (entity instanceof Player player) {
-                InventoryHelper.walk(player.getInventory(), player, cfg.itemCondition, cfg.slot, cfg.slots,
-                    cfg.processMode, 0, (idx, stack) -> count[0]++);
+                count += InventoryHelper.walk(player.getInventory(), player, cfg.itemCondition, cfg.slot, cfg.slots,
+                    cfg.processMode, 0, COUNT_ONLY);
+                count += InventoryHelper.countPlayerSlots(player, cfg.itemCondition, cfg.slot, cfg.slots,
+                    cfg.processMode);
             } else {
-                InventoryHelper.walkEntity(entity, cfg.itemCondition, cfg.slot, cfg.slots, cfg.processMode, 0,
-                    false, (access, stack) -> count[0]++);
+                count += InventoryHelper.walkEntity(entity, cfg.itemCondition, cfg.slot, cfg.slots, cfg.processMode, 0,
+                    false, COUNT_ONLY_SLOT);
             }
         }
         if (types.contains(InventoryType.POWER) && cfg.power.isPresent()) {
             SimpleContainer container = InventoryPower.openContainer(entity, cfg.power.get());
             if (container != null) {
-                InventoryHelper.walk(container, entity, cfg.itemCondition, cfg.slot, cfg.slots,
-                    cfg.processMode, 0, (idx, stack) -> count[0]++);
+                count += InventoryHelper.walk(container, entity, cfg.itemCondition, cfg.slot, cfg.slots,
+                    cfg.processMode, 0, COUNT_ONLY);
             }
         }
-        return cfg.comparison.compare(count[0], cfg.compareTo);
+        return cfg.comparison.compare(count, cfg.compareTo);
     }
 }
