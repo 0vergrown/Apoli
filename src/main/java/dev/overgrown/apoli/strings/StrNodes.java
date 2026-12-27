@@ -41,9 +41,29 @@ public final class StrNodes {
     public record Ref(ResourceLocation id, Expression number) implements StrNode {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
-            if (entity == null) return 0.0;
-            Object text = StringResourcePower.read(entity, id);
-            return text != null ? text : number.eval(entity);
+            Object text = StringResourcePower.valueOf(entity, id);
+            if (text != null) return text;
+            return entity == null ? (Object) 0.0 : number.eval(entity);
+        }
+    }
+
+    public record WholeId(ResourceLocation id, @Nullable StrNode otherwise) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            Object text = StringResourcePower.valueOf(entity, id);
+            if (text != null) return text;
+            if (otherwise != null) return otherwise.eval(entity, level);
+            return ExprVars.readResource(entity == null ? null : PowerContainer.of(entity), id);
+        }
+    }
+
+    public record TextOrNumber(ResourceLocation[] ids, StrNode text, StrNode number) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            for (ResourceLocation id : ids) {
+                if (StringResourcePower.config(id) != null) return text.eval(entity, level);
+            }
+            return number.eval(entity, level);
         }
     }
 

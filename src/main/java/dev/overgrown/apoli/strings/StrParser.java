@@ -67,6 +67,25 @@ public final class StrParser {
     }
 
     public static Result expression(String src) throws ParseException {
+        ResourceLocation id = unusualId(src.trim());
+        if (id == null) return parse(src);
+        try {
+            Result parsed = parse(src);
+            return new Result(new StrNodes.WholeId(id, parsed.root()), parsed.usesPeer());
+        } catch (ParseException e) {
+            return new Result(new StrNodes.WholeId(id, null), false);
+        }
+    }
+
+    private static ResourceLocation unusualId(String text) {
+        int colon = text.indexOf(':');
+        if (colon <= 0 || colon == text.length() - 1) return null;
+        boolean plain = !Character.isDigit(text.charAt(0));
+        for (int i = 0; i < colon && plain; i++) plain = text.charAt(i) != '-' && text.charAt(i) != '.';
+        return plain ? null : ResourceLocation.tryParse(text);
+    }
+
+    private static Result parse(String src) throws ParseException {
         StrParser parser = new StrParser(src);
         if (parser.toks.isEmpty()) throw new ParseException("empty expression");
         StrNode root = parser.span(0, parser.toks.size());
@@ -111,7 +130,10 @@ public final class StrParser {
                 return split != null ? split : number(a, b);
             }
             try {
-                return number(a, b);
+                StrNode number = number(a, b);
+                ResourceLocation[] ids = ids(a, b);
+                StrNode text = ids.length == 0 ? null : textSplit(a, b);
+                return text == null ? number : new StrNodes.TextOrNumber(ids, text, number);
             } catch (ParseException e) {
                 StrNode split = logic(a, b);
                 if (split == null) throw e;
@@ -126,6 +148,24 @@ public final class StrParser {
             if (!(nodes[i] instanceof StrNodes.Num)) allNumbers = false;
         }
         return allNumbers ? number(a, b) : new StrNodes.Concat(nodes);
+    }
+
+    private ResourceLocation[] ids(int a, int b) {
+        List<ResourceLocation> ids = new ArrayList<>(2);
+        for (int i = a; i < b; i++) {
+            Tok tok = toks.get(i);
+            ResourceLocation id = tok.kind() == K.WORD && tok.text().indexOf(':') > 0 ? ResourceLocation.tryParse(tok.text()) : null;
+            if (id != null && !ids.contains(id)) ids.add(id);
+        }
+        return ids.toArray(new ResourceLocation[0]);
+    }
+
+    private StrNode textSplit(int a, int b) {
+        try {
+            return logic(a, b);
+        } catch (ParseException e) {
+            return null;
+        }
     }
 
     private StrNode logic(int a, int b) throws ParseException {
