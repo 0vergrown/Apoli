@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.AttributeModifier;
@@ -138,8 +139,10 @@ public final class ModifyFoodHandler {
         List<ModifyFoodPower.Config> configs = eaten.configs();
         for (int i = 0; i < configs.size(); i++) {
             ModifyFoodPower.Config cfg = configs.get(i);
-            cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(eatenStack, level, entity)));
-            cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            PowerCause.runConfig(entity, ApoliIds.MODIFY_FOOD, cfg, () -> {
+                cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(eatenStack, level, entity)));
+                cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            });
         }
     }
 

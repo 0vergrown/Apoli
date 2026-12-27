@@ -2,6 +2,7 @@ package dev.overgrown.apoli.attribution;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.compat.ModCompat;
+import dev.overgrown.apoli.power.PowerLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -16,6 +17,8 @@ public final class PowerCause {
     public interface Describer {
         @Nullable String describe(Entity holder, ResourceLocation powerId);
     }
+
+    public record Frame(Entity holder, ResourceLocation powerId) {}
 
     public static final boolean ACTIVE = ModCompat.LEDGER || ModCompat.INDEXOR;
 
@@ -44,6 +47,7 @@ public final class PowerCause {
     private PowerCause() {}
 
     public static void bootstrap() {
+        if (ModCompat.TARGET_DUMMY) armAttribution();
         if (!ACTIVE) return;
         Apoli.LOGGER.info("[Apoli] Block-logger compatibility active ({}): world edits made by a power "
             + "are labelled with the power (and its origin) that caused them.",
@@ -73,6 +77,36 @@ public final class PowerCause {
 
     public static void clear() {
         while (depth > 0) pop();
+    }
+
+    public static @Nullable Frame current() {
+        return depth == 0 ? null : new Frame(HOLDERS[depth - 1], POWERS[depth - 1]);
+    }
+
+    public static boolean push(@Nullable Frame frame) {
+        return frame != null && push(frame.holder(), frame.powerId());
+    }
+
+    public static void run(@Nullable Frame frame, Runnable actions) {
+        boolean attributed = push(frame);
+        try {
+            actions.run();
+        } finally {
+            if (attributed) pop();
+        }
+    }
+
+    public static void run(@Nullable Entity holder, @Nullable ResourceLocation powerId, Runnable actions) {
+        boolean attributed = push(holder, powerId);
+        try {
+            actions.run();
+        } finally {
+            if (attributed) pop();
+        }
+    }
+
+    public static void runConfig(@Nullable Entity holder, ResourceLocation type, Object config, Runnable actions) {
+        run(holder, tracking ? PowerLookup.idOf(holder, type, config) : null, actions);
     }
 
     public static @Nullable Entity holder() {

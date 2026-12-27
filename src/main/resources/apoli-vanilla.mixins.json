@@ -1,0 +1,33 @@
+{
+  "required": true,
+  "package": "dev.overgrown.apoli.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.overgrown.apoli.compat.forge.VanillaMixinPlugin",
+  "mixins": [
+    "enchantment.EnchantmentHelperItemLevelMixin",
+    "enchantment.EnchantmentHelperPrimaryItemMixin",
+    "enchantment.ItemPredicateModifyLevelMixin",
+    "enchantment.RedStoneOreEnchantmentMixin",
+    "enchantment.SpawnerExperienceEnchantmentMixin",
+    "flag.IgnoreFluidMixin",
+    "loot.LootDataManagerKeyMixin",
+    "power.LivingEntityModifyFallingMixin",
+    "power.PlayerHarvestMixin",
+    "reach.PlayerReachAttributesMixin",
+    "reach.ServerGamePacketListenerReachMixin",
+    "reach.ServerPlayerGameModeReachMixin"
+  ],
+  "client": [
+    "camera.AbstractClientPlayerFovEffectMixin",
+    "flag.LocalPlayerElytraMixin",
+    "flag.ScreenEffectPhasingMixin",
+    "reach.GameRendererReachMixin",
+    "reach.MultiPlayerGameModeReachMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
+}

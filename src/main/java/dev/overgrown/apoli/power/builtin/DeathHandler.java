@@ -38,11 +38,15 @@ public final class DeathHandler {
                 && loaded.config() instanceof ActionOnDeathPower.Config cfg) {
                 if (loaded.condition().isPresent()
                     && !loaded.condition().get().test(new EntityCtx(dead, level))) continue;
-                aod.onDeath(cfg, dead, killer, source, level);
+                aod.onDeath(powerId, cfg, dead, killer, source, level);
             } else if (type instanceof InventoryPower inv
                 && loaded.config() instanceof InventoryPower.Config cfg
                 && cfg.dropOnDeath()) {
                 inv.dropOnDeath(powerId, cfg, dead, impl, level);
+            } else if (type instanceof BackpackPower
+                && loaded.config() instanceof BackpackPower.Config cfg
+                && cfg.dropOnDeath()) {
+                BackpackPower.dropOnDeath(powerId, cfg, dead);
             } else if (type instanceof StationPower<?> station
                 && loaded.config() instanceof StationPower.Config cfg
                 && cfg.settings().dropOnDeath()) {

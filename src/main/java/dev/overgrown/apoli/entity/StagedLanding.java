@@ -1,9 +1,11 @@
 package dev.overgrown.apoli.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
@@ -35,6 +37,7 @@ public final class StagedLanding {
 
     public static double fluidHeight(Entity entity, TagKey<Fluid> fluid) {
         if (entity.touchingUnloadedChunk()) return 0.0;
+        if (fluid == FluidTags.WATER && entity.getVehicle() instanceof Boat boat && !boat.isUnderWater()) return 0.0;
         AABB box = entity.getBoundingBox().deflate(0.001);
         int minX = Mth.floor(box.minX);
         int maxX = Mth.ceil(box.maxX);

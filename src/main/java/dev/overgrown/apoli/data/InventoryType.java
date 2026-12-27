@@ -8,7 +8,8 @@ import java.util.List;
 
 public enum InventoryType implements StringRepresentable {
     INVENTORY("inventory"),
-    POWER("power");
+    POWER("power"),
+    BACKPACK("backpack");
 
     public static final Codec<InventoryType> CODEC = StringRepresentable.fromEnum(InventoryType::values);
     public static final Codec<List<InventoryType>> LIST_OR_SINGLE = Codec.either(CODEC, CODEC.listOf()).xmap(

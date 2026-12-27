@@ -2,6 +2,7 @@ package dev.overgrown.apoli.entity;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.action.BiEntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +20,7 @@ public final class ProjectileTickManager {
         private final UUID projectileId;
         private final UUID ownerId;
         private final BiEntityAction action;
+        private final PowerCause.Frame cause = PowerCause.current();
         private Entity projectile;
         private Entity owner;
         private int missingTicks;
@@ -62,6 +64,7 @@ public final class ProjectileTickManager {
                 owner = find(server, t.ownerId);
                 t.owner = owner;
             }
+            boolean attributed = PowerCause.push(t.cause);
             try {
                 t.action.run(BiEntityCtx.of(owner, projectile, level));
             } catch (Exception e) {
@@ -71,6 +74,8 @@ public final class ProjectileTickManager {
                     Apoli.LOGGER.error("[Apoli] tick_bientity_action failed on a fired projectile; that "
                         + "projectile stopped ticking. Later failures are not logged.", e);
                 }
+            } finally {
+                if (attributed) PowerCause.pop();
             }
         }
     }

@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.codec.IdCodecs;
+import dev.overgrown.apoli.data.EnchantmentLevels;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -52,7 +53,7 @@ public final class RemoveEnchantmentItemAction implements ActionType<ItemCtx, Re
             }
             remaining.put(entry.getKey(), entry.getValue());
         }
-        EnchantmentHelper.setEnchantments(remaining, stack);
+        EnchantmentLevels.write(stack, remaining);
         if (cfg.resetRepairCost && stack.getTag() != null) {
             stack.getTag().remove("RepairCost");
         }

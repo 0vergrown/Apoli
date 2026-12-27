@@ -1,5 +1,9 @@
 {
   "values": [
-    "#minecraft:swords"
+    "#minecraft:swords",
+    {
+      "id": "#apoli:enchantable/sword",
+      "required": false
+    }
   ]
 }

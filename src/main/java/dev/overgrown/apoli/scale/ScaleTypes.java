@@ -38,6 +38,7 @@ public final class ScaleTypes {
     public static final ScaleType HELD_ITEM_MAINHAND = register("held_item_mainhand").multipliedBy(HELD_ITEM);
     public static final ScaleType HELD_ITEM_OFFHAND = register("held_item_offhand").multipliedBy(HELD_ITEM);
     public static final ScaleType DOLL = register("doll");
+    public static final ScaleType HITBOX_LENGTH = registerDimension("hitbox_length").multipliedBy(HITBOX_WIDTH);
 
     private static ScaleType register(String path) {
         return register(Apoli.id(path), false);

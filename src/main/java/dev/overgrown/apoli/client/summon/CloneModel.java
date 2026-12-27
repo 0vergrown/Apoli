@@ -31,6 +31,7 @@ public class CloneModel extends PlayerModel<CloneEntity> {
             if (!off.isEmpty()) setPose(arm.getOpposite(), HumanoidModel.ArmPose.ITEM);
         }
 
+        if (clone.isSitting()) this.riding = true;
         super.setupAnim(clone, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
     }
 

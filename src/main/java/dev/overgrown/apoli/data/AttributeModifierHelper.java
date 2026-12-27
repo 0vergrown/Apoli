@@ -2,6 +2,8 @@ package dev.overgrown.apoli.data;
 
 import dev.overgrown.apoli.data.expr.ExprPeer;
 import dev.overgrown.apoli.power.PowerContainer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,7 +31,7 @@ public final class AttributeModifierHelper {
         return ensureSorted(combined);
     }
 
-    public static AttributeModifier withAttribute(AttributeModifier modifier, net.minecraft.resources.ResourceLocation attribute) {
+    public static AttributeModifier withAttribute(AttributeModifier modifier, ResourceLocation attribute) {
         if (modifier.attribute().isPresent()) return modifier;
         return new AttributeModifier(modifier.operation(), modifier.value(), java.util.Optional.of(attribute),
             modifier.name(), modifier.resource(), modifier.nested());
@@ -48,8 +50,12 @@ public final class AttributeModifierHelper {
         return mods;
     }
 
+    public static float toFloat(double value, float fallback) {
+        return Double.isNaN(value) ? fallback : (float) Mth.clamp(value, -Float.MAX_VALUE, Float.MAX_VALUE);
+    }
+
     public static float apply(float baseValue, List<AttributeModifier> mods, @Nullable Entity entity) {
-        return (float) apply((double) baseValue, mods, entity);
+        return toFloat(apply((double) baseValue, mods, entity), baseValue);
     }
 
     public static double apply(double baseValue, List<AttributeModifier> mods, @Nullable Entity entity) {
@@ -119,13 +125,27 @@ public final class AttributeModifierHelper {
     }
 
     public record Owned(AttributeModifier modifier, @Nullable Entity entity, @Nullable PowerContainer container,
-                        @Nullable Entity actor, @Nullable Entity target) {}
+                        @Nullable Entity actor, @Nullable Entity target, @Nullable ResourceLocation power) {
+        public Owned(AttributeModifier modifier, @Nullable Entity entity, @Nullable PowerContainer container,
+                     @Nullable Entity actor, @Nullable Entity target) {
+            this(modifier, entity, container, actor, target, null);
+        }
+    }
+
+    @FunctionalInterface
+    public interface ChangeListener {
+        void changed(Owned owned, double before, double after);
+    }
 
     private static final Comparator<Owned> OWNED_ORDERING = Comparator
         .comparingInt((Owned o) -> o.modifier().operation().phase().ordinal())
         .thenComparingInt(o -> o.modifier().operation().order());
 
     public static double applyOwned(double baseValue, List<Owned> mods) {
+        return applyOwned(baseValue, mods, null);
+    }
+
+    public static double applyOwned(double baseValue, List<Owned> mods, @Nullable ChangeListener listener) {
         int n = mods.size();
         if (n == 0) return baseValue;
         Owned[] ordered = mods.toArray(new Owned[0]);
@@ -141,11 +161,13 @@ public final class AttributeModifierHelper {
                 frame[ExprPeer.ACTOR] = owned.actor();
                 frame[ExprPeer.TARGET] = owned.target();
                 AttributeModifier mod = owned.modifier();
+                double before = total;
                 double modValue = mod.resolveInput(owned.entity(), owned.container(), baseValue);
                 AttributeModifierOperation.Result r = mod.operation().apply(base, total, modValue);
                 base = r.base();
                 total = r.total();
                 if (mod.operation().phase() == AttributeModifierOperation.Phase.BASE) total = base;
+                if (listener != null && total != before) listener.changed(owned, before, total);
             }
         } finally {
             frame[ExprPeer.ACTOR] = previousActor;

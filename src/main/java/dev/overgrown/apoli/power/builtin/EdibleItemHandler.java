@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import com.mojang.datafixers.util.Pair;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.AttributeModifier;
@@ -130,8 +131,10 @@ public final class EdibleItemHandler {
                     entity.addEffect(new MobEffectInstance(effect.getFirst()));
                 }
             }
-            cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(stack, level, entity)));
-            cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            PowerCause.runConfig(entity, ApoliIds.EDIBLE_ITEM, cfg, () -> {
+                cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(stack, level, entity)));
+                cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            });
             ModifyFoodHandler.afterEat(entity, stack);
         }
 
@@ -141,11 +144,13 @@ public final class EdibleItemHandler {
         entity.gameEvent(GameEvent.EAT);
 
         if (cfg.resultStack().isEmpty()) return stack;
-        ItemStack result = cfg.resultStack().get().stack().copy();
-        if (result.isEmpty()) return stack;
+        ItemCtx given = ItemCtx.loose(cfg.resultStack().get().stack().copy(), level, entity);
+        if (given.stack().isEmpty()) return stack;
         if (server) {
-            cfg.resultItemAction().ifPresent(action -> action.run(new ItemCtx(result, level, entity)));
+            cfg.resultItemAction().ifPresent(action -> PowerCause.runConfig(entity, ApoliIds.EDIBLE_ITEM, cfg,
+                () -> action.run(given)));
         }
+        ItemStack result = given.stack();
         if (stack.isEmpty()) return result;
         if (server) giveResult(entity, result);
         return stack;

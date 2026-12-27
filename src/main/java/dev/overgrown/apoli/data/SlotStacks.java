@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.data;
 
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -45,6 +46,7 @@ public final class SlotStacks {
         if (equipment != null) {
             return entity instanceof LivingEntity living ? living.getItemBySlot(equipment) : ItemStack.EMPTY;
         }
+        if (slot.isBackpack()) return Backpacks.stackAt(entity, slot.backpackIndex());
         if (!(entity instanceof Player player)) return ItemStack.EMPTY;
         if (isPlayerSlot(slot.index())) return playerSlotStack(player, slot.index());
         if (slot.isEnderChest()) {

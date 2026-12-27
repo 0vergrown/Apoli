@@ -4,6 +4,7 @@ import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.PowerContainerAttachment;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -104,6 +105,10 @@ public final class SkillTrees {
     }
 
     public static boolean tryPurchase(ServerPlayer player, ResourceLocation skillId) {
+        return tryPurchase(player, skillId, null);
+    }
+
+    public static boolean tryPurchase(ServerPlayer player, ResourceLocation skillId, @Nullable Expression pointCost) {
         Skill skill = SkillRegistry.get(skillId);
         if (skill == null || skill.isGate()) return false;
         SkillData data = SkillDataAttachment.get(player);
@@ -113,13 +118,17 @@ public final class SkillTrees {
         ResourceLocation root = SkillRegistry.rootOf(skillId);
         if (!treeAvailable(player, data, root)) return false;
         if (excluded(data, skillId)) return false;
-        if (!skill.cost().affordable(data, root)) return false;
+        SkillCost cost = skill.cost();
+        if (pointCost != null) {
+            cost = cost.withPoints(SkillPoints.amountOf(pointCost, player, cost.pointsIn(root, root)));
+        }
+        if (!cost.affordable(data, root)) return false;
         EntityCtx ctx = new EntityCtx(player, player.level());
         if (skill.condition().isPresent() && !skill.condition().get().test(ctx)) return false;
-        List<ItemStack> paidItems = skill.cost().takeItems(player);
+        List<ItemStack> paidItems = cost.takeItems(player);
         if (paidItems == null) return false;
 
-        Map<ResourceLocation, Integer> paidPoints = skill.cost().pay(data, root);
+        Map<ResourceLocation, Integer> paidPoints = cost.pay(data, root);
         Map<ResourceLocation, Integer> rewardPoints = skill.reward().givePoints(data, root);
         List<ItemStack> rewardItems = skill.reward().giveItems(player);
         data.purchase(skillId, new SkillData.Receipt(paidPoints, paidItems, rewardPoints, rewardItems));

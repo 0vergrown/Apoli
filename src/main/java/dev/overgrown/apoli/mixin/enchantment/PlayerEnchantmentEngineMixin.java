@@ -1,7 +1,5 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -69,17 +67,9 @@ public abstract class PlayerEnchantmentEngineMixin extends LivingEntity {
         int level = EnchantmentEngine.drives(Enchantments.KNOCKBACK) ? 0 : java;
         if (!EnchantmentEngine.active() || !(this.level() instanceof ServerLevel serverLevel)) return level;
         float extra = EnchantmentEngine.modifyKnockback(serverLevel, this.getMainHandItem(), target, apoli$attackSource(source), 0.0F);
-        int whole = Mth.floor(extra);
+        int whole = Mth.ceil(extra);
         remainder.set(extra - whole);
         return level + whole;
-    }
-
-    @Definition(id = "knockback", local = @Local(type = int.class, ordinal = 0))
-    @Expression("knockback > 0")
-    @ModifyExpressionValue(method = "attack", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private boolean apoli$fractionalKnockback(boolean original, @Local(type = int.class, ordinal = 0) int knockback,
-                                              @Share("apoli$knockback") LocalFloatRef remainder) {
-        return remainder.get() == 0.0F ? original : knockback + remainder.get() > 0.0F;
     }
 
     @ModifyArg(method = "attack", at = @At(value = "INVOKE",

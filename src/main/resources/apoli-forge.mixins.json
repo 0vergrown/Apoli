@@ -1,0 +1,32 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.forge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.overgrown.apoli.compat.forge.ForgeMixinPlugin",
+  "mixins": [
+    "BlockDropResourcesMixin",
+    "BreakEventMixin",
+    "EnchantmentHelperMixin",
+    "EntityIgnoreFluidMixin",
+    "ExposureEventsMixin",
+    "ForgeEventFactoryMixin",
+    "ForgeHooksMixin",
+    "ForgeRegistryMixin",
+    "ItemPredicateMixin",
+    "LivingEntityCureMixin",
+    "LivingEntityGravityMixin",
+    "LootDataManagerMixin",
+    "NamespacedWrapperMixin"
+  ],
+  "client": [
+    "client.AbstractClientPlayerFovMixin",
+    "client.AppleSkinFoodValuesMixin",
+    "client.ComputeFovModifierEventMixin",
+    "client.ItemBlockRenderTypesMixin",
+    "client.LocalPlayerElytraMixin",
+    "client.ScreenEffectPhasingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

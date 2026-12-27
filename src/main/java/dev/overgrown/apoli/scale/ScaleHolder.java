@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.scale;
 
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public interface ScaleHolder {
@@ -7,4 +8,6 @@ public interface ScaleHolder {
     ScaleState apoli$scales();
 
     ScaleState apoli$scalesOrCreate();
+
+    AABB apoli$makeHitbox();
 }

@@ -11,16 +11,19 @@ import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
+import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.power.PowerTypeUsage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +50,10 @@ public final class PhasingPower extends PowerType<PhasingPower.Config> {
         RenderType(String name) { this.name = name; }
 
         @Override public String getSerializedName() { return name; }
+    }
+
+    public static boolean isPhasing(@Nullable Entity entity) {
+        return entity instanceof LivingEntity living && PowerLookup.hasActive(living, ApoliIds.PHASING);
     }
 
     @Override

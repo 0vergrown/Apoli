@@ -7,7 +7,10 @@ import dev.overgrown.apoli.condition.BlockCondition;
 import dev.overgrown.apoli.condition.context.BiomeCtx;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.power.ApoliIds;
+import dev.overgrown.apoli.power.ApoliPowers;
+import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
+import dev.overgrown.apoli.power.PowerContainerImpl;
 import dev.overgrown.apoli.power.PowerLookup;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -16,6 +19,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -36,6 +40,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 public final class ModifyPlayerSpawnHandler {
     private ModifyPlayerSpawnHandler() {}
@@ -47,6 +52,8 @@ public final class ModifyPlayerSpawnHandler {
     private static final long FAILED_SCAN_RETRY_TICKS = 6000L;
 
     private static final Map<ModifyPlayerSpawnPower.Config, Search> SEARCHES = new IdentityHashMap<>();
+
+    private static @Nullable ServerPlayer leavingEnd;
 
     private record Spawn(ServerLevel level, Vec3 position) {
         BlockPos blockPos() {
@@ -77,16 +84,56 @@ public final class ModifyPlayerSpawnHandler {
         return PowerLookup.firstActive(player, ApoliIds.MODIFY_PLAYER_SPAWN, ModifyPlayerSpawnPower.Config.class);
     }
 
-    public static boolean anyOtherActive(PowerContainer holder, ResourceLocation ignored) {
+    public static boolean storedByPower(ServerPlayer player) {
+        PowerContainer holder = PowerContainer.of(player);
+        if (holder == null) return false;
         List<ResourceLocation> powers = holder.powersOfType(ApoliIds.MODIFY_PLAYER_SPAWN);
         for (int i = 0; i < powers.size(); i++) {
-            ResourceLocation id = powers.get(i);
-            if (!id.equals(ignored) && !holder.isSuppressed(id)) return true;
+            Power power = ApoliPowers.get(powers.get(i));
+            if (power != null && power.config() instanceof ModifyPlayerSpawnPower.Config cfg
+                && storedBy(holder, powers.get(i), cfg, player)) return true;
         }
         return false;
     }
 
+    public static boolean storedBy(PowerContainer holder, ResourceLocation powerId,
+                                   ModifyPlayerSpawnPower.Config cfg, ServerPlayer player) {
+        BlockPos pos = player.getRespawnPosition();
+        if (pos == null || !player.isRespawnForced()) return false;
+        CompoundTag point = holder instanceof PowerContainerImpl container ? container.getAuxNbt(powerId) : null;
+        if (point == null) return dimension(cfg).equals(player.getRespawnDimension());
+        return point.getLong("pos") == pos.asLong()
+            && point.getString("dimension").equals(player.getRespawnDimension().location().toString());
+    }
+
+    private static void store(ServerPlayer player, ModifyPlayerSpawnPower.Config cfg, Spawn spawn) {
+        BlockPos pos = spawn.blockPos();
+        PreventSpawnPointPower.allow(() ->
+            player.setRespawnPosition(spawn.level().dimension(), pos, player.getYRot(), true, false));
+        ResourceLocation powerId = PowerLookup.idOf(player, ApoliIds.MODIFY_PLAYER_SPAWN, cfg);
+        if (powerId == null || !(PowerContainer.of(player) instanceof PowerContainerImpl container)) return;
+        CompoundTag point = new CompoundTag();
+        point.putString("dimension", spawn.level().dimension().location().toString());
+        point.putLong("pos", pos.asLong());
+        container.storeAuxNbt(powerId, point);
+    }
+
+    public static ServerPlayer leaveEnd(ServerPlayer player, Supplier<ServerPlayer> exit) {
+        boolean stored = storedByPower(player);
+        ServerPlayer moved;
+        leavingEnd = player;
+        try {
+            moved = exit.get();
+        } finally {
+            leavingEnd = null;
+        }
+        if (stored) PreventSpawnPointPower.allow(() -> moved.setRespawnPosition(
+            player.getRespawnDimension(), player.getRespawnPosition(), player.getRespawnAngle(), true, false));
+        return moved;
+    }
+
     public static @Nullable BlockPos respawnPosition(ServerPlayer player, @Nullable BlockPos original) {
+        if (player == leavingEnd) return storedByPower(player) ? null : original;
         ModifyPlayerSpawnPower.Config cfg = firstActive(player);
         if (cfg == null) return original;
         if (original != null && !isObstructed(player, original)) return original;
@@ -94,10 +141,8 @@ public final class ModifyPlayerSpawnHandler {
         Spawn spawn = resolve(player, cfg);
         if (spawn == null) return original;
 
-        BlockPos pos = spawn.blockPos();
-        PreventSpawnPointPower.allow(() ->
-            player.setRespawnPosition(spawn.level().dimension(), pos, player.getYRot(), true, false));
-        return pos;
+        store(player, cfg, spawn);
+        return spawn.blockPos();
     }
 
     private static boolean isObstructed(ServerPlayer player, BlockPos original) {
@@ -116,8 +161,7 @@ public final class ModifyPlayerSpawnHandler {
         if (spawn == null) return;
 
         Vec3 at = spawn.position();
-        PreventSpawnPointPower.allow(() ->
-            player.setRespawnPosition(spawn.level().dimension(), spawn.blockPos(), player.getYRot(), true, false));
+        store(player, cfg, spawn);
         player.teleportTo(spawn.level(), at.x, at.y, at.z, player.getYRot(), player.getXRot());
     }
 
@@ -174,8 +218,10 @@ public final class ModifyPlayerSpawnHandler {
         }
 
         if (cfg.structure().isPresent() || cfg.structureTag().isPresent()) {
-            Pair<BlockPos, Holder<Structure>> structure = target.getChunkSource().getGenerator()
-                .findNearestMapStructure(target, structures(target, cfg), start, STRUCTURE_SEARCH_RADIUS, false);
+            Pair<BlockPos, Holder<Structure>> structure = target.getServer().getWorldData().worldGenOptions().generateStructures()
+                ? target.getChunkSource().getGenerator()
+                    .findNearestMapStructure(target, structures(target, cfg), start, STRUCTURE_SEARCH_RADIUS, false)
+                : null;
             if (structure == null) return new Search(target, origin, null, structureName(cfg));
             start = structure.getFirst();
         }

@@ -25,7 +25,7 @@ public abstract class ItemStackUseMixin {
     private void apoli$itemUseHead(Level level, Player player, InteractionHand hand,
                                    CallbackInfoReturnable<InteractionResultHolder<ItemStack>> cir) {
         ItemStack self = (ItemStack) (Object) this;
-        if (PreventItemUseHandler.isBlocked(player, self, level)) {
+        if (PreventItemUseHandler.isBlocked(player, hand, self, level)) {
             cir.setReturnValue(InteractionResultHolder.fail(self));
             return;
         }
@@ -90,7 +90,7 @@ public abstract class ItemStackUseMixin {
     @Inject(method = "finishUsingItem", at = @At("HEAD"), cancellable = true)
     private void apoli$itemUseFinishBefore(Level level, LivingEntity user, CallbackInfoReturnable<ItemStack> cir) {
         ItemStack self = (ItemStack) (Object) this;
-        if (user instanceof Player player && PreventItemUseHandler.isBlocked(player, self, level)) {
+        if (user instanceof Player player && PreventItemUseHandler.blocksFinishing(player, self, level)) {
             user.stopUsingItem();
             cir.setReturnValue(self);
             return;

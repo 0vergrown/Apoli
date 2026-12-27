@@ -1,5 +1,9 @@
 {
   "values": [
-    "#minecraft:head_armor"
+    "#minecraft:head_armor",
+    {
+      "id": "#apoli:enchantable/head_armor",
+      "required": false
+    }
   ]
 }

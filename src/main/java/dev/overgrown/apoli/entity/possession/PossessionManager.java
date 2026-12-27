@@ -2,6 +2,7 @@ package dev.overgrown.apoli.entity.possession;
 
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.BiEntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.network.payload.PossessionSyncS2C;
 import net.minecraft.server.MinecraftServer;
@@ -24,7 +25,7 @@ import java.util.UUID;
 public final class PossessionManager {
 
     private record Session(ServerPlayer possessor, LivingEntity host, long endTick, @Nullable BiEntityAction endAction,
-                           boolean hostAttacks) {}
+                           boolean hostAttacks, @Nullable PowerCause.Frame cause) {}
 
     private static final Map<UUID, Session> BY_POSSESSOR = new HashMap<>();
     private static final List<Session> ENDING = new ArrayList<>();
@@ -53,7 +54,7 @@ public final class PossessionManager {
         Session existing = BY_POSSESSOR.get(possessor.getUUID());
         if (existing != null) {
             if (existing.host() == host) {
-                BY_POSSESSOR.put(possessor.getUUID(), new Session(possessor, host, endTick, endAction, hostAttacks));
+                BY_POSSESSOR.put(possessor.getUUID(), new Session(possessor, host, endTick, endAction, hostAttacks, PowerCause.current()));
                 return true;
             }
             finish(existing);
@@ -69,7 +70,7 @@ public final class PossessionManager {
             mob.setZza(0.0f);
             mob.setJumping(false);
         }
-        BY_POSSESSOR.put(possessor.getUUID(), new Session(possessor, host, endTick, endAction, hostAttacks));
+        BY_POSSESSOR.put(possessor.getUUID(), new Session(possessor, host, endTick, endAction, hostAttacks, PowerCause.current()));
         Possession.link(possessor, host);
         if (host instanceof Player) {
             possessor.setCamera(host);
@@ -153,7 +154,7 @@ public final class PossessionManager {
         possessor.refreshDimensions();
         ApoliNetwork.broadcastPossession(possessor, host, new PossessionSyncS2C(possessor.getId(), -1));
         if (session.endAction() != null && !(possessor.isRemoved() && host.isRemoved())) {
-            session.endAction().run(new BiEntityCtx(possessor, host, possessor.level()));
+            PowerCause.run(session.cause(), () -> session.endAction().run(new BiEntityCtx(possessor, host, possessor.level())));
         }
     }
 }

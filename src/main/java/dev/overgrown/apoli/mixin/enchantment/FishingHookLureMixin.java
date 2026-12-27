@@ -1,13 +1,12 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.overgrown.apoli.enchantment.FishingLureAccess;
 import net.minecraft.world.entity.projectile.FishingHook;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Slice;
 
 @Mixin(FishingHook.class)
 public abstract class FishingHookLureMixin implements FishingLureAccess {
@@ -19,10 +18,9 @@ public abstract class FishingHookLureMixin implements FishingLureAccess {
         this.apoli$lureTicks = Math.max(0, ticks);
     }
 
-    @Definition(id = "lureSpeed", field = "Lnet/minecraft/world/entity/projectile/FishingHook;lureSpeed:I")
-    @Expression("this.lureSpeed * 20 * 5")
-    @ModifyExpressionValue(method = "catchingFish", at = @At("MIXINEXTRAS:EXPRESSION"))
+    @ModifyExpressionValue(method = "catchingFish", slice = @Slice(from = @At(value = "CONSTANT", args = "intValue=600")),
+        at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/util/Mth;nextInt(Lnet/minecraft/util/RandomSource;II)I"))
     private int apoli$lureReduction(int ticks) {
-        return ticks + this.apoli$lureTicks;
+        return ticks - this.apoli$lureTicks;
     }
 }

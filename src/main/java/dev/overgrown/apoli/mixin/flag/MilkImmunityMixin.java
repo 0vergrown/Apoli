@@ -29,17 +29,27 @@ public abstract class MilkImmunityMixin implements FinishingItem {
         apoli$finishingItem += change;
     }
 
+    @Override
+    public Map<MobEffect, MobEffectInstance> apoli$withholdEffects() {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (apoli$finishingItem <= 0 || self.level().isClientSide()) return Map.of();
+        Map<MobEffect, MobEffectInstance> kept = MilkImmunityPower.protectedEffects(self, activeEffects);
+        if (!kept.isEmpty()) activeEffects.keySet().removeAll(kept.keySet());
+        return kept;
+    }
+
+    @Override
+    public void apoli$returnEffects(Map<MobEffect, MobEffectInstance> kept) {
+        if (!kept.isEmpty()) activeEffects.putAll(kept);
+    }
+
     @WrapMethod(method = "removeAllEffects")
     private boolean apoli$milkImmunity(Operation<Boolean> original) {
-        LivingEntity self = (LivingEntity) (Object) this;
-        if (apoli$finishingItem <= 0 || self.level().isClientSide()) return original.call();
-        Map<MobEffect, MobEffectInstance> kept = MilkImmunityPower.protectedEffects(self, activeEffects);
-        if (kept.isEmpty()) return original.call();
-        activeEffects.keySet().removeAll(kept.keySet());
+        Map<MobEffect, MobEffectInstance> kept = apoli$withholdEffects();
         try {
             return original.call();
         } finally {
-            activeEffects.putAll(kept);
+            apoli$returnEffects(kept);
         }
     }
 }

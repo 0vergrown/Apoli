@@ -1,5 +1,9 @@
 {
   "values": [
-    "#minecraft:foot_armor"
+    "#minecraft:foot_armor",
+    {
+      "id": "#apoli:enchantable/foot_armor",
+      "required": false
+    }
   ]
 }

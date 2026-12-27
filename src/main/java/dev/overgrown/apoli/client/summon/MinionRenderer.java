@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,6 +49,14 @@ public class MinionRenderer extends MobRenderer<MinionEntity, MinionModel> {
     @Override
     public ResourceLocation getTextureLocation(MinionEntity minion) {
         return minion.getTexture();
+    }
+
+    @Override
+    protected void renderNameTag(MinionEntity minion, Component name, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        pose.translate(0.0F, minion.getBbHeight() * (minion.getMinionScale() - 1.0F), 0.0F);
+        super.renderNameTag(minion, name, pose, buffers, light);
+        pose.popPose();
     }
 
     @Override

@@ -1,7 +1,5 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Expression;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -35,12 +33,18 @@ public abstract class TridentItemEnchantmentMixin {
         return java > 0 ? java : spin > 0.0F ? 1 : 0;
     }
 
-    @Expression("3.0 * ((1.0 + ?) / 4.0)")
-    @ModifyExpressionValue(method = "releaseUsing", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private float apoli$riptideStrength(float original, @Share("apoli$strength") LocalFloatRef strength, @Share("apoli$java") LocalIntRef javaLevel) {
+    @WrapOperation(method = "releaseUsing", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;push(DDD)V"))
+    private void apoli$riptideStrength(Player player, double x, double y, double z, Operation<Void> original,
+                                       @Share("apoli$strength") LocalFloatRef strength, @Share("apoli$java") LocalIntRef javaLevel) {
         float spin = strength.get();
-        if (spin <= 0.0F) return original;
-        return javaLevel.get() > 0 ? original + spin : spin;
+        if (spin <= 0.0F) {
+            original.call(player, x, y, z);
+            return;
+        }
+        int java = javaLevel.get();
+        float vanilla = 3.0F * (1.0F + Math.max(java, 1)) / 4.0F;
+        double scale = (java > 0 ? vanilla + spin : spin) / vanilla;
+        original.call(player, x * scale, y * scale, z * scale);
     }
 
     @ModifyArg(method = "releaseUsing", at = @At(value = "INVOKE",

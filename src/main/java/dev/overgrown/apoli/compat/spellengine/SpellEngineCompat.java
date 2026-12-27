@@ -167,7 +167,8 @@ public final class SpellEngineCompat {
         }
         FUNCTION_IMPACTS.clear();
         for (Map.Entry<ResourceLocation, Power> entry : ApoliPowers.view().entrySet()) {
-            if (!(entry.getValue().config() instanceof FunctionPower.Cfg cfg) || !cfg.parameters().isEmpty()) continue;
+            if (!(entry.getValue().config() instanceof FunctionPower.Cfg cfg)
+                || cfg.entityAction().isEmpty() || !cfg.entityAction().get().parameters().isEmpty()) continue;
             String key = entry.getKey().toString();
             if (SpellHandlers.customImpact.containsKey(key)) continue;
             ResourceLocation functionId = entry.getKey();

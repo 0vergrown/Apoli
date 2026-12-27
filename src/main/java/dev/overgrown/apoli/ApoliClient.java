@@ -252,6 +252,27 @@ public final class ApoliClient implements ClientModInitializer {
             });
 
         ClientPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.DamagePowersS2C.CHANNEL, (mc, handler, buf, sender) -> {
+                dev.overgrown.apoli.network.payload.DamagePowersS2C payload =
+                    dev.overgrown.apoli.network.payload.DamagePowersS2C.read(buf);
+                mc.execute(() -> dev.overgrown.apoli.client.DamageNumberPowers.receive(payload));
+            });
+
+        ClientPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.BackpackStateS2C.CHANNEL, (mc, handler, buf, sender) -> {
+                dev.overgrown.apoli.network.payload.BackpackStateS2C payload =
+                    dev.overgrown.apoli.network.payload.BackpackStateS2C.read(buf);
+                mc.execute(() -> dev.overgrown.apoli.compat.backpack.ClientBackpacks.receive(payload));
+            });
+
+        ClientPlayNetworking.registerGlobalReceiver(
+            dev.overgrown.apoli.network.payload.TriggerAnimationS2C.CHANNEL, (mc, handler, buf, sender) -> {
+                dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload =
+                    dev.overgrown.apoli.network.payload.TriggerAnimationS2C.read(buf);
+                mc.execute(() -> dev.overgrown.apoli.client.render.AnimationTriggers.receive(payload));
+            });
+
+        ClientPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.MountOffsetS2C.CHANNEL, (mc, handler, buf, sender) -> {
                 dev.overgrown.apoli.network.payload.MountOffsetS2C payload =
                     dev.overgrown.apoli.network.payload.MountOffsetS2C.read(buf);
@@ -327,6 +348,29 @@ public final class ApoliClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.TextDisplayS2C.CHANNEL, (mc, handler, buf, sender) -> {
             dev.overgrown.apoli.network.payload.TextDisplayS2C payload = dev.overgrown.apoli.network.payload.TextDisplayS2C.read(buf);
             mc.execute(() -> dev.overgrown.apoli.client.TextOverlayRenderer.apply(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ShowToastS2C.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.network.payload.ShowToastS2C payload = dev.overgrown.apoli.network.payload.ShowToastS2C.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.client.PowerToast.show(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.BedlessSleepS2C.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.network.payload.BedlessSleepS2C payload = dev.overgrown.apoli.network.payload.BedlessSleepS2C.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.entity.sleep.BedlessSleep.applyClient(payload.entityId(), payload.facing(), mc.level));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.StopSoundS2C.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.network.payload.StopSoundS2C payload = dev.overgrown.apoli.network.payload.StopSoundS2C.read(buf);
+            mc.execute(() -> dev.overgrown.apoli.client.sound.SoundStopper.apply(payload));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.RotationS2C.CHANNEL, (mc, handler, buf, sender) -> {
+            dev.overgrown.apoli.network.payload.RotationS2C payload = dev.overgrown.apoli.network.payload.RotationS2C.read(buf);
+            mc.execute(() -> {
+                if (mc.player == null) return;
+                dev.overgrown.apoli.entity.Rotations.apply(mc.player, payload.yaw(), payload.pitch(), payload.relative());
+            });
         });
 
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.LabelUpdateS2C.CHANNEL, (mc, handler, buf, sender) -> {
@@ -421,6 +465,7 @@ public final class ApoliClient implements ClientModInitializer {
                     dev.overgrown.apoli.client.particle.ParticleTextures.clearCache();
                     dev.overgrown.apoli.client.render.AnimatedTextures.clearCache();
                     dev.overgrown.apoli.client.render.ShaderAlpha.clear();
+                    dev.overgrown.apoli.client.render.ModelPreloader.onResourcesReloaded();
                     dev.overgrown.apoli.client.TextureFallbacks.clear();
                 }
             });
@@ -455,11 +500,13 @@ public final class ApoliClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             dev.overgrown.apoli.power.builtin.ModifyEnchantmentLevelHandler.clientTick(mc.player);
             dev.overgrown.apoli.client.CursorSpeedState.tick(mc);
+            dev.overgrown.apoli.client.render.ModelPreloader.tick();
             dev.overgrown.apoli.client.MouseMovementWatcher.clientTick(mc);
             dev.overgrown.apoli.client.render.ClientRenderFlags.clientTick(mc);
             dev.overgrown.apoli.client.render.BlockRenderRules.clientTick(mc);
             dev.overgrown.apoli.client.glow.ClientBlockGlows.clientTick(mc);
             dev.overgrown.apoli.client.glow.BlockGlowScanner.clientTick(mc);
+            dev.overgrown.apoli.client.light.EntityLights.clientTick(mc);
             if (dev.overgrown.apoli.compat.ModCompat.FLYWHEEL) {
                 dev.overgrown.apoli.compat.flywheel.FlywheelBridge.clientTick(mc);
             }
@@ -491,10 +538,12 @@ public final class ApoliClient implements ClientModInitializer {
 
         WorldRenderEvents.AFTER_ENTITIES.register(RopeRenderer::render);
 
+        HudRenderCallback.EVENT.register(dev.overgrown.apoli.client.TextOverlayRenderer::renderBehind);
         HudRenderCallback.EVENT.register(OverlayRenderer::renderBelowHud);
         HudRenderCallback.EVENT.register(PowerHudRenderer::render);
         HudRenderCallback.EVENT.register(dev.overgrown.apoli.client.TextOverlayRenderer::render);
         HudRenderCallback.EVENT.register(OverlayRenderer::renderAboveHud);
+        HudRenderCallback.EVENT.register(dev.overgrown.apoli.client.TextOverlayRenderer::renderInFront);
         HudRenderCallback.EVENT.register(dev.overgrown.apoli.client.DevHudRenderer::render);
     }
 
@@ -506,6 +555,7 @@ public final class ApoliClient implements ClientModInitializer {
         dev.overgrown.apoli.client.ClientEntitySets.clear();
         dev.overgrown.apoli.client.ClientDevMode.clear();
         dev.overgrown.apoli.mount.MountOffsets.clearClient();
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.clearClient();
         dev.overgrown.apoli.client.ShaderPowerState.clear();
         dev.overgrown.apoli.client.ScreenCloseKeys.clear();
         dev.overgrown.apoli.client.ClientResolvedPowers.clear();
@@ -513,11 +563,14 @@ public final class ApoliClient implements ClientModInitializer {
         dev.overgrown.apoli.client.CameraPerspectiveReporter.reset();
         dev.overgrown.apoli.client.render.BlockRenderRules.clear();
         dev.overgrown.apoli.client.glow.ClientBlockGlows.clear();
+        dev.overgrown.apoli.client.light.EntityLights.clear();
         dev.overgrown.apoli.client.glow.BlockGlowScanner.clear();
         dev.overgrown.apoli.client.glow.BlockGlowRenderer.clear();
         dev.overgrown.apoli.client.render.ClientRenderFlags.clear();
         dev.overgrown.apoli.client.TextOverlayRenderer.clear();
         dev.overgrown.apoli.client.ClientLabelState.clear();
+        dev.overgrown.apoli.client.DamageNumberPowers.clear();
+        dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
         RopeClientManager.clear();
         KeyPressWatcher.reset();
         dev.overgrown.apoli.client.ApoliKeyMappings.reset();

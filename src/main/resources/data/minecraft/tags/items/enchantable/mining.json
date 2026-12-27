@@ -4,6 +4,10 @@
     "#minecraft:pickaxes",
     "#minecraft:shovels",
     "#minecraft:hoes",
-    "minecraft:shears"
+    "minecraft:shears",
+    {
+      "id": "#apoli:enchantable/mining_loot",
+      "required": false
+    }
   ]
 }

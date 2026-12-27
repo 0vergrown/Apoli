@@ -17,6 +17,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import java.util.Map;
 import java.util.function.Predicate;
@@ -34,10 +35,10 @@ public abstract class ExperienceOrbMendingMixin {
             .orElse(null);
     }
 
-    @WrapOperation(method = "repairPlayerItems", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/ExperienceOrb;xpToDurability(I)I"))
-    private int apoli$repairAmount(ExperienceOrb orb, int value, Operation<Integer> original, @Local(argsOnly = true) Player player,
-                                   @Local(argsOnly = true) int experience, @Local ItemStack stack, @Share("apoli$repair") LocalIntRef repair) {
-        if (!EnchantmentEngine.drives(Enchantments.MENDING) || !(player.level() instanceof ServerLevel serverLevel)) return original.call(orb, value);
+    @ModifyArg(method = "repairPlayerItems", at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"), index = 0)
+    private int apoli$repairAmount(int java, @Local(argsOnly = true) Player player, @Local(argsOnly = true) int experience,
+                                   @Local ItemStack stack, @Share("apoli$repair") LocalIntRef repair) {
+        if (!EnchantmentEngine.drives(Enchantments.MENDING) || !(player.level() instanceof ServerLevel serverLevel)) return java;
         int amount = EnchantmentEngine.modifyDurabilityToRepairFromXp(serverLevel, stack, experience);
         repair.set(amount == 0 ? -1 : amount);
         return amount;

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public final class ClientDisguiseManager {
     private ClientDisguiseManager() {}
@@ -173,6 +174,14 @@ public final class ClientDisguiseManager {
     public static void onEntityEvent(Entity actor, byte eventId) {
         eventDummy(actor, dummyFor(actor), eventId);
         eventDummy(actor, ClientPerceptions.activeDummy(actor), eventId);
+    }
+
+    public static void forEachBody(Entity actor, Consumer<Entity> run) {
+        run.accept(actor);
+        Entity dummy = dummyFor(actor);
+        if (dummy != null) run.accept(dummy);
+        Entity perceived = ClientPerceptions.activeDummy(actor);
+        if (perceived != null) run.accept(perceived);
     }
 
     private static void swingDummy(Entity actor, @Nullable Entity dummy, InteractionHand hand) {

@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.DamageCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.power.ApoliPowers;
@@ -40,7 +41,7 @@ public final class PreventDeathHandler {
                 prevented = true;
             }
             if (cfg.entityAction().isPresent()) {
-                cfg.entityAction().get().run(new EntityCtx(entity, level));
+                PowerCause.run(entity, powerId, () -> cfg.entityAction().get().run(new EntityCtx(entity, level)));
             }
         }
         return prevented;

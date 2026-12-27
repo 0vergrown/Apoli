@@ -32,8 +32,9 @@ public final class GiveAction implements ActionType<EntityCtx, GiveAction.Cfg> {
     @Override
     public void run(Cfg cfg, EntityCtx ctx) {
         if (!(ctx.entity() instanceof Player player)) return;
-        ItemStack stack = cfg.stack.stack().copy();
-        cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(stack, ctx.level(), player)));
+        ItemCtx given = ItemCtx.loose(cfg.stack.stack().copy(), ctx.level(), player);
+        cfg.itemAction.ifPresent(a -> a.run(given));
+        ItemStack stack = given.stack();
         if (cfg.preferredSlot.isPresent()) {
             net.minecraft.world.entity.EquipmentSlot slot = cfg.preferredSlot.get().vanilla();
             ItemStack existing = player.getItemBySlot(slot);

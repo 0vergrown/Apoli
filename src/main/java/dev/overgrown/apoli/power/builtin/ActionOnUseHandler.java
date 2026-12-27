@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.action.builtin.UseSimulation;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerContainer;
@@ -58,7 +59,13 @@ public final class ActionOnUseHandler {
                 && !power.condition().get().test(new dev.overgrown.apoli.condition.context.EntityCtx(holder, holder.level()))) {
                 continue;
             }
-            InteractionResult result = PowerTypes.ACTION_ON_USE.tryFire(cfg, actor, target, hand);
+            InteractionResult result;
+            boolean attributed = PowerCause.push(holder, powerId);
+            try {
+                result = PowerTypes.ACTION_ON_USE.tryFire(cfg, actor, target, hand);
+            } finally {
+                if (attributed) PowerCause.pop();
+            }
             if (result != InteractionResult.PASS) return result;
         }
         return InteractionResult.PASS;

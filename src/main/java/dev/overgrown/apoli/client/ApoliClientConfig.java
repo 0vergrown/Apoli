@@ -20,12 +20,16 @@ public final class ApoliClientConfig {
     private static final Codec<ApoliClientConfig> CODEC = RecordCodecBuilder.create(i -> i.group(
         Codec.BOOL.optionalFieldOf("hudAutoStack", true).forGetter(c -> c.hudAutoStack),
         Codec.INT.optionalFieldOf("hudOffsetX", 0).forGetter(ApoliClientConfig::hudOffsetX),
-        Codec.INT.optionalFieldOf("hudOffsetY", 0).forGetter(ApoliClientConfig::hudOffsetY)
-    ).apply(i, (autoStack, offsetX, offsetY) -> {
+        Codec.INT.optionalFieldOf("hudOffsetY", 0).forGetter(ApoliClientConfig::hudOffsetY),
+        Codec.BOOL.optionalFieldOf("damageNumberPowers", true).forGetter(ApoliClientConfig::damageNumberPowers),
+        Codec.BOOL.optionalFieldOf("entityLight", true).forGetter(ApoliClientConfig::entityLight)
+    ).apply(i, (autoStack, offsetX, offsetY, numberPowers, entityLight) -> {
         ApoliClientConfig config = new ApoliClientConfig();
         config.hudAutoStack = autoStack;
         config.hudOffsetX = clampOffset(offsetX);
         config.hudOffsetY = clampOffset(offsetY);
+        config.damageNumberPowers = numberPowers;
+        config.entityLight = entityLight;
         return config;
     }));
 
@@ -34,6 +38,8 @@ public final class ApoliClientConfig {
     private boolean hudAutoStack = true;
     private int hudOffsetX = 0;
     private int hudOffsetY = 0;
+    private boolean damageNumberPowers = true;
+    private boolean entityLight = true;
 
     public boolean hudAutoStack() {
         return hudAutoStack;
@@ -59,6 +65,24 @@ public final class ApoliClientConfig {
 
     public void setHudOffsetY(int value) {
         hudOffsetY = clampOffset(value);
+        save();
+    }
+
+    public boolean damageNumberPowers() {
+        return damageNumberPowers;
+    }
+
+    public void setDamageNumberPowers(boolean value) {
+        damageNumberPowers = value;
+        save();
+    }
+
+    public boolean entityLight() {
+        return entityLight;
+    }
+
+    public void setEntityLight(boolean value) {
+        entityLight = value;
         save();
     }
 

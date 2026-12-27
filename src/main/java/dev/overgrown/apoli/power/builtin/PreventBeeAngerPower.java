@@ -3,6 +3,7 @@ package dev.overgrown.apoli.power.builtin;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.BiEntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.BlockCondition;
@@ -59,7 +60,8 @@ public class PreventBeeAngerPower extends PowerType<PreventBeeAngerPower.Config>
             calm = true;
             if (runActions && config.biEntityAction().isPresent()) {
                 if (bi == null) bi = BiEntityCtx.of(target, bee, level);
-                config.biEntityAction().get().run(bi);
+                BiEntityCtx stopped = bi;
+                PowerCause.runConfig(target, ApoliIds.PREVENT_BEE_ANGER, config, () -> config.biEntityAction().get().run(stopped));
             }
         }
         return calm;

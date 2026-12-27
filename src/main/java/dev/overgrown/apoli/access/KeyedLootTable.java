@@ -11,4 +11,12 @@ public interface KeyedLootTable {
     void apoli$setKey(ResourceLocation key);
 
     LootTable apoli$unkeyed();
+
+    static Object keyed(Object element, ResourceLocation id) {
+        if (element instanceof LootTable table && table != LootTable.EMPTY) {
+            KeyedLootTable keyed = (KeyedLootTable) table;
+            if (keyed.apoli$key() == null) keyed.apoli$setKey(id);
+        }
+        return element;
+    }
 }

@@ -71,6 +71,10 @@ public final class IgnoreFluidPower extends PowerType<IgnoreFluidPower.Config> {
         return false;
     }
 
+    public static boolean affects(Entity entity, FluidState fluid, BlockPos pos) {
+        return !mayIgnore(entity) || !ignores(entity, fluid, pos);
+    }
+
     public static boolean ignores(Entity entity, FluidState fluid, BlockPos pos) {
         if (fluid.isEmpty()) return false;
         PowerContainer container = PowerContainer.of(entity);

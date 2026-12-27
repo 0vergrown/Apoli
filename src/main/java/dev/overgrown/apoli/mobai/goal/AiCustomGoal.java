@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.mobai.goal;
 
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import net.minecraft.world.entity.Mob;
@@ -19,6 +20,7 @@ public final class AiCustomGoal extends Goal {
     private final int interval;
     private final int duration;
     private final int cooldown;
+    private final PowerCause.Frame cause = PowerCause.current();
     private int ticks;
     private long readyAt;
 
@@ -52,9 +54,12 @@ public final class AiCustomGoal extends Goal {
 
     private void run(Optional<EntityAction> a) {
         if (a.isPresent()) {
+            boolean attributed = PowerCause.push(cause);
             try {
                 a.get().run(ctx());
             } catch (RuntimeException ignored) {
+            } finally {
+                if (attributed) PowerCause.pop();
             }
         }
     }

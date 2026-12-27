@@ -1,5 +1,9 @@
 {
   "values": [
-    "minecraft:fishing_rod"
+    "minecraft:fishing_rod",
+    {
+      "id": "#apoli:enchantable/fishing",
+      "required": false
+    }
   ]
 }

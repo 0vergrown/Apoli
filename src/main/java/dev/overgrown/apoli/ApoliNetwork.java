@@ -65,6 +65,53 @@ public final class ApoliNetwork {
         }
     }
 
+    public static void broadcastDamagePowers(Entity entity,
+                                             dev.overgrown.apoli.network.payload.DamagePowersS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(entity)) sendDamagePowers(viewer, payload);
+        if (entity instanceof ServerPlayer self) sendDamagePowers(self, payload);
+    }
+
+    public static void sendDamagePowers(ServerPlayer recipient,
+                                        dev.overgrown.apoli.network.payload.DamagePowersS2C payload) {
+        if (connected(recipient)
+            && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.DamagePowersS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.DamagePowersS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void broadcastAnimationTrigger(Entity entity,
+                                                 dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(entity)) sendAnimationTrigger(viewer, payload);
+        if (entity instanceof ServerPlayer self) sendAnimationTrigger(self, payload);
+    }
+
+    private static void sendAnimationTrigger(ServerPlayer recipient,
+                                             dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload) {
+        if (connected(recipient)
+            && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.TriggerAnimationS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.TriggerAnimationS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void broadcastBackpacks(ServerPlayer holder,
+                                          dev.overgrown.apoli.network.payload.BackpackStateS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(holder)) {
+            if (viewer != holder) sendBackpacks(viewer, payload);
+        }
+    }
+
+    public static void sendBackpacks(ServerPlayer recipient,
+                                     dev.overgrown.apoli.network.payload.BackpackStateS2C payload) {
+        if (receivesBackpacks(recipient)) {
+            send(recipient, dev.overgrown.apoli.network.payload.BackpackStateS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static boolean receivesBackpacks(ServerPlayer recipient) {
+        return connected(recipient)
+            && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.BackpackStateS2C.CHANNEL);
+    }
+
     public static void broadcastMountOffset(Entity passenger,
                                             dev.overgrown.apoli.network.payload.MountOffsetS2C payload) {
         for (ServerPlayer viewer : PlayerLookup.tracking(passenger)) sendMountOffset(viewer, payload);
@@ -208,6 +255,39 @@ public final class ApoliNetwork {
     public static void sendTextDisplay(ServerPlayer recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C payload) {
         if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C.CHANNEL)) {
             send(recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void broadcastBedlessSleep(Entity entity, dev.overgrown.apoli.network.payload.BedlessSleepS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(entity)) {
+            sendBedlessSleep(viewer, payload);
+        }
+        if (entity instanceof ServerPlayer self) {
+            sendBedlessSleep(self, payload);
+        }
+    }
+
+    public static void sendBedlessSleep(ServerPlayer recipient, dev.overgrown.apoli.network.payload.BedlessSleepS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.BedlessSleepS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.BedlessSleepS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void sendStopSound(ServerPlayer recipient, dev.overgrown.apoli.network.payload.StopSoundS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.StopSoundS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.StopSoundS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void sendRotation(ServerPlayer recipient, dev.overgrown.apoli.network.payload.RotationS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.RotationS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.RotationS2C.CHANNEL, payload::write);
+        }
+    }
+
+    public static void sendToast(ServerPlayer recipient, dev.overgrown.apoli.network.payload.ShowToastS2C payload) {
+        if (connected(recipient) && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.ShowToastS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.ShowToastS2C.CHANNEL, payload::write);
         }
     }
 

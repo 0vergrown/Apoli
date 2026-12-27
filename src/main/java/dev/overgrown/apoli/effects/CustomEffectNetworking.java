@@ -20,6 +20,7 @@ import java.util.UUID;
 
 public final class CustomEffectNetworking {
     private static final Set<UUID> PENDING_JOIN = new HashSet<>();
+    private static final Set<UUID> INSTALLING = new HashSet<>();
 
     public record ClientEffectData(ResourceLocation id, int networkId, MobEffectCategory category, int color,
                                    Optional<String> name, Optional<ResourceLocation> icon) {
@@ -125,11 +126,18 @@ public final class CustomEffectNetworking {
 
     private static boolean send(ServerPlayer player, boolean isSinglePlayer) {
         if (isSinglePlayer || !EffectConfig.get().enabled()) return false;
-        ServerPlayNetworking.send(player, CustomEffectRegistry.payload());
+        SyncCustomEffectsPacket payload = CustomEffectRegistry.payload();
+        ServerPlayNetworking.send(player, payload);
+        if (!payload.effects().isEmpty()) INSTALLING.add(player.getUUID());
         return true;
+    }
+
+    public static void sendActiveEffects(ServerPlayer player) {
+        if (INSTALLING.remove(player.getUUID())) EffectTracking.sendCustomNearby(player);
     }
 
     public static void forget(UUID player) {
         PENDING_JOIN.remove(player);
+        INSTALLING.remove(player);
     }
 }

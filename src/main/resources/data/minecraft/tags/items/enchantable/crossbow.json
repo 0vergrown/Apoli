@@ -1,5 +1,9 @@
 {
   "values": [
-    "minecraft:crossbow"
+    "minecraft:crossbow",
+    {
+      "id": "#apoli:enchantable/crossbow",
+      "required": false
+    }
   ]
 }

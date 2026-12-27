@@ -19,19 +19,18 @@ public final class StrInterp {
     public static boolean hasTemplate(Component text) {
         ComponentContents contents = text.getContents();
         if (contents instanceof LiteralContents plain && plain.text().contains(OPEN)) return true;
-        if (contents instanceof TranslatableContents translated
-            && (argsHaveTemplate(translated) || translationTemplate(translated) != null)) return true;
+        if (contents instanceof TranslatableContents translated && hasTemplate(translated)) return true;
         for (Component sibling : text.getSiblings()) {
             if (hasTemplate(sibling)) return true;
         }
         return false;
     }
 
-    private static @Nullable String translationTemplate(TranslatableContents translated) {
+    private static boolean hasTemplate(TranslatableContents translated) {
         String fallback = translated.getFallback();
-        Language language = Language.getInstance();
-        String value = fallback == null ? language.getOrDefault(translated.getKey()) : language.getOrDefault(translated.getKey(), fallback);
-        return value.contains(OPEN) ? value : null;
+        return Language.getInstance().getOrDefault(translated.getKey()).contains(OPEN)
+            || fallback != null && fallback.contains(OPEN)
+            || argsHaveTemplate(translated);
     }
 
     private static boolean argsHaveTemplate(TranslatableContents translated) {
@@ -47,6 +46,8 @@ public final class StrInterp {
         if (contents instanceof LiteralContents plain) {
             sources(plain.text(), out);
         } else if (contents instanceof TranslatableContents translated) {
+            sources(translated.getKey(), out);
+            if (translated.getFallback() != null) sources(translated.getFallback(), out);
             for (Object arg : translated.getArgs()) {
                 if (arg instanceof Component nested) sources(nested, out);
                 else if (arg instanceof String literal) sources(literal, out);
@@ -76,25 +77,34 @@ public final class StrInterp {
         if (contents instanceof LiteralContents plain && plain.text().contains(OPEN)) {
             out = Component.empty();
             fill(out, plain.text(), values);
-        } else if (contents instanceof TranslatableContents translated) {
-            String template = translationTemplate(translated);
-            Object[] args = argsHaveTemplate(translated) ? rewriteArgs(translated.getArgs(), values) : translated.getArgs();
-            if (template != null) {
-                MutableComponent filled = Component.empty();
-                fill(filled, template, values);
-                String shown = filled.getString();
-                out = Component.translatableWithFallback(shown, shown, args);
-            } else if (args != translated.getArgs()) {
-                out = Component.translatableWithFallback(translated.getKey(), translated.getFallback(), args);
-            } else {
-                out = MutableComponent.create(contents);
-            }
+        } else if (contents instanceof TranslatableContents translated && hasTemplate(translated)) {
+            out = translate(translated, values);
         } else {
             out = MutableComponent.create(contents);
         }
         out.setStyle(text.getStyle());
         for (Component sibling : text.getSiblings()) out.append(rewrite(sibling, values));
         return out;
+    }
+
+    private static MutableComponent translate(TranslatableContents translated, Function<String, @Nullable Component> values) {
+        Object[] args = argsHaveTemplate(translated) ? rewriteArgs(translated.getArgs(), values) : translated.getArgs();
+        String key = translated.getKey();
+        String fallback = translated.getFallback();
+        boolean filledKey = key.contains(OPEN);
+        if (filledKey) key = fill(key, values, false);
+        Language language = Language.getInstance();
+        String known = language.has(key) ? language.getOrDefault(key) : "";
+        if (known.contains(OPEN)) {
+            String shown = fill(known, values, true);
+            return Component.translatableWithFallback(shown, shown, args);
+        }
+        if (fallback == null) {
+            if (filledKey) fallback = key;
+        } else if (fallback.contains(OPEN)) {
+            fallback = fill(fallback, values, true);
+        }
+        return Component.translatableWithFallback(key, fallback, args);
     }
 
     private static Object[] rewriteArgs(Object[] source, Function<String, @Nullable Component> values) {
@@ -112,6 +122,19 @@ public final class StrInterp {
     }
 
     private static void fill(MutableComponent out, String text, Function<String, @Nullable Component> values) {
+        fill(text, values, out::append, out::append);
+    }
+
+    private static String fill(String text, Function<String, @Nullable Component> values, boolean escapePercent) {
+        StringBuilder out = new StringBuilder();
+        fill(text, values, out::append, value -> {
+            String shown = value.getString();
+            out.append(escapePercent ? shown.replace("%", "%%") : shown);
+        });
+        return out.toString();
+    }
+
+    private static void fill(String text, Function<String, @Nullable Component> values, Consumer<String> literals, Consumer<Component> filled) {
         StringBuilder literal = new StringBuilder();
         int i = 0;
         int n = text.length();
@@ -128,10 +151,10 @@ public final class StrInterp {
                     Component value = values.apply(text.substring(i + 2, close));
                     if (value != null) {
                         if (!literal.isEmpty()) {
-                            out.append(literal.toString());
+                            literals.accept(literal.toString());
                             literal.setLength(0);
                         }
-                        out.append(value);
+                        filled.accept(value);
                         i = close + 1;
                         continue;
                     }
@@ -140,6 +163,6 @@ public final class StrInterp {
             literal.append(c);
             i++;
         }
-        if (!literal.isEmpty()) out.append(literal.toString());
+        if (!literal.isEmpty()) literals.accept(literal.toString());
     }
 }

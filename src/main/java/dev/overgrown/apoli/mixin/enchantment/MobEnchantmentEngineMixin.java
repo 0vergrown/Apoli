@@ -1,7 +1,5 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -33,14 +31,12 @@ public abstract class MobEnchantmentEngineMixin extends LivingEntity {
         return EnchantmentEngine.drives(Enchantments.MOB_LOOTING) ? 0 : looting;
     }
 
-    @Definition(id = "max", method = "Ljava/lang/Math;max(FF)F")
-    @Definition(id = "chance", local = @Local(type = float.class, ordinal = 0))
-    @Expression("max(?, ?) < @(chance)")
-    @ModifyExpressionValue(method = "dropCustomDeathLoot", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private float apoli$equipmentDropChance(float chance, @Local(argsOnly = true) DamageSource source) {
+    @ModifyExpressionValue(method = "dropCustomDeathLoot", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F"))
+    private float apoli$equipmentDropRoll(float roll, @Local(argsOnly = true) DamageSource source, @Local(ordinal = 0) float chance) {
         if (chance == 0.0F || !EnchantmentEngine.active() || !(source.getEntity() instanceof LivingEntity attacker)
-            || !(this.level() instanceof ServerLevel serverLevel)) return chance;
-        return EnchantmentEngine.processEquipmentDropChance(serverLevel, attacker, source, chance);
+            || !(this.level() instanceof ServerLevel serverLevel)) return roll;
+        return roll < EnchantmentEngine.processEquipmentDropChance(serverLevel, attacker, source, chance)
+            ? Float.NEGATIVE_INFINITY : Float.POSITIVE_INFINITY;
     }
 
     @WrapOperation(method = {"enchantSpawnedWeapon", "enchantSpawnedArmor"}, at = @At(value = "INVOKE",
@@ -61,14 +57,18 @@ public abstract class MobEnchantmentEngineMixin extends LivingEntity {
         return original.call(target, source, amount);
     }
 
-    @Definition(id = "getKnockbackBonus", method = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getKnockbackBonus(Lnet/minecraft/world/entity/LivingEntity;)I")
-    @Expression("(float) getKnockbackBonus(this)")
-    @ModifyExpressionValue(method = "doHurtTarget", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private float apoli$enchantedKnockback(float java, @Local(argsOnly = true) Entity target, @Local(ordinal = 1) float base) {
-        float level = EnchantmentEngine.drives(Enchantments.KNOCKBACK) ? 0.0F : java;
-        if (!EnchantmentEngine.active() || !(this.level() instanceof ServerLevel serverLevel)) return level;
+    @ModifyExpressionValue(method = "doHurtTarget", at = @At(value = "INVOKE", ordinal = 1,
+        target = "Lnet/minecraft/world/entity/Mob;getAttributeValue(Lnet/minecraft/world/entity/ai/attributes/Attribute;)D"))
+    private double apoli$enchantedKnockback(double base, @Local(argsOnly = true) Entity target) {
+        if (!(target instanceof LivingEntity) || !EnchantmentEngine.active() || !(this.level() instanceof ServerLevel serverLevel)) return base;
         DamageSource source = this.damageSources().mobAttack(this);
-        return level + EnchantmentEngine.modifyKnockback(serverLevel, this.getMainHandItem(), target, source, base) - base;
+        return EnchantmentEngine.modifyKnockback(serverLevel, this.getMainHandItem(), target, source, (float) base);
+    }
+
+    @WrapOperation(method = "doHurtTarget", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getKnockbackBonus(Lnet/minecraft/world/entity/LivingEntity;)I"))
+    private int apoli$javaKnockback(LivingEntity living, Operation<Integer> original) {
+        return EnchantmentEngine.drives(Enchantments.KNOCKBACK) ? 0 : original.call(living);
     }
 
     @WrapOperation(method = "doHurtTarget", at = @At(value = "INVOKE",

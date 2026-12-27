@@ -1,8 +1,6 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
 import com.google.common.collect.Multimap;
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -36,6 +34,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
@@ -176,9 +176,8 @@ public abstract class LivingEntityEnchantmentEngineMixin extends Entity implemen
         return changes;
     }
 
-    @Definition(id = "getDepthStrider", method = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getDepthStrider(Lnet/minecraft/world/entity/LivingEntity;)I")
-    @Expression("(float) getDepthStrider(this)")
-    @ModifyExpressionValue(method = "travel", at = @At("MIXINEXTRAS:EXPRESSION"))
+    @ModifyVariable(method = "travel", ordinal = 2, at = @At(value = "STORE", ordinal = 0), slice = @Slice(from = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getDepthStrider(Lnet/minecraft/world/entity/LivingEntity;)I")))
     private float apoli$waterMovementEfficiency(float original) {
         float java = EnchantmentEngine.drives(Enchantments.DEPTH_STRIDER) ? 0.0F : original;
         return java + 3.0F * (float) ApoliAttributes.value(apoli$self(), ApoliAttributes.WATER_MOVEMENT_EFFICIENCY);

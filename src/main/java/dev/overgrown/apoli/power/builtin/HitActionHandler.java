@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.DamageCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -26,19 +27,19 @@ public final class HitActionHandler {
     private HitActionHandler() {}
 
     public static void fire(@Nullable LivingEntity attacker, LivingEntity target,
-                            DamageSource source, float amount, Level level, boolean damageLanded) {
+                            DamageSource source, float amount, float original, Level level, boolean damageLanded) {
         if (!damageLanded || level.isClientSide()) return;
         DamageCtx damageCtx = new DamageCtx(source, target, level, amount);
 
         long now = level.getGameTime();
         if (attacker != null) {
-            fireOnHit(attacker, target, amount, level, damageCtx, now);
+            fireOnHit(attacker, target, amount, original, level, damageCtx, now);
         }
-        fireWhenHit(attacker, target, amount, level, damageCtx, now);
+        fireWhenHit(attacker, target, amount, original, level, damageCtx, now);
     }
 
     private static void fireOnHit(LivingEntity attacker, LivingEntity target,
-                                  float amount, Level level, DamageCtx damageCtx, long now) {
+                                  float amount, float original, Level level, DamageCtx damageCtx, long now) {
         PowerContainer container = PowerContainer.of(attacker);
         if (!(container instanceof PowerContainerImpl impl)) return;
         List<ResourceLocation> powers = container.powersOfType(ApoliIds.ACTION_ON_HIT);
@@ -70,7 +71,8 @@ public final class HitActionHandler {
 
             if (targetCtx == null) targetCtx = new EntityCtx(target, level);
 
-            double prevDamage = ExprDamageContext.set(amount);
+            ExprDamageContext.Previous previous = ExprDamageContext.push(amount, original);
+            boolean attributed = PowerCause.push(attacker, powerId);
             try {
                 run(cfg.bientityAction(), biCtx);
                 run(cfg.selfAction(), attackerCtx);
@@ -78,14 +80,15 @@ public final class HitActionHandler {
                 run(cfg.targetAction(), targetCtx);
                 run(cfg.entityAction(), cfg.entityActionTarget() == HitSide.TARGET ? targetCtx : attackerCtx);
             } finally {
-                ExprDamageContext.restore(prevDamage);
+                if (attributed) PowerCause.pop();
+                previous.restore();
             }
             impl.setAuxInt(powerId, expiry(now, dev.overgrown.apoli.power.PowerResources.cooldownTicks(cfg.cooldown(), impl)));
         }
     }
 
     private static void fireWhenHit(@Nullable LivingEntity attacker, LivingEntity target,
-                                    float amount, Level level, DamageCtx damageCtx, long now) {
+                                    float amount, float original, Level level, DamageCtx damageCtx, long now) {
         PowerContainer container = PowerContainer.of(target);
         if (!(container instanceof PowerContainerImpl impl)) return;
         List<ResourceLocation> powers = container.powersOfType(ApoliIds.ACTION_WHEN_HIT);
@@ -119,7 +122,8 @@ public final class HitActionHandler {
             if (cfg.targetCondition().isPresent() && !cfg.targetCondition().get().test(targetCtx)) continue;
             if (cfg.damageCondition().isPresent() && !cfg.damageCondition().get().test(damageCtx)) continue;
 
-            double prevDamage = ExprDamageContext.set(amount);
+            ExprDamageContext.Previous previous = ExprDamageContext.push(amount, original);
+            boolean attributed = PowerCause.push(target, powerId);
             try {
                 if (attacker != null) {
                     if (biCtx == null) biCtx = new BiEntityCtx(attacker, target, level);
@@ -135,7 +139,8 @@ public final class HitActionHandler {
                     run(cfg.entityAction(), targetCtx);
                 }
             } finally {
-                ExprDamageContext.restore(prevDamage);
+                if (attributed) PowerCause.pop();
+                previous.restore();
             }
             impl.setAuxInt(powerId, expiry(now, dev.overgrown.apoli.power.PowerResources.cooldownTicks(cfg.cooldown(), impl)));
         }

@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.action.BlockAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.BlockCondition;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
@@ -227,10 +228,12 @@ public final class GameEventListenerPower extends PowerType<GameEventListenerPow
 
             setCooldown(level);
             Entity actionSource = context.sourceEntity();
-            if (actionSource instanceof LivingEntity actor && entity instanceof LivingEntity target) {
-                cfg.bientityAction().ifPresent(a -> a.run(new BiEntityCtx(actor, target, level)));
-            }
-            cfg.blockAction().ifPresent(a -> a.run(new BlockCtx(BlockPos.containing(pos), level.getBlockState(BlockPos.containing(pos)), level, actionSource)));
+            PowerCause.run(entity, powerId, () -> {
+                if (actionSource instanceof LivingEntity actor && entity instanceof LivingEntity target) {
+                    cfg.bientityAction().ifPresent(a -> a.run(new BiEntityCtx(actor, target, level)));
+                }
+                cfg.blockAction().ifPresent(a -> a.run(new BlockCtx(BlockPos.containing(pos), level.getBlockState(BlockPos.containing(pos)), level, actionSource)));
+            });
             return true;
         }
 

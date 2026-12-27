@@ -4,7 +4,6 @@ import dev.overgrown.apoli.enchantment.effects.EnchantmentEntityEffect;
 import dev.overgrown.apoli.enchantment.effects.EnchantmentLocationBasedEffect;
 import dev.overgrown.apoli.enchantment.effects.EnchantmentValueEffect;
 import dev.overgrown.apoli.enchantment.loot.ModernLootConditions;
-import dev.overgrown.apoli.enchantment.loot.UnobstructedPredicate;
 import dev.overgrown.apoli.enchantment.providers.EnchantmentProvider;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -27,13 +26,13 @@ public final class ApoliEnchantments {
     private ApoliEnchantments() {}
 
     public static void init() {
+        EnchantmentAliases.init();
         LevelBasedValue.bootstrap();
         EnchantmentValueEffect.bootstrap();
         EnchantmentEntityEffect.bootstrap();
         EnchantmentLocationBasedEffect.bootstrap();
         EnchantmentProvider.bootstrap();
         ModernLootConditions.register();
-        UnobstructedPredicate.register();
     }
 
     @Nullable

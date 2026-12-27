@@ -21,6 +21,7 @@ public final class ItemActions {
             dev.overgrown.apoli.compat.exposure.PicturePowers.registerItemActions();
         }
         ActionTypes.ITEM.register(Apoli.id("store_data"), new StoreDataItemAction());
+        ActionTypes.ITEM.register(Apoli.id("enchant"), new EnchantItemAction());
         ActionTypes.ITEM.register(Apoli.id("remove_enchantment"), new RemoveEnchantmentItemAction());
 
         ActionTypes.ITEM.register(Apoli.id("cooldown"), new CooldownItemAction());

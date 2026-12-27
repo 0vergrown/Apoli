@@ -1,7 +1,5 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -37,6 +35,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Consumer;
@@ -45,9 +44,6 @@ import java.util.function.Consumer;
 public abstract class AbstractArrowEnchantmentMixin extends Projectile implements ArrowWeaponAccess {
     @Unique
     private static final String APOLI$WEAPON = "apoli:weapon";
-
-    @Shadow
-    private int knockback;
 
     @Unique
     @Nullable
@@ -91,23 +87,30 @@ public abstract class AbstractArrowEnchantmentMixin extends Projectile implement
         return EnchantmentEngine.modifyDamage(serverLevel, weapon, hit.getEntity(), source, (float) damage);
     }
 
-    @Definition(id = "knockback", field = "Lnet/minecraft/world/entity/projectile/AbstractArrow;knockback:I")
-    @Expression("this.knockback > 0")
-    @ModifyExpressionValue(method = "onHitEntity", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private boolean apoli$hasKnockback(boolean original, @Local LivingEntity target, @Local DamageSource source,
-                                       @Share("apoli$knockback") LocalFloatRef extra) {
+    @ModifyExpressionValue(method = "onHitEntity", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, ordinal = 0,
+        target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;knockback:I"))
+    private int apoli$enchantedKnockback(int java, @Local LivingEntity target, @Local DamageSource source,
+                                         @Share("apoli$knockback") LocalFloatRef knockback) {
+        float value = java;
         ItemStack weapon = this.apoli$weapon;
-        if (weapon == null || !EnchantmentEngine.active() || !(this.level() instanceof ServerLevel serverLevel)) return original;
-        float value = EnchantmentEngine.modifyKnockback(serverLevel, weapon, target, source, 0.0F);
-        extra.set(value);
-        return this.knockback + value > 0.0F;
+        if (weapon != null && EnchantmentEngine.active() && this.level() instanceof ServerLevel serverLevel) {
+            value += EnchantmentEngine.modifyKnockback(serverLevel, weapon, target, source, 0.0F);
+        }
+        knockback.set(value);
+        return Mth.ceil(value);
     }
 
-    @Definition(id = "knockback", field = "Lnet/minecraft/world/entity/projectile/AbstractArrow;knockback:I")
-    @Expression("(double) this.knockback")
-    @ModifyExpressionValue(method = "onHitEntity", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private double apoli$knockbackStrength(double original, @Share("apoli$knockback") LocalFloatRef extra) {
-        return original + extra.get();
+    @ModifyExpressionValue(method = "onHitEntity", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, ordinal = 1,
+        target = "Lnet/minecraft/world/entity/projectile/AbstractArrow;knockback:I"))
+    private int apoli$wholeKnockback(int java, @Share("apoli$knockback") LocalFloatRef knockback) {
+        return Mth.ceil(knockback.get());
+    }
+
+    @ModifyArg(method = "onHitEntity", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;"))
+    private double apoli$knockbackStrength(double strength, @Share("apoli$knockback") LocalFloatRef knockback) {
+        float value = knockback.get();
+        return strength * (value / Mth.ceil(value));
     }
 
     @Inject(method = "onHitEntity", at = @At(value = "INVOKE",

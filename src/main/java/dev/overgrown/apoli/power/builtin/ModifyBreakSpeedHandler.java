@@ -52,19 +52,20 @@ public final class ModifyBreakSpeedHandler {
 
     public static float modifySpeed(float speed, Player player, BlockGetter level,
                                     BlockPos pos, BlockState state) {
+        float scaled = dev.overgrown.apoli.scale.ScaleEffects.miningSpeed(player, speed);
         PowerContainer container = PowerContainer.of(player);
-        if (container == null || container.isEmpty()) return speed;
+        if (container == null || container.isEmpty()) return scaled;
         boolean own = !container.powersOfType(ApoliIds.MODIFY_BREAK_SPEED).isEmpty();
         boolean transferred = AttributeModifyTransferPower.BREAK_SPEED.appliesTo(container);
-        if (!own && !transferred) return speed;
+        if (!own && !transferred) return scaled;
         double previousCount = ExprContext.get(SLOT_COUNT);
         try {
             List<AttributeModifier> mods = own ? collect(player, level, pos, state, false) : List.of();
             if (transferred) {
                 mods = AttributeModifierHelper.ensureSorted(AttributeModifyTransferPower.BREAK_SPEED.merge(player, container, mods));
             }
-            if (mods.isEmpty()) return speed;
-            return AttributeModifierHelper.apply(speed, mods, player);
+            if (mods.isEmpty()) return scaled;
+            return AttributeModifierHelper.apply(scaled, mods, player);
         } finally {
             ExprContext.pop(SLOT_COUNT, previousCount);
         }

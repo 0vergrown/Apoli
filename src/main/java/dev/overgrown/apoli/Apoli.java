@@ -5,6 +5,7 @@ import dev.overgrown.apoli.action.DelayedActionQueue;
 import dev.overgrown.apoli.alias.ApoliAliases;
 import dev.overgrown.apoli.command.ApoliPowerCommand;
 import dev.overgrown.apoli.command.ApoliResourceCommand;
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import dev.overgrown.apoli.condition.ConditionTypes;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.effects.CustomEffectNetworking;
@@ -32,6 +33,7 @@ import dev.overgrown.apoli.power.builtin.ActionOnCallbackPower;
 import dev.overgrown.apoli.power.builtin.ActionOnKeyPressPower;
 import dev.overgrown.apoli.power.builtin.ActionOnUseHandler;
 import dev.overgrown.apoli.power.builtin.FireProjectilePower;
+import dev.overgrown.apoli.power.builtin.BackpackPower;
 import dev.overgrown.apoli.power.builtin.InventoryPower;
 import dev.overgrown.apoli.power.builtin.StationPower;
 import dev.overgrown.apoli.power.builtin.TogglePower;
@@ -97,9 +99,10 @@ public final class Apoli implements ModInitializer {
         if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) {
             dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.init();
         }
-        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
+        if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE && !dev.overgrown.apoli.compat.forge.ForgeRuntime.PRESENT) {
             dev.overgrown.apoli.compat.exposure.ExposureCompat.init();
         }
+        Backpacks.bootstrap();
         dev.overgrown.apoli.attribute.ApoliAttributes.register();
         dev.overgrown.apoli.entity.ApoliEntities.register();
         dev.overgrown.apoli.mobai.PlayerPilot.register();
@@ -112,6 +115,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.enchantment.EnchantmentEngine.forEachModifier(stack, slot, modifiers::put));
         java.util.Objects.requireNonNull(PowerContainerAttachment.TYPE);
         java.util.Objects.requireNonNull(dev.overgrown.apoli.skill.SkillDataAttachment.TYPE);
+        dev.overgrown.apoli.entity.sleep.BedlessSleepEvents.register();
 
         powerLoader = new ApoliReloadListener();
         keybindLoader = new ApoliKeybindLoader();
@@ -129,6 +133,11 @@ public final class Apoli implements ModInitializer {
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
             new IdentifiedReloader(id("context_numbers_reloader"), new dev.overgrown.apoli.brewing.ContextNumberLoader()));
         dev.overgrown.apoli.gamerule.DataGameRules.init();
+        dev.overgrown.apoli.command.MessageCommands.init();
+        ServerLifecycleEvents.SERVER_STARTED.register(dev.overgrown.apoli.command.MessageCommands::install);
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
+            if (success) dev.overgrown.apoli.command.MessageCommands.install(server);
+        });
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             dev.overgrown.apoli.enchantment.EnchantmentHooks.attach(server);
@@ -182,6 +191,8 @@ public final class Apoli implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             dev.overgrown.apoli.enchantment.EnchantmentHooks.attach(null);
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.clearServer();
+            dev.overgrown.apoli.command.MessageCommands.clear();
             PoweredEntities.clear();
             dev.overgrown.apoli.power.builtin.EntitySetPower.reset();
             dev.overgrown.apoli.entity.OfflinePlayers.clear();
@@ -192,6 +203,8 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.block.BlockGlows.clear();
             dev.overgrown.apoli.block.RedstonePulses.clear();
             dev.overgrown.apoli.station.StationStorage.clear();
+            dev.overgrown.apoli.attribution.DamageTrace.clear();
+            if (Backpacks.PRESENT) Backpacks.onServerStopped();
             dev.overgrown.apoli.entity.PlayerModelTypes.clear();
             dev.overgrown.apoli.tick.TickRates.clear();
             dev.overgrown.apoli.enchantment.EnchantmentRuntime.clear();
@@ -497,8 +510,10 @@ public final class Apoli implements ModInitializer {
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             dev.overgrown.apoli.global.GlobalPowers.applyTo(entity);
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.onLoad(entity);
             if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
                 dev.overgrown.apoli.item.ItemPowerHandler.onLoad(living);
+                CustomEffectRegistry.dropRetiredGrants(living);
             }
             PowerContainer c = PowerContainer.of(entity);
             if (c != null && !c.isEmpty()) {
@@ -603,6 +618,11 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.power.builtin.EntitySetPower.syncTracking(trackedEntity, player, true));
         EntityTrackingEvents.STOP_TRACKING.register((trackedEntity, player) ->
             dev.overgrown.apoli.power.builtin.EntitySetPower.syncTracking(trackedEntity, player, false));
+        EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) ->
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.syncTracking(trackedEntity, player, true));
+        EntityTrackingEvents.STOP_TRACKING.register((trackedEntity, player) ->
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.syncTracking(trackedEntity, player, false));
+        if (Backpacks.PRESENT) EntityTrackingEvents.START_TRACKING.register(Backpacks::onStartTracking);
 
         dev.overgrown.apoli.entity.disguise.DisguiseManager.setBroadcaster((entity, data) ->
             ApoliNetwork.broadcastDisguise(entity, new dev.overgrown.apoli.network.payload.DisguiseUpdateS2C(entity.getId(), data)));
@@ -631,6 +651,8 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.entity.PlayerModelTypes.remove(handler.player.getUUID());
             dev.overgrown.apoli.power.builtin.InventoryPower.onPlayerLeave(handler.player.getUUID());
             dev.overgrown.apoli.station.StationStorage.onPlayerLeave(handler.player);
+            if (Backpacks.PRESENT) Backpacks.onPlayerLeave(handler.player);
+            dev.overgrown.apoli.command.MessageCommands.forget(handler.player.getUUID());
             dev.overgrown.apoli.power.ResolvedPowers.forget(handler.player.getUUID());
             CustomEffectRegistry.waiting.remove(handler.player.getUUID());
             CustomEffectNetworking.forget(handler.player.getUUID());
@@ -647,6 +669,8 @@ public final class Apoli implements ModInitializer {
         dev.overgrown.apoli.keybind.HeldKeys.tickForced(server);
         dev.overgrown.apoli.rope.RopeManager.tick(server);
         dev.overgrown.apoli.entity.GrabManager.tick(server);
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.tick();
+        dev.overgrown.apoli.command.MessageCommands.tick(server);
         dev.overgrown.apoli.entity.possession.PossessionManager.tick(server);
         dev.overgrown.apoli.entity.ProjectileTickManager.tick(server);
         dev.overgrown.apoli.tick.TickRates.serverTick(server);
@@ -676,6 +700,7 @@ public final class Apoli implements ModInitializer {
             if (impl.isEmpty()) PoweredEntities.unregister(entity);
         });
         dev.overgrown.apoli.power.PowerTypeUsage.endSweep();
+        if (Backpacks.PRESENT) Backpacks.tick(server);
         dev.overgrown.apoli.mobai.PlayerAi.endTick();
         dev.overgrown.apoli.power.builtin.ModifyEnchantmentLevelHandler.endScan();
         CustomEffectRegistry.tick(server);
@@ -789,6 +814,8 @@ public final class Apoli implements ModInitializer {
             && loaded.config() instanceof InventoryPower.Config cfg
             && c instanceof PowerContainerImpl impl) {
             inv.open(payload.power(), cfg, player, impl);
+        } else if (type instanceof BackpackPower) {
+            BackpackPower.open(payload.power(), player);
         } else if (type instanceof StationPower<?>) {
             StationPower.open(payload.power(), player);
         } else if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower && loaded.config() instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config gui

@@ -21,6 +21,7 @@ import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +41,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
@@ -303,6 +305,12 @@ public final class RetextureClient {
         Retexture r = local;
         if (r.blockSwaps == 0 || layer != RenderType.solid()) return layer;
         return r.seeThroughOf(state).any() ? RenderType.cutout() : layer;
+    }
+
+    public static BlockState chunkLayerState(BlockState state) {
+        Retexture r = local;
+        if (r.blockSwaps == 0 || !r.seeThroughOf(state).any()) return state;
+        return ItemBlockRenderTypes.getChunkRenderType(state) == RenderType.cutout() ? Blocks.GLASS.defaultBlockState() : state;
     }
 
     public static BakedModel itemModel(BakedModel model, ItemStack stack, @Nullable Level level, @Nullable LivingEntity carrier) {

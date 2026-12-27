@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.dummy.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.overgrown.apoli.compat.TargetPresentMixinPlugin",
+  "mixins": [
+    "ModEventsMixin",
+    "TargetDummyEntityMixin"
+  ],
+  "client": [
+    "ClientBoundDamageNumberMessageMixin",
+    "DamageNumberParticleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

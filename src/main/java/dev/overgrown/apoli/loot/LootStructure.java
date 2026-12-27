@@ -42,7 +42,7 @@ public final class LootStructure {
     private LootStructure() {}
 
     public static List<LootPool> pools(LootTable table) {
-        return Arrays.asList(table.pools);
+        return Arrays.asList(((LootTableAccessor) table).apoli$pools());
     }
 
     public static List<LootItemFunction> functions(LootTable table) {

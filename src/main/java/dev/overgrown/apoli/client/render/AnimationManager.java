@@ -1,22 +1,17 @@
 package dev.overgrown.apoli.client.render;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.Dynamic;
-import com.mojang.serialization.JsonOps;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.client.model.BedrockAnimation;
 import dev.overgrown.apoli.client.model.BedrockAnimationParser;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,9 +19,14 @@ public final class AnimationManager implements SimpleSynchronousResourceReloadLi
     public static final AnimationManager INSTANCE = new AnimationManager();
 
     private static final String PREFIX = "animations";
+    private static final String[] PREFIXES = {PREFIX + "/", "geckolib/" + PREFIX + "/"};
     private static final String[] SUFFIXES = {".animation.json", ".json"};
     private static final Map<ResourceLocation, Map<String, BedrockAnimation>> FILES = new HashMap<>();
     private static final Map<ResourceLocation, Set<String>> WARNED = new HashMap<>();
+    private static final LazyAssets<Map<String, BedrockAnimation>> SOURCE =
+        new LazyAssets<>("animation file", PREFIXES, SUFFIXES, BedrockAnimationParser::parse);
+
+    private static int epoch;
 
     private AnimationManager() {}
 
@@ -37,28 +37,23 @@ public final class AnimationManager implements SimpleSynchronousResourceReloadLi
 
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
+        forget();
+    }
+
+    static void forget() {
+        epoch++;
+        SOURCE.clear();
         FILES.clear();
         WARNED.clear();
         AnimationPlayer.clearWarnings();
-        int loaded = 0;
-        Map<ResourceLocation, Resource> found = manager.listResources(
-            PREFIX, location -> location.getPath().endsWith(".json"));
-        for (Map.Entry<ResourceLocation, Resource> entry : found.entrySet()) {
-            ResourceLocation file = entry.getKey();
-            ResourceLocation id = strip(file);
-            if (id == null || FILES.containsKey(id)) continue;
-            try (InputStream stream = entry.getValue().open()) {
-                JsonElement raw = JsonParser.parseReader(new InputStreamReader(stream));
-                Map<String, BedrockAnimation> parsed =
-                    BedrockAnimationParser.parse(id, new Dynamic<>(JsonOps.INSTANCE, raw));
-                if (parsed.isEmpty()) continue;
-                FILES.put(id, parsed);
-                loaded += parsed.size();
-            } catch (Exception e) {
-                Apoli.LOGGER.error("[Apoli] Failed to load animation file {}: {}", id, e.getMessage());
-            }
-        }
-        Apoli.LOGGER.info("[Apoli] Loaded {} custom model animation(s) from {} file(s).", loaded, FILES.size());
+    }
+
+    static int epoch() {
+        return epoch;
+    }
+
+    static List<Runnable> prepare(Collection<ResourceLocation> files) {
+        return SOURCE.prepare(files.stream().filter(file -> !FILES.containsKey(file)).map(AnimationManager::name).toList());
     }
 
     @Nullable
@@ -68,17 +63,22 @@ public final class AnimationManager implements SimpleSynchronousResourceReloadLi
         String trimmed = path.substring(PREFIX.length() + 1);
         for (String suffix : SUFFIXES) {
             if (trimmed.endsWith(suffix)) {
-                return new ResourceLocation(file.getNamespace(),
-                    trimmed.substring(0, trimmed.length() - suffix.length()));
+                return file.withPath(trimmed.substring(0, trimmed.length() - suffix.length()));
             }
         }
         return null;
     }
 
+    private static ResourceLocation name(ResourceLocation file) {
+        ResourceLocation stripped = strip(file);
+        return stripped == null ? file : stripped;
+    }
+
     @Nullable
     public static BedrockAnimation get(ResourceLocation file, @Nullable String name) {
         Map<String, BedrockAnimation> animations = FILES.get(file);
-        if (animations == null || animations.isEmpty()) {
+        if (animations == null) animations = load(file);
+        if (animations.isEmpty()) {
             warnMissing(file, name, null);
             return null;
         }
@@ -86,6 +86,13 @@ public final class AnimationManager implements SimpleSynchronousResourceReloadLi
         BedrockAnimation found = animations.get(name);
         if (found == null) warnMissing(file, name, animations);
         return found;
+    }
+
+    private static Map<String, BedrockAnimation> load(ResourceLocation file) {
+        Map<String, BedrockAnimation> animations = SOURCE.take(name(file));
+        if (animations == null) animations = Map.of();
+        FILES.put(file, animations);
+        return animations;
     }
 
     private static void warnMissing(ResourceLocation file, @Nullable String name,

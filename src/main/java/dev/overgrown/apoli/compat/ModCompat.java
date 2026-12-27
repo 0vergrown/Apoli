@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.compat;
 
+import dev.overgrown.apoli.compat.forge.ForgeRuntime;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class ModCompat {
@@ -45,6 +46,13 @@ public final class ModCompat {
     }
 
     public static final boolean HARDCORE_REVIVAL = FabricLoader.getInstance().isModLoaded("hardcorerevival");
+
+    public static final boolean GECKOLIB = FabricLoader.getInstance().isModLoaded("geckolib");
+
+    public static final boolean TARGET_DUMMY = FabricLoader.getInstance().isModLoaded("dummmmmmy");
+
+    public static final boolean SOPHISTICATED_BACKPACKS = !ForgeRuntime.PRESENT
+        && FabricLoader.getInstance().isModLoaded("sophisticatedbackpacks");
 
     public static final boolean BETTER_COMBAT = FabricLoader.getInstance().isModLoaded("bettercombat");
 

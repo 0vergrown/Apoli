@@ -11,6 +11,8 @@ public final class GatedGoal extends Goal {
     private final Goal delegate;
     private final EntityCondition condition;
     private final Mob mob;
+    private long checkedAt = Long.MIN_VALUE;
+    private boolean open;
 
     public GatedGoal(Goal delegate, EntityCondition condition, Mob mob) {
         this.delegate = delegate;
@@ -22,7 +24,16 @@ public final class GatedGoal extends Goal {
         return delegate;
     }
 
-    private boolean allowed() {
+    public boolean open() {
+        long now = mob.level().getGameTime();
+        if (now != checkedAt) {
+            checkedAt = now;
+            open = test();
+        }
+        return open;
+    }
+
+    private boolean test() {
         try {
             return condition.test(EntityCtx.of(Goals.actor(mob), mob.level()));
         } catch (RuntimeException e) {
@@ -30,8 +41,8 @@ public final class GatedGoal extends Goal {
         }
     }
 
-    @Override public boolean canUse() { return allowed() && delegate.canUse(); }
-    @Override public boolean canContinueToUse() { return allowed() && delegate.canContinueToUse(); }
+    @Override public boolean canUse() { return open() && delegate.canUse(); }
+    @Override public boolean canContinueToUse() { return open() && delegate.canContinueToUse(); }
     @Override public boolean isInterruptable() { return delegate.isInterruptable(); }
     @Override public void start() { delegate.start(); }
     @Override public void stop() { delegate.stop(); }

@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.attribute;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.forge.ForgeRegistryWrapper;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -60,6 +62,9 @@ public final class ApoliAttributes {
 
     private static final Map<ResourceLocation, ResourceLocation> ALIASES = new HashMap<>();
 
+    private static @Nullable Attribute blockRange;
+    private static @Nullable Attribute entityRange;
+
     static {
         alias("minecraft", "player.block_interaction_range", BLOCK_INTERACTION_RANGE_ID);
         alias("minecraft", "player.entity_interaction_range", ENTITY_INTERACTION_RANGE_ID);
@@ -91,8 +96,8 @@ public final class ApoliAttributes {
     }
 
     public static void register() {
-        Registry.register(BuiltInRegistries.ATTRIBUTE, BLOCK_INTERACTION_RANGE_ID, BLOCK_INTERACTION_RANGE);
-        Registry.register(BuiltInRegistries.ATTRIBUTE, ENTITY_INTERACTION_RANGE_ID, ENTITY_INTERACTION_RANGE);
+        registerReach(BLOCK_INTERACTION_RANGE_ID, BLOCK_INTERACTION_RANGE, "block_reach");
+        registerReach(ENTITY_INTERACTION_RANGE_ID, ENTITY_INTERACTION_RANGE, "entity_reach");
         Registry.register(BuiltInRegistries.ATTRIBUTE, BURNING_TIME_ID, BURNING_TIME);
         Registry.register(BuiltInRegistries.ATTRIBUTE, EXPLOSION_KNOCKBACK_RESISTANCE_ID, EXPLOSION_KNOCKBACK_RESISTANCE);
         Registry.register(BuiltInRegistries.ATTRIBUTE, MOVEMENT_EFFICIENCY_ID, MOVEMENT_EFFICIENCY);
@@ -102,6 +107,14 @@ public final class ApoliAttributes {
         Registry.register(BuiltInRegistries.ATTRIBUTE, SNEAKING_SPEED_ID, SNEAKING_SPEED);
         Registry.register(BuiltInRegistries.ATTRIBUTE, SUBMERGED_MINING_SPEED_ID, SUBMERGED_MINING_SPEED);
         Registry.register(BuiltInRegistries.ATTRIBUTE, SWEEPING_DAMAGE_RATIO_ID, SWEEPING_DAMAGE_RATIO);
+    }
+
+    private static void registerReach(ResourceLocation id, Attribute attribute, String forgeName) {
+        if (BuiltInRegistries.ATTRIBUTE instanceof ForgeRegistryWrapper wrapper) {
+            wrapper.apoli$alias(id, new ResourceLocation("forge", forgeName));
+        } else {
+            Registry.register(BuiltInRegistries.ATTRIBUTE, id, attribute);
+        }
     }
 
     public static AttributeSupplier.Builder addLiving(AttributeSupplier.Builder builder) {
@@ -127,11 +140,13 @@ public final class ApoliAttributes {
     }
 
     public static double blockInteractionRange(LivingEntity entity) {
-        return valueOf(entity, BLOCK_INTERACTION_RANGE, DEFAULT_BLOCK_INTERACTION_RANGE);
+        if (blockRange == null) blockRange = BuiltInRegistries.ATTRIBUTE.get(BLOCK_INTERACTION_RANGE_ID);
+        return valueOf(entity, blockRange, DEFAULT_BLOCK_INTERACTION_RANGE);
     }
 
     public static double entityInteractionRange(LivingEntity entity) {
-        return valueOf(entity, ENTITY_INTERACTION_RANGE, DEFAULT_ENTITY_INTERACTION_RANGE);
+        if (entityRange == null) entityRange = BuiltInRegistries.ATTRIBUTE.get(ENTITY_INTERACTION_RANGE_ID);
+        return valueOf(entity, entityRange, DEFAULT_ENTITY_INTERACTION_RANGE);
     }
 
     public static double blockInteractionBonus(LivingEntity entity) {
@@ -147,8 +162,8 @@ public final class ApoliAttributes {
         return Mth.square(Math.max(0.0, Math.sqrt(squaredDistance) + bonus));
     }
 
-    private static double valueOf(LivingEntity entity, Attribute attribute, double fallback) {
-        if (entity == null) return fallback;
+    private static double valueOf(LivingEntity entity, @Nullable Attribute attribute, double fallback) {
+        if (entity == null || attribute == null) return fallback;
         AttributeInstance instance = entity.getAttribute(attribute);
         return instance == null ? fallback : instance.getValue();
     }

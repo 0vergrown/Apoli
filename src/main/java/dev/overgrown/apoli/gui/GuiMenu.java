@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -545,9 +546,9 @@ public final class GuiMenu extends AbstractContainerMenu {
             if (!id.isEmpty()) named.putString(GuiTokens.TEXT_PREFIX + id, texts[k]);
         }
         if (named.isEmpty()) {
-            action.run(context());
+            PowerCause.run(owner, powerId, () -> action.run(context()));
         } else {
-            MacroArguments.runWith(named, () -> action.run(context()));
+            MacroArguments.runWith(named, () -> PowerCause.run(owner, powerId, () -> action.run(context())));
         }
     }
 

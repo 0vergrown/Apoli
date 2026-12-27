@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.data.expr;
 
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import dev.overgrown.apoli.condition.builtin.entity.SimpleFlagConditions;
 import dev.overgrown.apoli.data.AttackStrengthContext;
 import dev.overgrown.apoli.data.EnchantmentLevels;
@@ -53,6 +54,7 @@ public final class ExprVars {
     }
 
     public static @Nullable ResolvedVar resolve(String name) {
+        Backpacks.noteVariable(name);
         ResolvedVar known = VARS.get(name);
         if (known != null) return known;
         ResolvedVar prefixed = resolvePrefixed(name);
@@ -442,6 +444,8 @@ public final class ExprVars {
         register("value", (e, c, l, v) -> v);
 
         registerContext("damage");
+        registerContext("original_damage");
+        registerContext("prevented_damage");
         registerContext("distance");
         registerContext("hit_x");
         registerContext("hit_y");
@@ -483,6 +487,7 @@ public final class ExprVars {
         register("xp_progress", (e, c, l, v) -> e instanceof Player p ? p.experienceProgress : 0);
 
         register("power_count", (e, c, l, v) -> c == null ? 0 : c.allPowers().size());
+        register("backpack_fill", (e, c, l, v) -> Backpacks.fill(e));
 
         registerIdFunctions();
         registerBracketFunctions();
@@ -511,7 +516,7 @@ public final class ExprVars {
         register("light", (e, c, l, v) ->
             e != null ? SimpleFlagConditions.syncedSky(e.level()).getMaxLocalRawBrightness(e.blockPosition()) : 0);
         register("block_light", (e, c, l, v) ->
-            e != null ? e.level().getBrightness(LightLayer.BLOCK, e.blockPosition()) : 0);
+            e != null ? e.level().getRawBrightness(e.blockPosition(), 15) : 0);
         register("sky_light", (e, c, l, v) ->
             e != null ? e.level().getBrightness(LightLayer.SKY, e.blockPosition()) : 0);
         register("night_vision", (e, c, l, v) ->

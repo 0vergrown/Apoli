@@ -166,6 +166,22 @@ public final class CustomEffectRegistry {
         }
     }
 
+    public static void dropRetiredGrants(LivingEntity entity) {
+        PowerContainer container = PowerContainer.of(entity);
+        if (container == null || container.isEmpty()) return;
+        for (ResourceLocation source : container.allSources()) {
+            if (CustomMobEffect.isSource(source) && !isActiveSource(source)) container.removeAllFromSource(source);
+        }
+    }
+
+    private static boolean isActiveSource(ResourceLocation source) {
+        List<CustomMobEffect> effects = active;
+        for (int i = 0; i < effects.size(); i++) {
+            if (effects.get(i).source.equals(source)) return true;
+        }
+        return false;
+    }
+
     public static void dropOrphanedGrants(LivingEntity entity) {
         List<CustomMobEffect> effects = active;
         if (effects.isEmpty()) return;
@@ -188,7 +204,9 @@ public final class CustomEffectRegistry {
 
     public static void acknowledge(ServerPlayer player, boolean success) {
         waiting.remove(player.getUUID());
-        if (!success) {
+        if (success) {
+            CustomEffectNetworking.sendActiveEffects(player);
+        } else {
             Apoli.LOGGER.warn("[Apoli] {} could not apply the server's custom effects.", player.getGameProfile().getName());
         }
     }

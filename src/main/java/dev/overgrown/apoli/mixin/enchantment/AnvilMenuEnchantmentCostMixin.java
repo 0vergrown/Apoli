@@ -1,9 +1,8 @@
 package dev.overgrown.apoli.mixin.enchantment;
 
-import com.llamalad7.mixinextras.expression.Expression;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
 import dev.overgrown.apoli.enchantment.EnchantmentData;
@@ -20,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuEnchantmentCostMixin extends ItemCombinerMenu {
@@ -45,24 +46,28 @@ public abstract class AnvilMenuEnchantmentCostMixin extends ItemCombinerMenu {
 
     @WrapOperation(method = "createResult", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/item/enchantment/Enchantment;getRarity()Lnet/minecraft/world/item/enchantment/Enchantment$Rarity;"))
-    private Enchantment.Rarity apoli$anvilCost(Enchantment enchantment, Operation<Enchantment.Rarity> original,
-                                               @Share("apoli$anvilCost") LocalIntRef anvilCost, @Share("apoli$rarityCost") LocalIntRef rarityCost) {
+    private Enchantment.Rarity apoli$anvilCost(Enchantment enchantment, Operation<Enchantment.Rarity> original, @Local(ordinal = 0) int total,
+                                               @Share("apoli$anvilCost") LocalIntRef anvilCost, @Share("apoli$rarityCost") LocalIntRef rarityCost,
+                                               @Share("apoli$costBefore") LocalIntRef costBefore) {
         Enchantment.Rarity rarity = original.call(enchantment);
         EnchantmentData data = EnchantmentData.of(enchantment);
         anvilCost.set(data == null ? -1 : data.definition().anvilCost());
         rarityCost.set(apoli$rarityCost(rarity));
+        costBefore.set(total);
         return rarity;
     }
 
-    @Expression("? + @(? * ?)")
-    @ModifyExpressionValue(method = "createResult", at = @At("MIXINEXTRAS:EXPRESSION"))
-    private int apoli$enchantmentCost(int original, @Share("apoli$anvilCost") LocalIntRef anvilCost, @Share("apoli$rarityCost") LocalIntRef rarityCost) {
+    @ModifyVariable(method = "createResult", ordinal = 0, at = @At(value = "STORE", ordinal = 0), slice = @Slice(from = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/enchantment/Enchantment;getRarity()Lnet/minecraft/world/item/enchantment/Enchantment$Rarity;")))
+    private int apoli$enchantmentCost(int total, @Share("apoli$anvilCost") LocalIntRef anvilCost, @Share("apoli$rarityCost") LocalIntRef rarityCost,
+                                      @Share("apoli$costBefore") LocalIntRef costBefore) {
         int cost = anvilCost.get();
-        if (cost < 0) return original;
+        if (cost < 0) return total;
         anvilCost.set(-1);
         boolean book = this.apoli$bookSacrifice();
         int produced = book ? Math.max(1, rarityCost.get() / 2) : rarityCost.get();
         int desired = book ? Math.max(1, cost / 2) : cost;
-        return produced <= 0 ? original : desired * (original / produced);
+        int before = costBefore.get();
+        return produced <= 0 ? total : before + desired * ((total - before) / produced);
     }
 }

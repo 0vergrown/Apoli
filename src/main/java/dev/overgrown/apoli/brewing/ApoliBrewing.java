@@ -30,7 +30,6 @@ public final class ApoliBrewing {
     }
 
     public static void init() {
-        register();
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> BrewingRecipes.onTagsChanged());
     }
 

@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.action.ItemAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.power.ApoliIds;
@@ -88,7 +89,7 @@ public final class ItemOnItemHandler {
                 if (!power.condition().get().test(entityCtx)) continue;
             }
             applied = true;
-            if (server) execute(player, level, slot, cursor, cfg);
+            if (server) PowerCause.run(player, powerId, () -> execute(player, level, slot, cursor, cfg));
         }
 
         if (applied && !server && player.getAbilities().instabuild

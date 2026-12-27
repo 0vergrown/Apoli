@@ -15,9 +15,6 @@ public abstract class IgnoreFluidMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/material/FluidState;is(Lnet/minecraft/tags/TagKey;)Z"))
     private boolean apoli$ignoreFluidBlock(boolean original, @Local FluidState fluid,
                                            @Local BlockPos.MutableBlockPos pos) {
-        if (!original) return false;
-        Entity self = (Entity) (Object) this;
-        if (!IgnoreFluidPower.mayIgnore(self)) return true;
-        return !IgnoreFluidPower.ignores(self, fluid, pos);
+        return original && IgnoreFluidPower.affects((Entity) (Object) this, fluid, pos);
     }
 }

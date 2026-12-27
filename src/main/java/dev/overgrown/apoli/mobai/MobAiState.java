@@ -20,6 +20,7 @@ public final class MobAiState {
     final Set<Goal> addedGoals = Collections.newSetFromMap(new IdentityHashMap<>(4));
     Boolean brainMob;
     boolean injectedAttackDamage;
+    int replaced;
 
     public interface Holder {
         MobAiState apoli$mobAiState();

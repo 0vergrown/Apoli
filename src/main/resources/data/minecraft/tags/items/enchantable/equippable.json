@@ -6,6 +6,10 @@
     "#minecraft:head_armor",
     "minecraft:elytra",
     "#minecraft:skulls",
-    "minecraft:carved_pumpkin"
+    "minecraft:carved_pumpkin",
+    {
+      "id": "#apoli:enchantable/equippable",
+      "required": false
+    }
   ]
 }

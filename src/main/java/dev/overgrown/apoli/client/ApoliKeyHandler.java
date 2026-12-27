@@ -8,6 +8,7 @@ import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.power.PowerTypeRegistry;
 import dev.overgrown.apoli.data.Key;
 import dev.overgrown.apoli.power.builtin.ActionOnKeyPressPower;
+import dev.overgrown.apoli.power.builtin.BackpackPower;
 import dev.overgrown.apoli.power.builtin.FireProjectilePower;
 import dev.overgrown.apoli.power.builtin.InventoryPower;
 import dev.overgrown.apoli.power.builtin.StationPower;
@@ -51,6 +52,14 @@ public final class ApoliKeyHandler {
                 ClientPlayNetworking.send(PowerActivationC2S.CHANNEL, buf);
             } else if (type instanceof InventoryPower) {
                 if (!(power.config() instanceof InventoryPower.Config cfg)) continue;
+                KeyMapping km = ApoliKeyMappings.resolve(cfg.key().key());
+                if (km == null || !ApoliKeyMappings.consumePress(km, cfg.key().continuous())) continue;
+                FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+                new PowerActivationC2S(powerId).write(buf);
+                ClientPlayNetworking.send(PowerActivationC2S.CHANNEL, buf);
+                ScreenCloseKeys.expect(km);
+            } else if (type instanceof BackpackPower) {
+                if (!(power.config() instanceof BackpackPower.Config cfg)) continue;
                 KeyMapping km = ApoliKeyMappings.resolve(cfg.key().key());
                 if (km == null || !ApoliKeyMappings.consumePress(km, cfg.key().continuous())) continue;
                 FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());

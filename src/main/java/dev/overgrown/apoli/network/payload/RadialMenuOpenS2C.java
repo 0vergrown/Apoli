@@ -37,6 +37,7 @@ public record RadialMenuOpenS2C(int nonce, Optional<ResourceLocation> sprite, Li
     public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(nonce);
         buf.writeOptional(sprite, FriendlyByteBuf::writeResourceLocation);
+        buf.writeBoolean(closeable);
         buf.writeVarInt(entries.size());
         for (Entry e : entries) {
             buf.writeItem(e.item());

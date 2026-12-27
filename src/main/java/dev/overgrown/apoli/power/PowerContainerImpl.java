@@ -620,12 +620,22 @@ public final class PowerContainerImpl implements PowerContainer {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void invokeOnAdded(PowerType type, ResourceLocation powerId, Object cfg, ResourceLocation source) {
-        type.onAdded(powerId, cfg, this, source);
+        boolean attributed = PowerCause.push(owner, powerId);
+        try {
+            type.onAdded(powerId, cfg, this, source);
+        } finally {
+            if (attributed) PowerCause.pop();
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void invokeOnRemoved(PowerType type, ResourceLocation powerId, Object cfg, ResourceLocation source) {
-        type.onRemoved(powerId, cfg, this, source);
+        boolean attributed = PowerCause.push(owner, powerId);
+        try {
+            type.onRemoved(powerId, cfg, this, source);
+        } finally {
+            if (attributed) PowerCause.pop();
+        }
     }
 
     private CompoundTag saveTag() {

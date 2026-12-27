@@ -19,6 +19,7 @@ public final class DamageConditions {
                 .build()
         );
         ConditionTypes.DAMAGE.register(Apoli.id("attacker"), new AttackerDamageCondition());
+        ConditionTypes.DAMAGE.register(Apoli.id("blocked_by_shield"), new BlockedByShieldDamageCondition());
         ConditionTypes.DAMAGE.register(Apoli.id("body_part"), new BodyPartDamageCondition());
         ConditionTypes.DAMAGE.register(Apoli.id("critical"), new CriticalDamageCondition());
         ConditionTypes.DAMAGE.register(Apoli.id("in_tag"), new InTagDamageCondition());

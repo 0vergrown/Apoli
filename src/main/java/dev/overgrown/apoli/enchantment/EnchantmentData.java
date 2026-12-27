@@ -73,6 +73,12 @@ public final class EnchantmentData {
         return enchantment == null ? null : ((EnchantmentDataAccess) enchantment).apoli$data();
     }
 
+    public static boolean acceptsAtTable(Enchantment enchantment, ItemStack stack, boolean accepted) {
+        EnchantmentData data = of(enchantment);
+        if (data == null || accepted != enchantment.category.canEnchant(stack.getItem())) return accepted;
+        return data.definition().isPrimaryItem(stack);
+    }
+
     void bind(Enchantment enchantment) {
         this.enchantment = enchantment;
         this.holder = BuiltInRegistries.ENCHANTMENT.wrapAsHolder(enchantment);

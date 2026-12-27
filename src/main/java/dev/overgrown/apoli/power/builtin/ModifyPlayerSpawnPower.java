@@ -12,7 +12,6 @@ import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.codec.IdCodecs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -90,9 +89,8 @@ public final class ModifyPlayerSpawnPower extends PowerType<ModifyPlayerSpawnPow
     @Override
     public void onRemoved(ResourceLocation powerId, Config cfg, PowerContainer holder, ResourceLocation source) {
         if (!(holder.owner() instanceof ServerPlayer player)) return;
-        if (player.getRespawnPosition() == null || !player.isRespawnForced()) return;
-        if (!ResourceKey.create(Registries.DIMENSION, cfg.dimension()).equals(player.getRespawnDimension())) return;
-        if (ModifyPlayerSpawnHandler.anyOtherActive(holder, powerId)) return;
+        if (!ModifyPlayerSpawnHandler.storedBy(holder, powerId, cfg, player)) return;
+        if (ModifyPlayerSpawnHandler.storedByPower(player)) return;
         player.setRespawnPosition(Level.OVERWORLD, null, 0.0F, false, false);
     }
 }

@@ -1,6 +1,6 @@
 package dev.overgrown.apoli.compat.pointblank.mixin;
 
-import com.vicmatskiv.pointblank.NetworkService;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.vicmatskiv.pointblank.client.GunClientState;
 import com.vicmatskiv.pointblank.network.GunStateRequestPacket;
 import com.vicmatskiv.pointblank.network.MainHeldSimplifiedStateSyncRequest;
@@ -17,9 +17,10 @@ public abstract class MainHeldSimplifiedStateSyncRequestMixin extends GunStateRe
 
     @Shadow private GunClientState.FireState simplifiedState;
 
-    @Inject(method = "handleEnqueued", at = @At("HEAD"))
-    private void apoli$reloadState(NetworkService.MessageContext ctx, CallbackInfo ci) {
-        if (stateId == null || !(ctx.getSender() instanceof ServerPlayer player)) return;
+    @Inject(method = "handleEnqueued", at = @At(value = "INVOKE",
+        target = "Lcom/vicmatskiv/pointblank/util/MiscUtil;getLevel(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/level/Level;"))
+    private void apoli$reloadState(CallbackInfo ci, @Local(ordinal = 0) ServerPlayer player) {
+        if (stateId == null || player == null) return;
         PointBlankReloads.onState(player, stateId, simplifiedState == GunClientState.FireState.RELOAD);
     }
 }

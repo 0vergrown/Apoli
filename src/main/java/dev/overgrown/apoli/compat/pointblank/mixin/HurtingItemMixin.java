@@ -32,7 +32,7 @@ public abstract class HurtingItemMixin {
     }
 
     @ModifyExpressionValue(method = "hurtEntity", at = @At(value = "FIELD",
-        target = "Lcom/vicmatskiv/pointblank/Config;headshotDamageModifier:D", opcode = Opcodes.GETSTATIC))
+        target = "headshotDamageModifier:D", opcode = Opcodes.GETSTATIC, remap = false))
     private double apoli$modifyHeadshot(double multiplier, LivingEntity player, EntityHitResult hit, Entity projectile,
                                         ItemStack gunStack) {
         return GunPowers.modifyHeadshot(player, hit.getEntity(), PointBlankGuns.hurtingGun((Item) (Object) this, gunStack), multiplier);
@@ -59,7 +59,7 @@ public abstract class HurtingItemMixin {
     }
 
     @ModifyExpressionValue(method = "hurtEntity", at = @At(value = "FIELD",
-        target = "Lcom/vicmatskiv/pointblank/item/HurtingItem;maxShootingDistance:D", opcode = Opcodes.GETFIELD))
+        target = "maxShootingDistance:D", opcode = Opcodes.GETFIELD, remap = false))
     private double apoli$modifyRange(double distance, LivingEntity player, EntityHitResult hit, Entity projectile, ItemStack gunStack) {
         double modified = GunPowers.modifyGun(player, PointBlankGuns.hurtingGun((Item) (Object) this, gunStack),
             GunConfigs.ModifyGun::effectiveRange, distance);

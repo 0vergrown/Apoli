@@ -62,6 +62,10 @@ public final class GoalSpecs {
             return false;
         }
 
+        default int replaces() {
+            return 0;
+        }
+
         default Goal create(Mob mob) {
             Goal g = build(mob);
             if (g == null) return null;
@@ -91,6 +95,8 @@ public final class GoalSpecs {
 
         @Override public String type() { return "apoli:wander"; }
 
+        @Override public int replaces() { return ReplaceableAi.ACTIONS; }
+
         @Override
         public Goal build(Mob mob) {
             return mob instanceof PathfinderMob p ? new AiWanderGoal(p, speed, interval, horizontal, vertical) : null;
@@ -104,6 +110,8 @@ public final class GoalSpecs {
         ).apply(i, LookAround::new));
 
         @Override public String type() { return "apoli:look_around"; }
+
+        @Override public int replaces() { return ReplaceableAi.LOOKING; }
 
         @Override
         public Goal build(Mob mob) {
@@ -122,6 +130,8 @@ public final class GoalSpecs {
 
         @Override public String type() { return "apoli:look_at"; }
 
+        @Override public int replaces() { return ReplaceableAi.LOOKING; }
+
         @Override
         public Goal build(Mob mob) {
             return new AiLookAtGoal(mob, range, chance, bientityCondition);
@@ -138,6 +148,8 @@ public final class GoalSpecs {
         ).apply(i, MeleeAttack::new));
 
         @Override public String type() { return "apoli:melee_attack"; }
+
+        @Override public int replaces() { return ReplaceableAi.ACTIONS; }
 
         @Override public boolean melee() { return true; }
 
@@ -163,6 +175,8 @@ public final class GoalSpecs {
 
         @Override public String type() { return "apoli:follow"; }
 
+        @Override public int replaces() { return ReplaceableAi.ACTIONS; }
+
         @Override
         public Goal build(Mob mob) {
             boolean owner = !"nearest".equalsIgnoreCase(target);
@@ -181,6 +195,8 @@ public final class GoalSpecs {
         ).apply(i, Flee::new));
 
         @Override public String type() { return "apoli:flee"; }
+
+        @Override public int replaces() { return ReplaceableAi.ACTIONS; }
 
         @Override
         public Goal build(Mob mob) {
@@ -255,6 +271,8 @@ public final class GoalSpecs {
 
         @Override public String type() { return "apoli:target"; }
 
+        @Override public int replaces() { return ReplaceableAi.TARGETS; }
+
         @Override
         public Goal build(Mob mob) {
             return new AiTargetGoal(mob, range, mustSee, interval, bientityCondition);
@@ -271,6 +289,8 @@ public final class GoalSpecs {
         ).apply(i, Retaliate::new));
 
         @Override public String type() { return "apoli:retaliate"; }
+
+        @Override public int replaces() { return ReplaceableAi.TARGETS; }
 
         @Override
         public Goal build(Mob mob) {
@@ -294,6 +314,8 @@ public final class GoalSpecs {
         ).apply(i, Defend::new));
 
         @Override public String type() { return "apoli:defend"; }
+
+        @Override public int replaces() { return ReplaceableAi.TARGETS; }
 
         @Override
         public Goal build(Mob mob) {
