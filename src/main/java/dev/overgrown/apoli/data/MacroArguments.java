@@ -9,6 +9,8 @@ import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
+import dev.overgrown.apoli.strings.StringResourcePower;
+import dev.overgrown.apoli.strings.Strs;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
@@ -95,6 +97,11 @@ public record MacroArguments(Optional<ResourceLocation> storage, String path, Op
             String key = entry.getKey();
             OptionalDouble value = container == null ? OptionalDouble.empty() : PowerResources.read(container, powerId);
             if (value.isEmpty()) {
+                Object text = holder == null ? null : StringResourcePower.valueOf(holder, powerId);
+                if (text != null) {
+                    out.putString(key, Strs.plain(text));
+                    continue;
+                }
                 reportUnreadable(holder, container, key, powerId);
                 continue;
             }

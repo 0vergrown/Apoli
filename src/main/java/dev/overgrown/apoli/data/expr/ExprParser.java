@@ -22,6 +22,7 @@ public final class ExprParser {
         final ExprNode y;
         final ExprNode z;
         final boolean random;
+        ResourceLocation id;
 
         private Val(ExprNode s, ExprNode x, ExprNode y, ExprNode z, boolean random) {
             this.s = s;
@@ -155,6 +156,10 @@ public final class ExprParser {
             String symbol = tokText;
             advance();
             Val right = parseShift();
+            if (left.id != null && right.id != null && (op == ExprNodes.Op.EQ || op == ExprNodes.Op.NE)) {
+                left = Val.num(new ExprNodes.IdCompare(op == ExprNodes.Op.EQ, left.id, right.id, left.s, right.s), false);
+                continue;
+            }
             left = Val.num(fold(new ExprNodes.Bin(op, num(left, at, "'" + symbol + "'"), num(right, at, "'" + symbol + "'"))),
                 left.random || right.random);
         }
@@ -553,7 +558,7 @@ public final class ExprParser {
         throw new ExprParseException("unterminated '['", open);
     }
 
-    private static List<String> splitArguments(String inner) {
+    public static List<String> splitArguments(String inner) {
         List<String> args = new ArrayList<>(4);
         int level = 0;
         char quote = 0;
@@ -627,7 +632,9 @@ public final class ExprParser {
         if (rv != null) {
             needsContainer |= rv.needsContainer();
             needsPeer |= rv.needsPeer();
-            return Val.num(new ExprNodes.Var(rv.accessor()), false);
+            Val read = Val.num(new ExprNodes.Var(rv.accessor()), false);
+            if (name.indexOf(':') > 0) read.id = ResourceLocation.tryParse(name);
+            return read;
         }
         Val vector = vectorVariable(name, at);
         if (vector != null) return vector;

@@ -39,13 +39,32 @@ public final class Strs {
     public static double number(Object value) {
         if (value instanceof Double d) return d;
         String text = plain(value).trim();
-        if (text.isEmpty()) return 0;
+        Double parsed = text.isEmpty() ? null : numeric(text);
+        return parsed == null ? 0 : parsed;
+    }
+
+    private static Double numeric(String text) {
+        char first = text.charAt(0);
+        if (first != '-' && first != '+' && first != '.' && !Character.isDigit(first)) return null;
         try {
             double parsed = Double.parseDouble(text);
-            return Double.isFinite(parsed) ? parsed : 0;
+            return Double.isFinite(parsed) ? parsed : null;
         } catch (NumberFormatException e) {
-            return 0;
+            return null;
         }
+    }
+
+    public static Object alignTo(Object value, Object other) {
+        if (value instanceof Double || !(other instanceof Double)) return value;
+        String text = plain(value).trim();
+        if (text.isEmpty()) return FALSE;
+        Double parsed = numeric(text);
+        return parsed == null ? value : parsed;
+    }
+
+    public static boolean same(Object left, Object right) {
+        if (left instanceof Double a && right instanceof Double b) return a.doubleValue() == b.doubleValue();
+        return plain(left).equals(plain(right));
     }
 
     public static boolean truthy(Object value) {

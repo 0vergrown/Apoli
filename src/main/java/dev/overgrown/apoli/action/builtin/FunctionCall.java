@@ -14,6 +14,7 @@ import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.FunctionPower;
 import dev.overgrown.apoli.power.builtin.FunctionWarnings;
 import dev.overgrown.apoli.strings.StringExpression;
+import dev.overgrown.apoli.strings.StringResourcePower;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -98,6 +99,11 @@ public record FunctionCall(ResourceLocation function, Map<String, Dynamic<?>> ar
         Map<String, Dynamic<?>> filled = new HashMap<>(arguments);
         for (Map.Entry<String, Expression> expression : expressions.entrySet()) {
             String name = expression.getKey();
+            String text = StringResourcePower.textOf(entity, arguments.get(name).asString().result().orElse(""));
+            if (text != null) {
+                filled.put(name, arguments.get(name).createString(text));
+                continue;
+            }
             double value = entity == null ? expression.getValue().eval(level) : expression.getValue().eval(entity);
             filled.put(name, number(arguments.get(name), value));
         }
