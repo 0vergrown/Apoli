@@ -41,6 +41,12 @@ public final class ModCompat {
 
     public static final boolean HARDCORE_REVIVAL = ModList.get().isLoaded("hardcorerevival");
 
+    public static final boolean GECKOLIB = ModList.get().isLoaded("geckolib");
+
+    public static final boolean TARGET_DUMMY = ModList.get().isLoaded("dummmmmmy");
+
+    public static final boolean SOPHISTICATED_BACKPACKS = ModList.get().isLoaded("sophisticatedbackpacks");
+
     public static final boolean BETTER_COMBAT = ModList.get().isLoaded("bettercombat");
 
     public static final boolean WALKERS = ModList.get().isLoaded("walkers");

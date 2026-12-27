@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
@@ -74,7 +75,7 @@ public final class ActionOnCallbackPower extends PowerType<ActionOnCallbackPower
             if (container.isSuppressed(powerId)) continue;
             if (!canonical.equals(PowerTypeRegistry.resolveId(power.typeId()))) continue;
             if (!(power.config() instanceof Config cfg)) continue;
-            selector.apply(cfg).ifPresent(a -> a.run(ctx));
+            selector.apply(cfg).ifPresent(a -> PowerCause.run(entity, powerId, () -> a.run(ctx)));
         }
     }
 

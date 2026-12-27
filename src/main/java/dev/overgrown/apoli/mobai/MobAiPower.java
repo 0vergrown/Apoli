@@ -19,6 +19,7 @@ import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.power.PowerTypeUsage;
+import dev.overgrown.apoli.mobai.goal.GatedGoal;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -114,13 +115,31 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             state.applied.remove(powerId);
             applied = null;
         }
-        if (applied == null) {
+        boolean fresh = applied == null;
+        if (fresh) {
             applied = Applied.apply(mob, state, powerId, cfg);
             state.applied.put(powerId, applied);
         }
         applied.pendingUndo = false;
+        if (fresh || !applied.gated.isEmpty()) replaceOwnAi(mob, state, fresh);
         if (controlled(mob)) return;
         applied.tick(mob);
+    }
+
+    private static void replaceOwnAi(Mob mob, MobAiState state, boolean changed) {
+        if (!(mob instanceof ReplaceableAi own)) return;
+        int parts = 0;
+        for (Applied applied : state.applied.values()) parts |= applied.replaced();
+        if (!changed && parts == state.replaced) return;
+        state.replaced = parts;
+        own.replaceAi(parts);
+        removeAgain(mob);
+    }
+
+    public static void removeAgain(Mob mob) {
+        MobAiState state = ((MobAiState.Holder) mob).apoli$existingMobAiState();
+        if (state == null) return;
+        for (Applied applied : state.applied.values()) applied.removeVanilla(state);
     }
 
     private static boolean controlled(Mob mob) {
@@ -144,6 +163,7 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
         if (applied == null) return;
         applied.undo(mob, state);
         state.applied.remove(powerId);
+        replaceOwnAi(mob, state, true);
     }
 
     @Override
@@ -167,6 +187,7 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
             if (applied.pendingUndo && state.applied.get(powerId) == applied) {
                 applied.undo(mob, state);
                 state.applied.remove(powerId);
+                replaceOwnAi(mob, state, true);
             }
         });
     }
@@ -227,6 +248,8 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
         final Set<Goal> added = Collections.newSetFromMap(new IdentityHashMap<>());
         final List<Pair<Integer, Goal>> removedGoals = new ArrayList<>();
         final List<Pair<Integer, Goal>> removedTargets = new ArrayList<>();
+        final List<Pair<Integer, GatedGoal>> gated = new ArrayList<>(0);
+        int replaces;
         boolean damageModifier;
         boolean brainStopped;
 
@@ -256,6 +279,7 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
                 if (g != null) {
                     a.goals.addGoal(spec.priority(), g);
                     a.added.add(g);
+                    a.claim(spec, g);
                     state.addedGoals.add(g);
                 }
             }
@@ -264,11 +288,28 @@ public final class MobAiPower extends PowerType<MobAiPower.Config> {
                 if (g != null) {
                     a.targets.addGoal(spec.priority(), g);
                     a.added.add(g);
+                    a.claim(spec, g);
                     state.addedGoals.add(g);
                 }
             }
             a.applyAttributes(mob, state);
             return a;
+        }
+
+        private void claim(GoalSpecs.Spec spec, Goal goal) {
+            int parts = spec.replaces();
+            if (parts == 0) return;
+            if (goal instanceof GatedGoal gate) gated.add(Pair.of(parts, gate));
+            else replaces |= parts;
+        }
+
+        int replaced() {
+            int parts = replaces;
+            for (int i = 0; i < gated.size(); i++) {
+                Pair<Integer, GatedGoal> claim = gated.get(i);
+                if ((parts | claim.getFirst()) != parts && claim.getSecond().open()) parts |= claim.getFirst();
+            }
+            return parts;
         }
 
         private static boolean onlyAea(GoalSelector selector, MobAiState state) {

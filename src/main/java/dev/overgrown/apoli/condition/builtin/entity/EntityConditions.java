@@ -150,7 +150,9 @@ public final class EntityConditions {
             AliasingOptions.builder()
                 .addTypeAlias(Apoli.id("item_in_gui"), java.util.Map.of("inventory_types", "power"))
                 .renameField("gui", "power")
+                .renameField("inventory_type", "inventory_types")
                 .build());
+        ConditionTypes.ENTITY.register(Apoli.id("wearing_backpack"), new WearingBackpackCondition());
         ConditionTypes.ENTITY.register(Apoli.id("slider"), new SliderCondition());
         ConditionTypes.ENTITY.register(Apoli.id("text_box"), new TextBoxCondition());
         ConditionTypes.ENTITY.register(Apoli.id("gui_open"), new GuiOpenCondition());

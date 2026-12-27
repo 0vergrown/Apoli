@@ -28,7 +28,7 @@ public final class EmissivePower extends PowerType<EmissivePower.Config> {
         ).apply(i, Config::new));
     }
 
-    public static int luminanceOf(@Nullable Entity entity) {
+    public static int castLuminanceOf(@Nullable Entity entity) {
         return scan(entity, false);
     }
 
@@ -36,29 +36,7 @@ public final class EmissivePower extends PowerType<EmissivePower.Config> {
         return scan(entity, true);
     }
 
-    public static boolean isWaterSensitive(@Nullable Entity entity) {
-        if (entity == null) return false;
-        PowerContainer container = PowerContainer.of(entity);
-        if (container == null || container.isEmpty()) return false;
-        List<ResourceLocation> powers = container.powersOfType(ApoliIds.EMISSIVE);
-        if (powers.isEmpty()) return false;
-        EntityCtx ctx = null;
-        for (int i = 0; i < powers.size(); i++) {
-            ResourceLocation powerId = powers.get(i);
-            if (container.isSuppressed(powerId)) continue;
-            Power power = ApoliPowers.get(powerId);
-            if (power == null || !(power.config() instanceof Config cfg)) continue;
-            if (!cfg.waterSensitive) continue;
-            if (power.condition().isPresent()) {
-                if (ctx == null) ctx = EntityCtx.of(entity, entity.level());
-                if (!power.condition().get().test(ctx)) continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static int scan(@Nullable Entity entity, boolean selfLitOnly) {
+    private static int scan(@Nullable Entity entity, boolean ownModel) {
         if (entity == null) return 0;
         PowerContainer container = PowerContainer.of(entity);
         if (container == null || container.isEmpty()) return 0;
@@ -72,7 +50,7 @@ public final class EmissivePower extends PowerType<EmissivePower.Config> {
             Power power = ApoliPowers.get(powerId);
             if (power == null || !(power.config() instanceof Config cfg)) continue;
             if (cfg.luminance <= best) continue;
-            if (selfLitOnly && !cfg.selfLit) continue;
+            if (ownModel ? !cfg.selfLit : cfg.waterSensitive && entity.isUnderWater()) continue;
             if (power.condition().isPresent()) {
                 if (ctx == null) ctx = EntityCtx.of(entity, entity.level());
                 if (!power.condition().get().test(ctx)) continue;

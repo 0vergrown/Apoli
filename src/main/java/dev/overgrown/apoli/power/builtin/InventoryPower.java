@@ -3,6 +3,7 @@ package dev.overgrown.apoli.power.builtin;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.overgrown.apoli.compat.backpack.OwnBackpacks;
 import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.ContainerType;
@@ -136,7 +137,13 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
         for (ResourceLocation powerId : impl.allPowers()) {
             if (impl.isSuppressed(powerId)) continue;
             Power loaded = ApoliPowers.get(powerId);
-            if (loaded == null || !(loaded.config() instanceof Config cfg) || !cfg.dropOnDeath()) continue;
+            if (loaded == null) continue;
+            if (loaded.config() instanceof BackpackPower.Config backpack && backpack.dropOnDeath()) {
+                if (drops == null) drops = new ArrayList<>(4);
+                OwnBackpacks.deathDrops(dead, powerId, backpack, take, drops);
+                continue;
+            }
+            if (!(loaded.config() instanceof Config cfg) || !cfg.dropOnDeath()) continue;
             if (drops == null) drops = new ArrayList<>(4);
             collectDeathDrops(powerId, cfg, dead, impl, level, take, drops);
         }
@@ -172,7 +179,9 @@ public final class InventoryPower extends PowerType<InventoryPower.Config> {
             || !(PowerContainer.of(holder) instanceof PowerContainerImpl impl)
             || !impl.allPowers().contains(powerId)) return stack;
         Power loaded = ApoliPowers.get(powerId);
-        if (loaded == null || !(loaded.config() instanceof Config cfg)) return stack;
+        if (loaded == null) return stack;
+        if (loaded.config() instanceof BackpackPower.Config) return OwnBackpacks.restore(holder, powerId, slot, stack);
+        if (!(loaded.config() instanceof Config cfg)) return stack;
         SimpleContainer live = liveContainer(holder.getUUID(), powerId);
         SimpleContainer inv = live != null ? live : load(impl.getAuxNbt(powerId), cfg.containerType().slots(), level.registryAccess());
         if (slot < 0 || slot >= inv.getContainerSize() || !inv.getItem(slot).isEmpty()) return stack;

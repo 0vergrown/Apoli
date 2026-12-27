@@ -13,7 +13,8 @@ public enum TextBar implements StringRepresentable {
     LEFT("left"),
     RIGHT("right"),
     BOTTOM_LEFT("bottom_left"),
-    BOTTOM_RIGHT("bottom_right");
+    BOTTOM_RIGHT("bottom_right"),
+    CENTER("center");
 
     public static final Codec<TextBar> CODEC = StringRepresentable.fromEnum(TextBar::values);
     public static final TextBar[] VALUES = values();

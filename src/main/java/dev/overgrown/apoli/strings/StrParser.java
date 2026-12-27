@@ -131,6 +131,7 @@ public final class StrParser {
             Tok tok = toks.get(i);
             if (tok.kind() == K.LP || tok.kind() == K.LB) depth++;
             else if (tok.kind() == K.RP || tok.kind() == K.RB) depth--;
+            else if (depth == 0 && isShift(i, b)) i++;
             else if (depth == 0 && tok.kind() == K.OP && isCompare(i, b)) {
                 StringBuilder op = new StringBuilder(tok.text());
                 int end = i + 1;
@@ -143,6 +144,14 @@ public final class StrParser {
             }
         }
         return null;
+    }
+
+    private boolean isShift(int i, int b) {
+        if (i + 1 >= b) return false;
+        Tok tok = toks.get(i);
+        Tok next = toks.get(i + 1);
+        return (tok.text().equals("<") || tok.text().equals(">")) && tok.kind() == K.OP && next.kind() == K.OP
+            && next.text().equals(tok.text()) && next.start() == tok.end();
     }
 
     private boolean isCompare(int i, int b) {
@@ -202,7 +211,7 @@ public final class StrParser {
         if (first.kind() == K.WORD && b - a >= 3 && toks.get(a + 1).kind() == K.LP && matching(a + 1) == b - 1) {
             StrFunctions.Def def = StrFunctions.get(first.text());
             if (def != null) {
-                List<StrNode> args = arguments(a + 2, b - 1);
+                List<StrNode> args = def.takesName() ? name(def, a + 2, b - 1) : arguments(a + 2, b - 1);
                 if (args.size() < def.minArgs() || args.size() > def.maxArgs()) {
                     throw new ParseException(def.name() + "(...) takes " + arity(def) + " argument(s), got " + args.size());
                 }
@@ -211,6 +220,13 @@ public final class StrParser {
             }
         }
         return number(a, b);
+    }
+
+    private List<StrNode> name(StrFunctions.Def def, int a, int b) throws ParseException {
+        if (b - a != 1 || toks.get(a).kind() != K.WORD && toks.get(a).kind() != K.STR) {
+            throw new ParseException(def.name() + "(...) takes one name");
+        }
+        return List.of(new StrNodes.Const(toks.get(a).text()));
     }
 
     private static String arity(StrFunctions.Def def) {

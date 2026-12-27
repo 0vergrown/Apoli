@@ -1,6 +1,8 @@
 package dev.overgrown.apoli.client.config;
 
 import dev.overgrown.apoli.client.ApoliClientConfig;
+import dev.overgrown.apoli.client.light.EntityLights;
+import dev.overgrown.apoli.compat.ModCompat;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.minecraft.client.gui.GuiGraphics;
@@ -48,7 +50,18 @@ public class ApoliConfigScreen extends Screen {
             this.hudOffsetX == null ? config.hudOffsetX() : this.hudOffsetX, value -> this.hudOffsetX = value));
         this.addRenderableWidget(new OffsetSlider(x + half + 8, y, half, "apoli.config.hud_offset_y",
             this.hudOffsetY == null ? config.hudOffsetY() : this.hudOffsetY, value -> this.hudOffsetY = value));
-        y += ROW_HEIGHT + 8;
+        y += ROW_HEIGHT;
+
+        if (!EntityLights.handedOver()) {
+            this.addRenderableWidget(toggle("entity_light", config.entityLight(), x, y, config::setEntityLight));
+            y += ROW_HEIGHT;
+        }
+        if (ModCompat.TARGET_DUMMY) {
+            this.addRenderableWidget(toggle("damage_number_powers", config.damageNumberPowers(), x, y,
+                config::setDamageNumberPowers));
+            y += ROW_HEIGHT;
+        }
+        y += 8;
 
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
             .bounds(this.width / 2 - 100, y, 200, 20)

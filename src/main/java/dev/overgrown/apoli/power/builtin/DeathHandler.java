@@ -41,7 +41,7 @@ public final class DeathHandler {
                 && loaded.config() instanceof ActionOnDeathPower.Config cfg) {
                 if (loaded.condition().isPresent()
                     && !loaded.condition().get().test(new EntityCtx(dead, level))) continue;
-                aod.onDeath(cfg, dead, killer, source, level);
+                aod.onDeath(powerId, cfg, dead, killer, source, level);
             } else if (type instanceof PowerStoragePower
                 && loaded.config() instanceof PowerStoragePower.Config cfg
                 && cfg.dropOnDeath()) {

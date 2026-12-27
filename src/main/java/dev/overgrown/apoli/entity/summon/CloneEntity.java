@@ -1,5 +1,7 @@
 package dev.overgrown.apoli.entity.summon;
 
+import dev.overgrown.apoli.mobai.MobAiPower;
+import dev.overgrown.apoli.mobai.ReplaceableAi;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -16,6 +18,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -38,9 +42,10 @@ import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
 
-public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttackMob, Temporary {
+public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttackMob, Temporary, ReplaceableAi {
     private static final double COMBAT_SPEED = 1.35;
     private static final float SHOOTING_RANGE = 32f;
+    private static final int OWN_PRIORITY = 100;
 
     private static final EntityDataAccessor<Optional<UUID>> OWNER =
         SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.OPTIONAL_UUID);
@@ -75,6 +80,17 @@ public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttac
     private MeleeAttackGoal meleeGoal;
     private RangedBowAttackGoal<CloneEntity> bowGoal;
     private RangedCrossbowAttackGoal<CloneEntity> crossbowGoal;
+    private Goal followGoal;
+    private Goal lookGoal;
+    private Goal lookAroundGoal;
+    private Goal defendGoal;
+    private Goal fightGoal;
+    private Goal revengeGoal;
+    private int replacedAi;
+    @Nullable
+    private Item mainWeapon;
+    @Nullable
+    private Item offWeapon;
 
     public CloneEntity(EntityType<? extends CloneEntity> type, Level level) {
         super(type, level);
@@ -108,40 +124,75 @@ public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttac
         this.bowGoal = new RangedBowAttackGoal<>(this, COMBAT_SPEED, 20, SHOOTING_RANGE);
         this.crossbowGoal = new RangedCrossbowAttackGoal<>(this, COMBAT_SPEED, SHOOTING_RANGE);
 
+        this.followGoal = new FollowOwnerGoal(this);
+        this.lookGoal = new LookAtPlayerGoal(this, Player.class, 16f);
+        this.lookAroundGoal = new RandomLookAroundGoal(this);
+        this.defendGoal = new DefendOwnerGoal(this);
+        this.fightGoal = new FightForOwnerGoal(this);
+        this.revengeGoal = new HurtByTargetGoal(this);
+
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new FollowOwnerGoal(this));
-        this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 16f));
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
-
-        this.targetSelector.addGoal(0, new DefendOwnerGoal(this));
-        this.targetSelector.addGoal(1, new FightForOwnerGoal(this));
-        this.targetSelector.addGoal(2, new HurtByTargetGoal(this));
-
-        this.updateWeaponGoals();
+        this.updateOwnGoals();
     }
 
-    public void updateWeaponGoals() {
-        if (this.level() == null || this.level().isClientSide || this.meleeGoal == null) return;
-        this.goalSelector.removeGoal(this.meleeGoal);
-        this.goalSelector.removeGoal(this.bowGoal);
-        this.goalSelector.removeGoal(this.crossbowGoal);
-        if (this.isHolding(Items.BOW)) {
-            this.goalSelector.addGoal(1, this.bowGoal);
-        } else if (this.isHolding(is -> is.getItem() instanceof CrossbowItem)) {
-            this.goalSelector.addGoal(1, this.crossbowGoal);
-        } else {
-            this.goalSelector.addGoal(1, this.meleeGoal);
-        }
+    @Override
+    public void replaceAi(int parts) {
+        this.replacedAi = parts;
+        this.updateOwnGoals();
+    }
+
+    private void updateOwnGoals() {
+        boolean acts = (this.replacedAi & ACTIONS) == 0;
+        boolean looks = (this.replacedAi & LOOKING) == 0;
+        boolean picksTargets = (this.replacedAi & TARGETS) == 0;
+        this.updateWeaponGoals(this.getTarget());
+        place(this.goalSelector, OWN_PRIORITY + 2, this.followGoal, acts);
+        place(this.goalSelector, OWN_PRIORITY + 4, this.lookGoal, looks);
+        place(this.goalSelector, OWN_PRIORITY + 6, this.lookAroundGoal, looks);
+        place(this.targetSelector, OWN_PRIORITY, this.defendGoal, picksTargets);
+        place(this.targetSelector, OWN_PRIORITY + 1, this.fightGoal, picksTargets);
+        place(this.targetSelector, OWN_PRIORITY + 2, this.revengeGoal, picksTargets);
+    }
+
+    private static void place(GoalSelector selector, int priority, Goal goal, boolean active) {
+        if (active) selector.addGoal(priority, goal);
+        else selector.removeGoal(goal);
+    }
+
+    private void updateWeaponGoals(@Nullable LivingEntity target) {
+        boolean acts = (this.replacedAi & ACTIONS) == 0;
+        boolean bow = this.isHolding(Items.BOW);
+        boolean crossbow = !bow && this.isHolding(is -> is.getItem() instanceof CrossbowItem);
+        place(this.goalSelector, OWN_PRIORITY + 1, this.bowGoal, acts && bow);
+        place(this.goalSelector, OWN_PRIORITY + 1, this.crossbowGoal, acts && crossbow);
+        place(this.goalSelector, OWN_PRIORITY + 1, this.meleeGoal, acts && !bow && !crossbow);
+        if (this.getTarget() != null || target == null || !target.isAlive() || this.isSitting()) return;
+        if (this.canAttack(target)) this.setTarget(target);
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        this.setXxa(0.0F);
     }
 
     @Override
     public void tick() {
+        LivingEntity target = this.getTarget();
         super.tick();
         if (this.level().isClientSide) {
             this.moveCloak();
             return;
         }
         if (this.isDeadOrDying()) return;
+        Item main = this.getMainHandItem().getItem();
+        Item off = this.getOffhandItem().getItem();
+        if (main != this.mainWeapon || off != this.offWeapon) {
+            this.mainWeapon = main;
+            this.offWeapon = off;
+            this.updateWeaponGoals(target);
+            MobAiPower.removeAgain(this);
+        }
         LivingEntity owner = this.getOwner();
         boolean expired = this.maxLifeTime > 0 && --this.lifeTicks <= 0;
         if (owner == null || owner.level() != this.level() || expired) {
@@ -228,9 +279,8 @@ public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttac
     public boolean canTargetEntity(@Nullable LivingEntity target) {
         LivingEntity owner = this.getOwner();
         if (owner == null || target == null || !this.canAttack || this.isSitting() || target == owner || target == this) return false;
-        if (!target.canBeSeenAsEnemy()) return false;
         if (target instanceof OwnableEntity ownable && ownable.getOwner() == owner) return false;
-        return true;
+        return this.canAttack(target);
     }
 
     @Override
@@ -392,7 +442,6 @@ public class CloneEntity extends Monster implements OwnableEntity, CrossbowAttac
         if (tag.contains("MaxLifeTime")) this.setMaxLifeTime(tag.getInt("MaxLifeTime"));
         if (tag.contains("LifeTicks")) this.lifeTicks = tag.getInt("LifeTicks");
         if (tag.contains("SummonId")) this.summonId = ResourceLocation.tryParse(tag.getString("SummonId"));
-        this.updateWeaponGoals();
     }
 
     static class FollowOwnerGoal extends Goal {

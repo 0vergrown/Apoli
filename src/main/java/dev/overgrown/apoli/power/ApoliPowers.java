@@ -14,7 +14,7 @@ import java.util.Set;
 
 public final class ApoliPowers {
     private static volatile Map<ResourceLocation, Power> POWERS = Map.of();
-    private static volatile Set<ResourceLocation> SUB_POWERS = Set.of();
+    private static volatile Map<ResourceLocation, ResourceLocation> PARENTS = Map.of();
     private static volatile Set<ResourceLocation> TYPES_IN_USE = Set.of();
     private static volatile Map<String, List<ResourceLocation>> BY_TAG = Map.of();
 
@@ -35,12 +35,16 @@ public final class ApoliPowers {
     }
 
     public static boolean isSubPower(ResourceLocation id) {
-        return SUB_POWERS.contains(id);
+        return PARENTS.containsKey(id);
+    }
+
+    public static @Nullable ResourceLocation parentOf(ResourceLocation id) {
+        return PARENTS.get(id);
     }
 
     public static Set<ResourceLocation> grantableIds() {
         Set<ResourceLocation> out = new HashSet<>(POWERS.keySet());
-        out.removeAll(SUB_POWERS);
+        out.removeAll(PARENTS.keySet());
         return out;
     }
 
@@ -68,19 +72,21 @@ public final class ApoliPowers {
 
     public static void replaceAll(Map<ResourceLocation, Power> loaded) {
         POWERS = Map.copyOf(loaded);
-        Set<ResourceLocation> subs = new HashSet<>();
+        Map<ResourceLocation, ResourceLocation> parents = new HashMap<>();
         Set<ResourceLocation> types = new HashSet<>();
         Map<String, List<ResourceLocation>> byTag = new HashMap<>();
         for (Map.Entry<ResourceLocation, Power> entry : POWERS.entrySet()) {
             Power p = entry.getValue();
-            if (p.config() instanceof MultiplePower.Cfg cfg) subs.addAll(cfg.subPowerIds());
+            if (p.config() instanceof MultiplePower.Cfg cfg) {
+                for (ResourceLocation sub : cfg.subPowerIds()) parents.merge(sub, entry.getKey(), (a, b) -> a.compareTo(b) <= 0 ? a : b);
+            }
             types.add(PowerTypeRegistry.resolveId(p.typeId()));
             for (String tag : p.tags()) {
                 byTag.computeIfAbsent(tag, k -> new ArrayList<>()).add(entry.getKey());
             }
         }
         byTag.replaceAll((tag, ids) -> List.copyOf(ids));
-        SUB_POWERS = Set.copyOf(subs);
+        PARENTS = Map.copyOf(parents);
         TYPES_IN_USE = Set.copyOf(types);
         BY_TAG = Map.copyOf(byTag);
         GENERATION++;

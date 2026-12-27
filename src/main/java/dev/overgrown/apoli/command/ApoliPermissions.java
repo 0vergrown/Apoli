@@ -29,6 +29,7 @@ public final class ApoliPermissions {
 
     private static boolean checkNode(CommandSourceStack source, PermissionNode<Boolean> permission, int fallbackLevel) {
         if (gathered && source.getEntity() instanceof ServerPlayer player) {
+            if (source.hasPermission(fallbackLevel) && !player.hasPermissions(fallbackLevel)) return true;
             try {
                 return PermissionAPI.getPermission(player, permission);
             } catch (IllegalArgumentException ignored) {

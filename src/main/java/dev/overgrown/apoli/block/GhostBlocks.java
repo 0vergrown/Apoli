@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.block;
 
 import dev.overgrown.apoli.action.BlockAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -47,6 +48,7 @@ public final class GhostBlocks {
         final BlockState original;
         @Nullable final CompoundTag originalBlockEntity;
         Optional<BlockAction> endAction = Optional.empty();
+        @Nullable PowerCause.Frame cause;
         long expiresAt = RESTORED;
 
         Ghost(ResourceKey<Level> dimension, BlockPos pos, BlockState original,
@@ -103,6 +105,7 @@ public final class GhostBlocks {
         }
 
         ghost.endAction = endAction;
+        ghost.cause = endAction.isEmpty() ? null : PowerCause.current();
         schedule(ghost, currentTick + Math.max(1, duration));
 
         if (blockAction.isPresent()) {
@@ -245,7 +248,7 @@ public final class GhostBlocks {
         wakeFluids(level, pos);
 
         if (ghost.endAction.isPresent()) {
-            ghost.endAction.get().run(new BlockCtx(pos, ghost.original, level));
+            PowerCause.run(ghost.cause, () -> ghost.endAction.get().run(new BlockCtx(pos, ghost.original, level)));
         }
     }
 

@@ -7,6 +7,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.action.ItemAction;
+import dev.overgrown.apoli.compat.backpack.BackpackView;
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
@@ -29,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 public final class InventoryAction implements ActionType<EntityCtx, InventoryAction.Cfg> {
+    private static final int MOST_STACKS_DROPPED = 64;
 
     public enum Operation implements StringRepresentable {
         MODIFY("modify"), REPLACE("replace"), DROP("drop");
@@ -97,6 +100,13 @@ public final class InventoryAction implements ActionType<EntityCtx, InventoryAct
             InventoryPower.saveContainer(entity, powerId, container);
             return;
         }
+        if (cfg.inventoryType == InventoryType.BACKPACK) {
+            BackpackView backpack = Backpacks.view(entity, cfg.power, true);
+            if (backpack == null) return;
+            apply(cfg, backpack, entity, ctx);
+            backpack.commit();
+            return;
+        }
         if (entity instanceof Player player) {
             int visited = apply(cfg, player.getInventory(), entity, ctx);
             applyToPlayerSlots(cfg, player, ctx, visited);
@@ -128,7 +138,7 @@ public final class InventoryAction implements ActionType<EntityCtx, InventoryAct
 
     private void visit(Cfg cfg, SlotAccess access, ItemStack stack, LivingEntity entity, EntityCtx ctx) {
         switch (cfg.operation) {
-            case MODIFY -> cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(stack, ctx.level(), entity)));
+            case MODIFY -> cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(access.get(), ctx.level(), entity, access::set)));
             case REPLACE -> {
                 if (cfg.stack.isEmpty()) return;
                 ItemStack replacement = cfg.stack.get().stack().copy();
@@ -136,19 +146,27 @@ public final class InventoryAction implements ActionType<EntityCtx, InventoryAct
                     replacement.applyComponents(stack.getComponentsPatch());
                 }
                 access.set(replacement);
-                cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(replacement, ctx.level(), entity)));
+                cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(replacement, ctx.level(), entity, access::set)));
             }
             case DROP -> {
-                int drop = Math.min(cfg.amount.orElse(stack.getCount()), stack.getCount());
-                ItemStack split = stack.split(drop);
-                cfg.itemAction.ifPresent(a -> a.run(new ItemCtx(split, ctx.level(), entity)));
-                dropStack(entity, split, cfg.throwRandomly, cfg.retainOwnership);
+                int drop = Math.min(cfg.amount.orElse(stack.getCount()),
+                    Math.min(stack.getCount(), stack.getMaxStackSize() * MOST_STACKS_DROPPED));
+                ItemCtx dropped = ItemCtx.loose(stack.split(drop), ctx.level(), entity);
+                cfg.itemAction.ifPresent(a -> a.run(dropped));
+                dropStack(entity, dropped.stack(), cfg.throwRandomly, cfg.retainOwnership);
                 access.set(stack);
             }
         }
     }
 
     private static void dropStack(LivingEntity entity, ItemStack stack, boolean throwRandomly, boolean retainOwnership) {
+        while (stack.getCount() > stack.getMaxStackSize()) {
+            throwStack(entity, stack.split(stack.getMaxStackSize()), throwRandomly, retainOwnership);
+        }
+        throwStack(entity, stack, throwRandomly, retainOwnership);
+    }
+
+    private static void throwStack(LivingEntity entity, ItemStack stack, boolean throwRandomly, boolean retainOwnership) {
         if (entity instanceof Player player) {
             player.drop(stack, throwRandomly, retainOwnership);
         } else {

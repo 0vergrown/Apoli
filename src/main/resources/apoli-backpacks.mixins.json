@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.backpack.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.overgrown.apoli.compat.backpack.BackpackMixinPlugin",
+  "mixins": [
+    "AnotherPlayerAccessor",
+    "BackpackItemMixin",
+    "InventoryHandlerMixin",
+    "ServerPlayerMixin",
+    "StorageMenuAccessor",
+    "StorageUpgradeSlotMixin",
+    "UpgradeHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

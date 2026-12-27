@@ -79,6 +79,12 @@ config="${mod_id}-spellengine.mixins.json"
 config="${mod_id}-exposure.mixins.json"
 
 [[mixins]]
+config="${mod_id}-dummy.mixins.json"
+
+[[mixins]]
+config="${mod_id}-backpacks.mixins.json"
+
+[[mixins]]
 config="${mod_id}-pointblank.mixins.json"
 
 [[mixins]]
@@ -105,6 +111,9 @@ config="${mod_id}-tacz.mixins.json"
     versionRange="[0,1.51.0)"
     ordering="NONE"
     side="BOTH"
+
+[modproperties."${mod_id}"."yumi:entrypoints"]
+    "lambdynlights:initializer"="dev.overgrown.apoli.compat.lambdynlights.ApoliDynamicLights"
 
 ["badoptimizations:cache_hooks"]
     lightmap="dev.overgrown.apoli.compat.badoptimizations.BadOptimizationsLightmapHook"

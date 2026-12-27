@@ -138,6 +138,25 @@ public record ExprVector(Expression x, Expression y, Expression z) {
         }
     }
 
+    public void addScaled(@Nullable Entity actor, float weight, float[] out) {
+        if (!usesMemo()) {
+            accumulate(actor, weight, out);
+            return;
+        }
+        ExprMemo memo = ExprMemo.enter();
+        try {
+            accumulate(actor, weight, out);
+        } finally {
+            memo.exit();
+        }
+    }
+
+    private void accumulate(@Nullable Entity actor, float weight, float[] out) {
+        out[0] += (float) x.eval(actor) * weight;
+        out[1] += (float) y.eval(actor) * weight;
+        out[2] += (float) z.eval(actor) * weight;
+    }
+
     public Vec3 resolveVec3(@Nullable Entity actor) {
         if (!usesMemo()) return new Vec3(x.eval(actor), y.eval(actor), z.eval(actor));
         ExprMemo memo = ExprMemo.enter();

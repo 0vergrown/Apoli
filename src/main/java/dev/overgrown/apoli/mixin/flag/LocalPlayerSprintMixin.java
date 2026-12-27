@@ -1,8 +1,11 @@
 package dev.overgrown.apoli.mixin.flag;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import dev.overgrown.apoli.client.BlockedKeys;
 import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.builtin.SprintingPower;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -29,6 +32,11 @@ public abstract class LocalPlayerSprintMixin {
         if (self.getFoodData().getFoodLevel() > 6.0F) return;
         if (self.isCreative() || self.isSpectator()) return;
         cir.setReturnValue(false);
+    }
+
+    @ModifyReturnValue(method = "canStartSprinting", at = @At("RETURN"))
+    private boolean apoli$blockedSprintKey(boolean original) {
+        return original && !BlockedKeys.blocks(Minecraft.getInstance().options.keySprint);
     }
 
     @Inject(method = "aiStep", at = @At("HEAD"))

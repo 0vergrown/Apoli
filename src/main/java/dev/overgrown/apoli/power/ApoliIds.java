@@ -31,6 +31,7 @@ public final class ApoliIds {
     public static final ResourceLocation IGNORE_FLUID = Apoli.id("ignore_fluid");
     public static final ResourceLocation STARTING_EQUIPMENT = Apoli.id("starting_equipment");
     public static final ResourceLocation MODIFY_FALLING = Apoli.id("modify_falling");
+    public static final ResourceLocation MODIFY_DEATH_MESSAGE = Apoli.id("modify_death_message");
     public static final ResourceLocation MODIFY_AIR_SPEED = Apoli.id("modify_air_speed");
     public static final ResourceLocation MODIFY_STATUS_EFFECT_AMPLIFIER = Apoli.id("modify_status_effect_amplifier");
     public static final ResourceLocation MODIFY_STATUS_EFFECT_DURATION = Apoli.id("modify_status_effect_duration");
@@ -45,6 +46,7 @@ public final class ApoliIds {
     public static final ResourceLocation ACTION_ON_HIT = Apoli.id("action_on_hit");
     public static final ResourceLocation ACTION_WHEN_HIT = Apoli.id("action_when_hit");
     public static final ResourceLocation ACTION_ON_KILL = Apoli.id("action_on_kill");
+    public static final ResourceLocation ACTION_ON_TOTEM_POP = Apoli.id("action_on_totem_pop");
     public static final ResourceLocation ACTION_ON_COLLISION = Apoli.id("action_on_collision");
     public static final ResourceLocation REPLACE_SOUND_EMISSION = Apoli.id("replace_sound_emission");
     public static final ResourceLocation REPLACE_SOUND_RECEPTION = Apoli.id("replace_sound_reception");

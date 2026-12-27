@@ -33,14 +33,18 @@ public final class StrFunctions {
         Object apply(StrNode[] args, @Nullable Entity entity, @Nullable Level level);
     }
 
-    public record Def(String name, int minArgs, int maxArgs, boolean numericTwin, StrFn fn) {}
+    public record Def(String name, int minArgs, int maxArgs, boolean numericTwin, boolean takesName, StrFn fn) {}
 
     public static void register(String name, int minArgs, int maxArgs, StrFn fn) {
-        FUNCTIONS.put(name, new Def(name, minArgs, maxArgs, false, fn));
+        FUNCTIONS.put(name, new Def(name, minArgs, maxArgs, false, false, fn));
     }
 
     private static void registerTwin(String name, int minArgs, int maxArgs, StrFn fn) {
-        FUNCTIONS.put(name, new Def(name, minArgs, maxArgs, true, fn));
+        FUNCTIONS.put(name, new Def(name, minArgs, maxArgs, true, false, fn));
+    }
+
+    private static void registerNamed(String name, StrFn fn) {
+        FUNCTIONS.put(name, new Def(name, 1, 1, false, true, fn));
     }
 
     public static @Nullable Def get(String name) {
@@ -75,6 +79,7 @@ public final class StrFunctions {
         register("trim", 1, 1, (a, e, l) -> text(a, 0, e, l).strip());
         register("reverse", 1, 1, (a, e, l) -> new StringBuilder(text(a, 0, e, l)).reverse().toString());
         register("str", 1, 1, (a, e, l) -> text(a, 0, e, l));
+        registerNamed("argument", (a, e, l) -> StringChat.argument(text(a, 0, e, l)));
         register("quote", 1, 1, (a, e, l) -> {
             String s = text(a, 0, e, l);
             StringBuilder out = new StringBuilder(s.length() + 2).append('"');

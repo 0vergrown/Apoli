@@ -26,6 +26,23 @@ public final class PowerLookup {
         return container != null && !container.isEmpty() && !container.powersOfType(canonicalId).isEmpty();
     }
 
+    public static @Nullable ResourceLocation idOf(@Nullable Entity entity, ResourceLocation canonicalId, Object config) {
+        PowerContainer container = entity == null ? null : PowerContainer.of(entity);
+        if (container == null) return null;
+        List<ResourceLocation> powers = container.powersOfType(canonicalId);
+        for (int i = 0; i < powers.size(); i++) {
+            Power power = ApoliPowers.get(powers.get(i));
+            if (power != null && power.config() == config) return powers.get(i);
+        }
+        return null;
+    }
+
+    public static boolean conditionHolds(Entity entity, ResourceLocation powerId) {
+        Power power = ApoliPowers.get(powerId);
+        return power == null || power.condition().isEmpty()
+            || power.condition().get().test(EntityCtx.of(entity, entity.level()));
+    }
+
     public static boolean hasActive(@Nullable Entity entity, ResourceLocation canonicalId) {
         if (entity == null) return false;
         PowerContainer container = PowerContainer.of(entity);

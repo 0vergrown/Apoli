@@ -77,7 +77,7 @@ public record FoodComponent(
         effect.ifPresent(entry -> builder.effect(entry.spec().resolve(eater), entry.chance()));
         effects.ifPresent(list -> list.forEach(entry -> builder.effect(entry.spec().resolve(eater), entry.chance())));
         FoodProperties built = builder.build();
-        return new FoodProperties(hunger, saturation, alwaysEdible, resolvedEatSeconds(),
+        return new FoodProperties(hunger, built.saturation(), alwaysEdible, resolvedEatSeconds(),
             built.usingConvertsTo(), built.effects());
     }
 

@@ -8,11 +8,14 @@ import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Space;
+import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.data.Vector;
 import dev.overgrown.apoli.entity.ApoliEntities;
 import dev.overgrown.apoli.entity.summon.CloneEntity;
 import dev.overgrown.apoli.entity.summon.Summons;
 import dev.overgrown.apoli.codec.IdCodecs;
+import dev.overgrown.apoli.strings.StrFill;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -39,7 +42,8 @@ public final class SummonCloneAction implements ActionType<EntityCtx, SummonClon
         List<ResourceLocation> powers,
         Optional<BiEntityAction> bientityAction,
         Vector offset,
-        Space space
+        Space space,
+        Optional<Component> name
     ) {}
 
     @Override
@@ -58,7 +62,8 @@ public final class SummonCloneAction implements ActionType<EntityCtx, SummonClon
             IdCodecs.ID.listOf().optionalFieldOf("powers", List.of()).forGetter(Cfg::powers),
             dev.overgrown.apoli.codec.LoggedOptionalField.of("bientity_action", BiEntityAction.CODEC).forGetter(Cfg::bientityAction),
             Vector.CODEC.optionalFieldOf("offset", Vector.ZERO).forGetter(Cfg::offset),
-            Space.CODEC.optionalFieldOf("space", Space.WORLD).forGetter(Cfg::space)
+            Space.CODEC.optionalFieldOf("space", Space.WORLD).forGetter(Cfg::space),
+            dev.overgrown.apoli.codec.LoggedOptionalField.of("name", TextComponent.CODEC).forGetter(Cfg::name)
         ).apply(i, Cfg::new));
     }
 
@@ -78,7 +83,7 @@ public final class SummonCloneAction implements ActionType<EntityCtx, SummonClon
         cfg.slimTexture.ifPresent(clone::setSlimTexture);
         clone.setMaxLifeTime(cfg.maxLifeTicks);
         cfg.summonId.ifPresent(clone::setSummonId);
-        clone.setCustomName(owner.getName());
+        clone.setCustomName(cfg.name.isPresent() ? StrFill.component(cfg.name.get(), owner) : owner.getName());
         Vec3 pos = cfg.space.position(owner, cfg.offset);
         clone.moveTo(pos.x, pos.y, pos.z, owner.getYHeadRot(), 0);
         Vec3 spawnedAt = clone.position();
@@ -96,7 +101,6 @@ public final class SummonCloneAction implements ActionType<EntityCtx, SummonClon
         }
 
         level.addFreshEntity(clone);
-        clone.updateWeaponGoals();
         Summons.grantPowers(clone, cfg.powers);
         cfg.bientityAction.ifPresent(action -> action.run(new BiEntityCtx(owner, clone, level)));
         Summons.resendIfMoved(clone, spawnedAt);

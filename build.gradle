@@ -51,6 +51,14 @@ repositories {
         }
     }
     maven {
+        name = "Gegy"
+        url = "https://maven.gegy.dev/releases"
+        content {
+            includeGroup "dev.lambdaurora.lambdynamiclights"
+            includeGroup "dev.yumi.commons"
+        }
+    }
+    maven {
         name = "Saps"
         url = "https://maven.saps.dev/releases"
         content {
@@ -116,7 +124,13 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+def minecraftMappings = Attribute.of('net.minecraft.mappings', String)
+
 dependencies {
+    attributesSchema {
+        attribute(minecraftMappings)
+    }
+
     compileOnly "maven.modrinth:icarus:${project.icarus_version}"
     compileOnly "maven.modrinth:icarus-rewinged:${project.icarus_rewinged_version}"
 
@@ -154,6 +168,17 @@ dependencies {
     compileOnly "maven.modrinth:exposure:${project.exposure_version}"
     compileOnly "maven.modrinth:vics-point-blank:${project.point_blank_version}"
     compileOnly "maven.modrinth:geckolib:${project.geckolib_version}"
+
+    compileOnly "maven.modrinth:jade:${project.jade_version}"
+    compileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.lambdynlights_version}") {
+        attributes {
+            attribute(minecraftMappings, 'mojmap')
+        }
+    }
+    compileOnly "maven.modrinth:mmmmmmmmmmmm:${project.dummy_version}"
+    compileOnly "maven.modrinth:moonlight:${project.moonlight_version}"
+    compileOnly "maven.modrinth:sophisticated-core:${project.sophisticated_core_version}"
+    compileOnly "maven.modrinth:sophisticated-backpacks:${project.sophisticated_backpacks_version}"
     compileOnly "maven.modrinth:timeless-and-classics-zero:${project.tacz_version}"
 
     compileOnly "maven.modrinth:prometheus-api:${project.prometheus_version}"

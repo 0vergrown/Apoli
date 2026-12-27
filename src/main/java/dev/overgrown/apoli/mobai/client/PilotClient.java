@@ -1,6 +1,6 @@
 package dev.overgrown.apoli.mobai.client;
 
-import dev.overgrown.apoli.mixin.keybinding.KeyMappingClickCountAccessor;
+import dev.overgrown.apoli.client.KeyStates;
 import dev.overgrown.apoli.mobai.PilotNetwork;
 import dev.overgrown.apoli.mobai.PlayerAi;
 import dev.overgrown.apoli.mobai.RouteBlocks;
@@ -97,9 +97,7 @@ public final class PilotClient {
         Options o = Minecraft.getInstance().options;
         if (o == null) return;
         for (KeyMapping key : o.keyMappings) {
-            if (!blocks(key)) continue;
-            key.setDown(false);
-            ((KeyMappingClickCountAccessor) key).apoli$setClickCount(0);
+            if (blocks(key)) KeyStates.release(key);
         }
     }
 

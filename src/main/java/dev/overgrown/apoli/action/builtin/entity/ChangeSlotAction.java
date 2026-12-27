@@ -4,6 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
+import dev.overgrown.apoli.compat.backpack.BackpackView;
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.InventoryType;
 import dev.overgrown.apoli.data.ItemSlot;
@@ -70,6 +72,10 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
             runOnPower(cfg, living, cfg.power().get());
             return;
         }
+        if (cfg.inventoryType() == InventoryType.BACKPACK) {
+            if (entity instanceof LivingEntity living) runOnBackpack(cfg, living);
+            return;
+        }
         runOnEntity(cfg, entity);
     }
 
@@ -89,7 +95,27 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
         if (entity instanceof Player player && SlotStacks.isPlayerSlot(slot.index())) {
             return SlotStacks.playerSlot(player, slot.index());
         }
+        if (slot.isBackpack()) return backpackSlot(entity, slot.backpackIndex());
         return entity.getSlot(slot.index());
+    }
+
+    private static SlotAccess backpackSlot(Entity entity, int index) {
+        BackpackView backpack = entity instanceof LivingEntity living
+            ? Backpacks.view(living, Optional.empty(), true) : null;
+        if (backpack == null || index >= backpack.getContainerSize()) return SlotAccess.NULL;
+        return new SlotAccess() {
+            @Override
+            public ItemStack get() {
+                return backpack.getItem(index);
+            }
+
+            @Override
+            public boolean set(ItemStack stack) {
+                if (!backpack.fits(index, stack)) return false;
+                backpack.setItem(index, stack);
+                return true;
+            }
+        };
     }
 
     private static void runOnEntity(Cfg cfg, Entity entity) {
@@ -101,6 +127,7 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
         ItemStack stackB = refB.get().copy();
         switch (cfg.operation()) {
             case SWAP -> {
+                if (tooLarge(stackA, cfg.slotB()) || tooLarge(stackB, cfg.slotA())) return;
                 if (!refA.set(stackB)) return;
                 if (!refB.set(stackA)) {
                     refA.set(stackA);
@@ -108,11 +135,35 @@ public final class ChangeSlotAction implements ActionType<EntityCtx, ChangeSlotA
                 }
             }
             case MOVE -> {
-                if (!refB.set(stackA)) return;
-                refA.set(ItemStack.EMPTY);
+                ItemStack moved = tooLarge(stackA, cfg.slotB()) ? stackA.split(stackA.getMaxStackSize()) : stackA;
+                if (!refB.set(moved)) return;
+                refA.set(moved == stackA ? ItemStack.EMPTY : stackA);
             }
         }
         if (entity instanceof ServerPlayer serverPlayer) serverPlayer.containerMenu.broadcastChanges();
+    }
+
+    private static boolean tooLarge(ItemStack stack, ItemSlot slot) {
+        return !slot.isBackpack() && stack.getCount() > stack.getMaxStackSize();
+    }
+
+    private static void runOnBackpack(Cfg cfg, LivingEntity entity) {
+        BackpackView backpack = Backpacks.view(entity, cfg.power(), true);
+        if (backpack == null) return;
+        int size = backpack.getContainerSize();
+        int slotA = backpackIndex(cfg.slotA());
+        int slotB = backpackIndex(cfg.slotB());
+        if (slotA < 0 || slotA >= size || slotB < 0 || slotB >= size) return;
+
+        ItemStack stackA = backpack.getItem(slotA).copy();
+        ItemStack stackB = cfg.operation() == Operation.SWAP ? backpack.getItem(slotB).copy() : ItemStack.EMPTY;
+        if (!backpack.fits(slotB, stackA) || !backpack.fits(slotA, stackB)) return;
+        backpack.setItem(slotA, stackB);
+        backpack.setItem(slotB, stackA);
+    }
+
+    private static int backpackIndex(ItemSlot slot) {
+        return slot.isBackpack() ? slot.backpackIndex() : slot.toContainerIndex();
     }
 
     private static void runOnPower(Cfg cfg, LivingEntity entity, ResourceLocation powerId) {

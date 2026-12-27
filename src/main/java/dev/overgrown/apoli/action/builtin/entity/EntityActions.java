@@ -54,18 +54,21 @@ public final class EntityActions {
                 .build()
         );
         ActionTypes.ENTITY.register(Apoli.id("trigger_cooldown"), new TriggerCooldownAction());
+        ActionTypes.ENTITY.register(Apoli.id("trigger_animation"), new TriggerAnimationAction());
         ActionTypes.ENTITY.register(Apoli.id("dismount"), new DismountAction());
         ActionTypes.ENTITY.register(
             Apoli.id("teleport"),
             new TeleportAction(),
             AliasingOptions.builder().addTypeAlias(Apoli.id("teleport_to")).build()
         );
+        ActionTypes.ENTITY.register(Apoli.id("modify_rotation"), new ModifyRotationAction());
         ActionTypes.ENTITY.register(Apoli.id("save_location"), new SaveLocationAction());
         ActionTypes.ENTITY.register(Apoli.id("teleport_to_location"), new TeleportToLocationAction());
         ActionTypes.ENTITY.register(Apoli.id("teleport_to_spawn"), new TeleportToSpawnAction());
         ActionTypes.ENTITY.register(Apoli.id("extinguish"), new ExtinguishAction());
         ActionTypes.ENTITY.register(Apoli.id("crafting_table"), new CraftingTableAction());
         ActionTypes.ENTITY.register(Apoli.id("ender_chest"), new EnderChestAction());
+        ActionTypes.ENTITY.register(Apoli.id("open_backpack"), new OpenBackpackAction());
         ActionTypes.ENTITY.register(Apoli.id("open_station"), new OpenStationAction(),
             AliasingOptions.builder().addTypeAlias(Apoli.id("open_gui")).build());
         ActionTypes.ENTITY.register(Apoli.id("close_gui"), new CloseGuiAction());
@@ -79,6 +82,7 @@ public final class EntityActions {
         ActionTypes.ENTITY.register(Apoli.id("set_fall_distance"), new SetFallDistanceAction());
         ActionTypes.ENTITY.register(Apoli.id("emit_game_event"), new EmitGameEventAction());
         ActionTypes.ENTITY.register(Apoli.id("play_sound"), new PlaySoundAction());
+        ActionTypes.ENTITY.register(Apoli.id("stop_sound"), new StopSoundAction());
         ActionTypes.ENTITY.register(Apoli.id("swing_hand"), new SwingHandAction());
         ActionTypes.ENTITY.register(Apoli.id("force_key_pressed"), new ForceKeyPressedAction(),
             AliasingOptions.builder()
@@ -87,6 +91,7 @@ public final class EntityActions {
                 .build());
 
         ActionTypes.ENTITY.register(Apoli.id("freeze"), new FreezeAction());
+        ActionTypes.ENTITY.register(Apoli.id("sleep"), new SleepAction());
         ActionTypes.ENTITY.register(Apoli.id("grant_power"), new GrantPowerAction());
         ActionTypes.ENTITY.register(Apoli.id("grant_all_powers"), new GrantAllPowersAction());
         ActionTypes.ENTITY.register(Apoli.id("revoke_power"), new RevokePowerAction());
@@ -107,6 +112,7 @@ public final class EntityActions {
                 .addTypeAlias(Apoli.id("text_bar"))
                 .addTypeAlias(Apoli.id("show_text"))
                 .build());
+        ActionTypes.ENTITY.register(Apoli.id("show_toast"), new ShowToastAction());
         ActionTypes.ENTITY.register(Apoli.id("modify_death_ticks"), new ModifyDeathTicksAction());
         ActionTypes.ENTITY.register(Apoli.id("toggle"), new ToggleEntityAction());
         ActionTypes.ENTITY.register(Apoli.id("modify_entity_data"), new ModifyEntityDataAction(),
@@ -180,6 +186,7 @@ public final class EntityActions {
                         .build());
 
         ActionTypes.ENTITY.register(Apoli.id("add_skill_points"), new AddSkillPointsAction());
+        ActionTypes.ENTITY.register(Apoli.id("buy_skill"), new BuySkillAction());
         ActionTypes.ENTITY.register(Apoli.id("grant_skill_tree"), new GrantSkillTreeAction());
         ActionTypes.ENTITY.register(Apoli.id("revoke_skill_tree"), new RevokeSkillTreeAction());
 

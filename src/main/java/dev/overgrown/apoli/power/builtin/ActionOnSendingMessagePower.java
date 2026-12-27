@@ -4,7 +4,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
+import dev.overgrown.apoli.codec.LoggedOptionalField;
+import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
+import dev.overgrown.apoli.data.message.CommandSyntax;
 import dev.overgrown.apoli.data.message.MessageFilter;
 import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.PowerLookup;
@@ -27,6 +31,15 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
         int priority
     ) {}
 
+    public record Match(MessageFilter filter, List<Entity> targets) {
+        private void actOnTargets(EntityCtx sender) {
+            if (filter.biEntityAction().isEmpty()) return;
+            for (Entity target : targets) {
+                filter.biEntityAction().get().run(new BiEntityCtx(sender.raw(), target, sender.level()));
+            }
+        }
+    }
+
     public record Result(boolean prevented, @Nullable String message) {
         public static final Result ALLOW = new Result(false, null);
 
@@ -43,12 +56,12 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             IdCodecs.ID.optionalFieldOf("message_type").forGetter(Config::messageType),
-            dev.overgrown.apoli.codec.LoggedOptionalField.of("entity_action", EntityAction.CODEC).forGetter(Config::entityAction),
-            MessageFilter.CODEC.optionalFieldOf("filter").forGetter(c -> Optional.<MessageFilter>empty()),
-            MessageFilter.CODEC.listOf().optionalFieldOf("filters", List.of()).forGetter(Config::filters),
+            LoggedOptionalField.of("entity_action", EntityAction.CODEC).forGetter(Config::entityAction),
+            LoggedOptionalField.strict("filter", MessageFilter.CODEC).forGetter(c -> Optional.<MessageFilter>empty()),
+            LoggedOptionalField.strict("filters", MessageFilter.CODEC.listOf()).forGetter(c -> Optional.of(c.filters())),
             Codec.INT.optionalFieldOf("priority", 0).forGetter(Config::priority)
         ).apply(i, (messageType, entityAction, filter, filters, priority) -> {
-            List<MessageFilter> merged = new ArrayList<>(filters);
+            List<MessageFilter> merged = new ArrayList<>(filters.orElse(List.of()));
             filter.ifPresent(merged::add);
             return new Config(messageType, entityAction, List.copyOf(merged), priority);
         }));
@@ -66,7 +79,15 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
         String working = text;
         boolean prevented = false;
         for (int i = 0; i < configs.size(); i++) {
-            Result result = process(configs.get(i), entity, text, working, typeId);
+            Config config = configs.get(i);
+            Result result;
+            boolean attributed = PowerCause.tracking()
+                && PowerCause.push(entity, PowerLookup.idOf(entity, ApoliIds.ACTION_ON_SENDING_MESSAGE, config));
+            try {
+                result = process(config, entity, text, working, typeId);
+            } finally {
+                if (attributed) PowerCause.pop();
+            }
             if (result.prevented()) prevented = true;
             if (result.message() != null) working = result.message();
         }
@@ -100,21 +121,24 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
                 continue;
             }
             for (MessageFilter filter : config.filters()) {
+                for (CommandSyntax command : filter.commands()) lines.add("  - adds the command /" + command.path());
+                if (filter.isCommand()) continue;
                 boolean hit = filter.matches(text);
                 lines.add("  - " + (hit ? "MATCH" : "no match") + ": \"" + filter.filter()
                     + "\" (" + filter.matchMode().getSerializedName()
                     + (filter.inverted() ? ", inverted" : "") + ")");
             }
-            List<MessageFilter> selected = select(config.filters(), text);
+            List<Match> selected = select(config.filters(), entity, text);
             if (selected == null) {
                 lines.add("  => inert: an inverted filter matched, or no plain filter did");
                 continue;
             }
             matched = true;
             lines.add("  => fires entity_action once (" + selected.size() + " filter(s) applied)");
-            for (MessageFilter filter : selected) {
-                if (filter.hasReplacement()) working = filter.applyReplacement(working);
-                if (filter.prevent()) prevented = true;
+            for (Match match : selected) {
+                for (Entity target : match.targets()) lines.add("  => names " + target.getName().getString());
+                if (match.filter().hasReplacement()) working = match.filter().applyReplacement(working);
+                if (match.filter().prevent()) prevented = true;
             }
         }
         if (prevented) {
@@ -143,22 +167,24 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
             return Result.ALLOW;
         }
 
-        List<MessageFilter> matched = select(config.filters(), text);
-        if (matched == null) {
-            return Result.ALLOW;
-        }
+        List<Match> matched = select(config.filters(), entity, text);
+        return matched == null ? Result.ALLOW : act(config, ctx, matched, working);
+    }
 
-        for (MessageFilter filter : matched) {
-            filter.beforeAction().ifPresent(action -> action.run(ctx));
+    public static Result act(Config config, EntityCtx ctx, List<Match> matched, String working) {
+        for (Match match : matched) {
+            match.filter().beforeAction().ifPresent(action -> action.run(ctx));
         }
         config.entityAction().ifPresent(action -> action.run(ctx));
 
         String current = working;
         boolean prevented = false;
-        for (MessageFilter filter : matched) {
+        for (Match match : matched) {
+            MessageFilter filter = match.filter();
             if (filter.hasReplacement()) {
                 current = filter.applyReplacement(current);
             }
+            match.actOnTargets(ctx);
             filter.afterAction().ifPresent(action -> action.run(ctx));
             if (filter.prevent()) {
                 prevented = true;
@@ -170,21 +196,26 @@ public final class ActionOnSendingMessagePower extends PowerType<ActionOnSending
         return current.equals(working) ? Result.ALLOW : Result.modified(current);
     }
 
-    public static @Nullable List<MessageFilter> select(List<MessageFilter> filters, String text) {
-        List<MessageFilter> matched = null;
+    public static @Nullable List<Match> select(List<MessageFilter> filters, Entity sender, String text) {
+        List<Match> matched = null;
         boolean hasPositive = false;
         for (int i = 0; i < filters.size(); i++) {
             MessageFilter filter = filters.get(i);
+            if (filter.isCommand()) {
+                hasPositive = true;
+                continue;
+            }
             boolean hit = filter.matches(text);
             if (filter.inverted()) {
                 if (hit) return null;
                 continue;
             }
             hasPositive = true;
-            if (hit) {
-                if (matched == null) matched = new ArrayList<>(2);
-                matched.add(filter);
-            }
+            if (!hit) continue;
+            List<Entity> targets = filter.mentioned(sender, text);
+            if (targets.isEmpty() && filter.biEntityCondition().isPresent()) continue;
+            if (matched == null) matched = new ArrayList<>(2);
+            matched.add(new Match(filter, targets));
         }
         if (hasPositive) return matched;
         return List.of();

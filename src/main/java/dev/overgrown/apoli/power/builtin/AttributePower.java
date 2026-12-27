@@ -188,7 +188,7 @@ public final class AttributePower extends PowerType<AttributePower.Cfg> {
 
     private static void reconcileHealth(LivingEntity entity, float prevMax, float prevHealth, boolean updateHealth) {
         float newMax = entity.getMaxHealth();
-        if (newMax <= 0) return;
+        if (newMax <= 0 || prevHealth <= 0) return;
         if (updateHealth && prevMax > 0 && newMax != prevMax) {
             float ratio = prevHealth / prevMax;
             entity.setHealth(Math.max(0.1f, Math.min(newMax, newMax * ratio)));

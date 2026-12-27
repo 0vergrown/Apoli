@@ -60,6 +60,18 @@ public final class ClientPayloadHandlers {
             new dev.overgrown.apoli.mount.MountOffsets.Offset(msg.x(), msg.y(), msg.z(), msg.space(), msg.rotation()));
     }
 
+    public static void onDamagePowers(dev.overgrown.apoli.network.payload.DamagePowersS2C msg) {
+        DamageNumberPowers.receive(msg);
+    }
+
+    public static void onTriggerAnimation(dev.overgrown.apoli.network.payload.TriggerAnimationS2C msg) {
+        dev.overgrown.apoli.client.render.AnimationTriggers.receive(msg);
+    }
+
+    public static void onBackpackState(dev.overgrown.apoli.network.payload.BackpackStateS2C msg) {
+        dev.overgrown.apoli.compat.backpack.ClientBackpacks.receive(msg);
+    }
+
     public static void onAnchoredParticles(dev.overgrown.apoli.network.payload.AnchoredParticlesS2C msg) {
         dev.overgrown.apoli.client.particle.AnchoredParticleClient.enqueue(msg);
     }
@@ -97,6 +109,23 @@ public final class ClientPayloadHandlers {
 
     public static void onTextDisplay(dev.overgrown.apoli.network.payload.TextDisplayS2C msg) {
         TextOverlayRenderer.apply(msg);
+    }
+
+    public static void onShowToast(dev.overgrown.apoli.network.payload.ShowToastS2C msg) {
+        PowerToast.show(msg);
+    }
+
+    public static void onBedlessSleep(dev.overgrown.apoli.network.payload.BedlessSleepS2C msg) {
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.applyClient(msg.entityId(), msg.facing(), Minecraft.getInstance().level);
+    }
+
+    public static void onStopSound(dev.overgrown.apoli.network.payload.StopSoundS2C msg) {
+        dev.overgrown.apoli.client.sound.SoundStopper.apply(msg);
+    }
+
+    public static void onRotation(dev.overgrown.apoli.network.payload.RotationS2C msg) {
+        if (Minecraft.getInstance().player == null) return;
+        dev.overgrown.apoli.entity.Rotations.apply(Minecraft.getInstance().player, msg.yaw(), msg.pitch(), msg.relative());
     }
 
     public static void onLabelUpdate(dev.overgrown.apoli.network.payload.LabelUpdateS2C msg) {

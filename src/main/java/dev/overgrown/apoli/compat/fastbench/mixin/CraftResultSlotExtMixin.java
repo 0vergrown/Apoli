@@ -24,6 +24,6 @@ public abstract class CraftResultSlotExtMixin {
         if (player.level().isClientSide() || !PowerLookup.holdsType(player, ApoliIds.MODIFY_CRAFTING)) return;
         RecipeHolder<?> used = self.container instanceof RecipeCraftingHolder holder ? holder.getRecipeUsed() : null;
         ItemStack crafted = stack.isEmpty() ? self.container.getItem(0).copy() : stack;
-        ModifyCraftingHandler.afterCraft(player, crafted, used == null ? null : used.id(), !marked && !stack.isEmpty());
+        ModifyCraftingHandler.afterCraft(player, self, crafted, used == null ? null : used.id(), !marked && !stack.isEmpty());
     }
 }

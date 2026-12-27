@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class ApoliNetwork {
 
-    private static final String PROTOCOL_VERSION = "28";
+    private static final String PROTOCOL_VERSION = "32";
 
     private ApoliNetwork() {}
 
@@ -74,6 +74,12 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.PowerInventoryS2C.STREAM_CODEC, ApoliNetwork::onPowerInventory);
         registrar.playToClient(dev.overgrown.apoli.network.payload.MountOffsetS2C.TYPE,
             dev.overgrown.apoli.network.payload.MountOffsetS2C.STREAM_CODEC, ApoliNetwork::onMountOffset);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.DamagePowersS2C.TYPE,
+            dev.overgrown.apoli.network.payload.DamagePowersS2C.STREAM_CODEC, ApoliNetwork::onDamagePowers);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.TriggerAnimationS2C.TYPE,
+            dev.overgrown.apoli.network.payload.TriggerAnimationS2C.STREAM_CODEC, ApoliNetwork::onTriggerAnimation);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.BackpackStateS2C.TYPE,
+            dev.overgrown.apoli.network.payload.BackpackStateS2C.STREAM_CODEC, ApoliNetwork::onBackpackState);
         registrar.playToClient(dev.overgrown.apoli.network.payload.AnchoredParticlesS2C.TYPE,
             dev.overgrown.apoli.network.payload.AnchoredParticlesS2C.STREAM_CODEC, ApoliNetwork::onAnchoredParticles);
         registrar.playToClient(dev.overgrown.apoli.network.payload.RayParticlesS2C.TYPE,
@@ -85,6 +91,14 @@ public final class ApoliNetwork {
             dev.overgrown.apoli.network.payload.ScaleSyncS2C.STREAM_CODEC, ApoliNetwork::onScaleSync);
         registrar.playToClient(dev.overgrown.apoli.network.payload.TextDisplayS2C.TYPE,
             dev.overgrown.apoli.network.payload.TextDisplayS2C.STREAM_CODEC, ApoliNetwork::onTextDisplay);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.ShowToastS2C.TYPE,
+            dev.overgrown.apoli.network.payload.ShowToastS2C.STREAM_CODEC, ApoliNetwork::onShowToast);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.BedlessSleepS2C.TYPE,
+            dev.overgrown.apoli.network.payload.BedlessSleepS2C.STREAM_CODEC, ApoliNetwork::onBedlessSleep);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.StopSoundS2C.TYPE,
+            dev.overgrown.apoli.network.payload.StopSoundS2C.STREAM_CODEC, ApoliNetwork::onStopSound);
+        registrar.playToClient(dev.overgrown.apoli.network.payload.RotationS2C.TYPE,
+            dev.overgrown.apoli.network.payload.RotationS2C.STREAM_CODEC, ApoliNetwork::onRotation);
         registrar.playToClient(dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE,
             dev.overgrown.apoli.network.payload.GuiStateS2C.STREAM_CODEC, ApoliNetwork::onGuiState);
         registrar.playToClient(dev.overgrown.apoli.network.payload.ForceKeyS2C.TYPE,
@@ -236,6 +250,20 @@ public final class ApoliNetwork {
     private static void onMountOffset(dev.overgrown.apoli.network.payload.MountOffsetS2C payload,
                                       IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onMountOffset(payload));
+    }
+
+    private static void onDamagePowers(dev.overgrown.apoli.network.payload.DamagePowersS2C payload, IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onDamagePowers(payload));
+    }
+
+    private static void onTriggerAnimation(dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload,
+                                           IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onTriggerAnimation(payload));
+    }
+
+    private static void onBackpackState(dev.overgrown.apoli.network.payload.BackpackStateS2C payload,
+                                        IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onBackpackState(payload));
     }
 
     private static void onAnchoredParticles(dev.overgrown.apoli.network.payload.AnchoredParticlesS2C payload,
@@ -449,6 +477,35 @@ public final class ApoliNetwork {
         PacketDistributor.sendToPlayer(recipient, payload);
     }
 
+    public static void broadcastDamagePowers(Entity entity,
+                                             dev.overgrown.apoli.network.payload.DamagePowersS2C payload) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, payload);
+    }
+
+    public static void sendDamagePowers(ServerPlayer recipient,
+                                        dev.overgrown.apoli.network.payload.DamagePowersS2C payload) {
+        PacketDistributor.sendToPlayer(recipient, payload);
+    }
+
+    public static void broadcastAnimationTrigger(Entity entity,
+                                                 dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, payload);
+    }
+
+    public static void broadcastBackpacks(ServerPlayer holder,
+                                          dev.overgrown.apoli.network.payload.BackpackStateS2C payload) {
+        PacketDistributor.sendToPlayersTrackingEntity(holder, payload);
+    }
+
+    public static void sendBackpacks(ServerPlayer recipient,
+                                     dev.overgrown.apoli.network.payload.BackpackStateS2C payload) {
+        if (connected(recipient)) PacketDistributor.sendToPlayer(recipient, payload);
+    }
+
+    public static boolean receivesBackpacks(ServerPlayer recipient) {
+        return connected(recipient);
+    }
+
     public static void broadcastMountOffset(Entity passenger,
                                             dev.overgrown.apoli.network.payload.MountOffsetS2C payload) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(passenger, payload);
@@ -608,9 +665,50 @@ public final class ApoliNetwork {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onTextDisplay(payload));
     }
 
+    private static void onShowToast(dev.overgrown.apoli.network.payload.ShowToastS2C payload,
+                                    net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onShowToast(payload));
+    }
+
+    private static void onBedlessSleep(dev.overgrown.apoli.network.payload.BedlessSleepS2C payload,
+                                    net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        dev.overgrown.apoli.client.ClientPayloadHandlers.onBedlessSleep(payload);
+    }
+
+    private static void onStopSound(dev.overgrown.apoli.network.payload.StopSoundS2C payload,
+                                    net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        dev.overgrown.apoli.client.ClientPayloadHandlers.onStopSound(payload);
+    }
+
+    private static void onRotation(dev.overgrown.apoli.network.payload.RotationS2C payload,
+                                    net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        dev.overgrown.apoli.client.ClientPayloadHandlers.onRotation(payload);
+    }
+
     private static void onLabelUpdate(dev.overgrown.apoli.network.payload.LabelUpdateS2C payload,
                                       net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         ctx.enqueueWork(() -> dev.overgrown.apoli.client.ClientPayloadHandlers.onLabelUpdate(payload));
+    }
+
+    public static void broadcastBedlessSleep(Entity entity, dev.overgrown.apoli.network.payload.BedlessSleepS2C payload) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, payload);
+    }
+
+    public static void sendBedlessSleep(ServerPlayer recipient, dev.overgrown.apoli.network.payload.BedlessSleepS2C payload) {
+        if (connected(recipient)) PacketDistributor.sendToPlayer(recipient, payload);
+    }
+
+    public static void sendStopSound(ServerPlayer recipient, dev.overgrown.apoli.network.payload.StopSoundS2C payload) {
+        if (connected(recipient)) PacketDistributor.sendToPlayer(recipient, payload);
+    }
+
+    public static void sendRotation(ServerPlayer recipient, dev.overgrown.apoli.network.payload.RotationS2C payload) {
+        if (connected(recipient)) PacketDistributor.sendToPlayer(recipient, payload);
+    }
+
+    public static void sendToast(ServerPlayer recipient, dev.overgrown.apoli.network.payload.ShowToastS2C payload) {
+        if (!connected(recipient)) return;
+        PacketDistributor.sendToPlayer(recipient, payload);
     }
 
     public static void sendTextDisplay(ServerPlayer recipient, dev.overgrown.apoli.network.payload.TextDisplayS2C payload) {

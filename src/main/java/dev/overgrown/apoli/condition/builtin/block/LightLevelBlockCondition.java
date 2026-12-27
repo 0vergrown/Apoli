@@ -26,15 +26,15 @@ public final class LightLevelBlockCondition implements ConditionType<BlockCtx, L
     public boolean test(Cfg cfg, BlockCtx ctx) {
         int value;
         if (cfg.lightType.isEmpty()) {
-            int block = ctx.level().getBrightness(LightLayer.BLOCK, ctx.pos());
+            int block = ctx.level().getRawBrightness(ctx.pos(), 15);
             int sky = ctx.level().getBrightness(LightLayer.SKY, ctx.pos());
             value = Math.max(block, sky);
         } else {
             value = switch (cfg.lightType.get()) {
-                case "block" -> ctx.level().getBrightness(LightLayer.BLOCK, ctx.pos());
+                case "block" -> ctx.level().getRawBrightness(ctx.pos(), 15);
                 case "sky" -> ctx.level().getBrightness(LightLayer.SKY, ctx.pos());
                 default -> Math.max(
-                    ctx.level().getBrightness(LightLayer.BLOCK, ctx.pos()),
+                    ctx.level().getRawBrightness(ctx.pos(), 15),
                     ctx.level().getBrightness(LightLayer.SKY, ctx.pos()));
             };
         }

@@ -1,7 +1,6 @@
 package dev.overgrown.apoli.client;
 
 import dev.overgrown.apoli.data.Key;
-import dev.overgrown.apoli.mixin.keybinding.KeyMappingClickCountAccessor;
 import dev.overgrown.apoli.power.builtin.PreventKeyPressPower;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -49,7 +48,7 @@ public final class BlockedKeys {
         forced = flags[3];
         if (!keys.equals(named)) named = keys.isEmpty() ? Set.of() : Set.copyOf(keys);
 
-        if (any != wasAny || all != wasAll || named != wasNamed) settle(wasAny, wasAll, wasNamed, flags[4]);
+        if (any != wasAny || all != wasAll || named != wasNamed) settle(wasAny, wasAll, wasNamed, flags[4], true);
     }
 
     public static void clear() {
@@ -61,10 +60,10 @@ public final class BlockedKeys {
         scroll = false;
         forced = false;
         named = Set.of();
-        if (wasAny) settle(true, wasAll, wasNamed, false);
+        if (wasAny) settle(true, wasAll, wasNamed, false, false);
     }
 
-    private static void settle(boolean wasAny, boolean wasAll, Set<String> wasNamed, boolean unpress) {
+    private static void settle(boolean wasAny, boolean wasAll, Set<String> wasNamed, boolean unpress, boolean resume) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options == null) return;
         for (KeyMapping mapping : mc.options.keyMappings) {
@@ -72,8 +71,14 @@ public final class BlockedKeys {
             boolean before = wasAny && (wasAll || wasNamed.contains(name));
             boolean now = any && (all || named.contains(name));
             if (before == now || now && !unpress) continue;
-            if (now) mapping.setDown(false);
-            ((KeyMappingClickCountAccessor) mapping).apoli$setClickCount(0);
+            if (now) {
+                KeyStates.release(mapping);
+                if (mapping == mc.options.keySprint && mc.player != null) mc.player.setSprinting(false);
+            } else if (resume) {
+                KeyStates.resume(mapping);
+            } else {
+                KeyStates.dropClicks(mapping);
+            }
         }
     }
 

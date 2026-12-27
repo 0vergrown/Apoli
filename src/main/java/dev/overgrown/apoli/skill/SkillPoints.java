@@ -7,7 +7,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.alias.AliasingMapCodec;
 import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.codec.SingleOrList;
+import dev.overgrown.apoli.data.Expression;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,6 +33,11 @@ public record SkillPoints(Optional<ResourceLocation> tree, int amount, boolean h
 
     public static SkillPoints own(int amount) {
         return new SkillPoints(Optional.empty(), amount, false);
+    }
+
+    public static int amountOf(Expression expression, Entity entity, int value) {
+        long amount = Math.round(expression.eval(entity, value));
+        return (int) Math.max(-Integer.MAX_VALUE, Math.min(Integer.MAX_VALUE, amount));
     }
 
     private boolean isPlainOwn() {

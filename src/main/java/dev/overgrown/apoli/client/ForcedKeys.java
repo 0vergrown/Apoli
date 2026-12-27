@@ -54,15 +54,10 @@ public final class ForcedKeys {
     private static void letGo(KeyMapping mapping) {
         if (mapping == null) return;
         boolean held = ApoliKeyMappings.isHeld(mapping);
-        drop(mapping);
+        KeyStates.release(mapping);
         if (!held) return;
         RELEASED.put(mapping, ApoliKeyMappings.releases(mapping));
         anyReleased = true;
-    }
-
-    private static void drop(KeyMapping mapping) {
-        mapping.setDown(false);
-        ((KeyMappingClickCountAccessor) mapping).apoli$setClickCount(0);
     }
 
     public static void tick() {
@@ -88,7 +83,7 @@ public final class ForcedKeys {
             if (held && ApoliKeyMappings.releases(mapping) == entry.getValue()) continue;
             it.remove();
             if (!held) {
-                drop(mapping);
+                KeyStates.release(mapping);
                 continue;
             }
             KeyMappingClickCountAccessor clicks = (KeyMappingClickCountAccessor) mapping;

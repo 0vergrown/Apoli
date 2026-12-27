@@ -4,6 +4,7 @@ import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
+import dev.overgrown.apoli.power.builtin.LabelPower;
 import dev.overgrown.apoli.power.builtin.ModifyLabelRenderPower;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -24,6 +25,8 @@ public final class ClientLabelState {
 
     public record Pick(@Nullable Component text, ModifyLabelRenderPower.LabelMode mode) {}
 
+    public record Choice<C extends LabelPower.Settings>(C config, Component text) {}
+
     public static void apply(int entityId, Map<ResourceLocation, Component> texts) {
         if (texts.isEmpty()) {
             LABELS.remove(entityId);
@@ -42,26 +45,32 @@ public final class ClientLabelState {
 
     @Nullable
     public static Pick pick(Entity entity, @Nullable Entity viewer) {
+        Choice<ModifyLabelRenderPower.Config> choice = choose(entity, viewer, ModifyLabelRenderPower.Config.class);
+        if (choice == null) return null;
+        Component text = choice.text();
+        return new Pick(text.getString().isEmpty() && text.getSiblings().isEmpty() ? null : text, choice.config().renderMode());
+    }
+
+    @Nullable
+    public static <C extends LabelPower.Settings> Choice<C> choose(Entity entity, @Nullable Entity viewer, Class<C> type) {
         Map<ResourceLocation, Component> texts = LABELS.get(entity.getId());
         if (texts == null) return null;
 
+        C best = null;
         Component bestText = null;
-        ModifyLabelRenderPower.LabelMode bestMode = null;
-        int bestPriority = Integer.MIN_VALUE;
         for (Map.Entry<ResourceLocation, Component> entry : texts.entrySet()) {
             Power power = ApoliPowers.get(entry.getKey());
-            if (power == null || !(power.config() instanceof ModifyLabelRenderPower.Config cfg)) continue;
-            if (bestMode != null && cfg.priority() <= bestPriority) continue;
+            if (power == null || !type.isInstance(power.config())) continue;
+            C cfg = type.cast(power.config());
+            if (best != null && cfg.priority() <= best.priority()) continue;
             if (!viewerConditionsPass(cfg, entity, viewer)) continue;
-            bestPriority = cfg.priority();
-            bestMode = cfg.renderMode();
-            Component text = entry.getValue();
-            bestText = text.getString().isEmpty() && text.getSiblings().isEmpty() ? null : text;
+            best = cfg;
+            bestText = entry.getValue();
         }
-        return bestMode == null ? null : new Pick(bestText, bestMode);
+        return best == null ? null : new Choice<>(best, bestText);
     }
 
-    private static boolean viewerConditionsPass(ModifyLabelRenderPower.Config cfg, Entity entity, @Nullable Entity viewer) {
+    private static boolean viewerConditionsPass(LabelPower.Settings cfg, Entity entity, @Nullable Entity viewer) {
         if (cfg.entityCondition().isEmpty() && cfg.bientityCondition().isEmpty()) return true;
         if (viewer == null) return false;
         if (cfg.entityCondition().isPresent()

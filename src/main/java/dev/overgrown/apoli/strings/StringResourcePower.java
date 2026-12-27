@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.power.ApoliPowers;
@@ -107,6 +108,7 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
         int[] depth = DEPTH.get();
         if (depth[0] >= MAX_ACTION_DEPTH) return false;
         depth[0]++;
+        boolean attributed = PowerCause.powerId() == null && PowerCause.push(entity, powerId);
         try {
             if (Strs.plain(trimmed).length() < cfg.minLength()) {
                 cfg.onInvalid().ifPresent(action -> action.run(new EntityCtx(entity, entity.level())));
@@ -117,6 +119,7 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
             cfg.onChange().ifPresent(action -> action.run(new EntityCtx(entity, entity.level())));
             return true;
         } finally {
+            if (attributed) PowerCause.pop();
             depth[0]--;
         }
     }

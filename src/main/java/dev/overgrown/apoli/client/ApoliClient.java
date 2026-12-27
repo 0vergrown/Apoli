@@ -43,12 +43,16 @@ public final class ApoliClient {
     public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         event.registerBelowAll(Apoli.id("overlay_below_hud"),
             (graphics, deltaTracker) -> OverlayRenderer.renderBelowHud(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
+        event.registerBelowAll(Apoli.id("text_behind_overlays"),
+            (graphics, deltaTracker) -> TextOverlayRenderer.renderBehind(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
         event.registerBelow(VanillaGuiLayers.SELECTED_ITEM_NAME, Apoli.id("power_hud"),
             (graphics, deltaTracker) -> PowerHudRenderer.render(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
-        event.registerAbove(VanillaGuiLayers.HOTBAR, Apoli.id("text_overlay"),
+        event.registerAbove(VanillaGuiLayers.TAB_LIST, Apoli.id("text_overlay"),
             (graphics, deltaTracker) -> TextOverlayRenderer.render(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
         event.registerAboveAll(Apoli.id("overlay_above_hud"),
             (graphics, deltaTracker) -> OverlayRenderer.renderAboveHud(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
+        event.registerAboveAll(Apoli.id("text_in_front"),
+            (graphics, deltaTracker) -> TextOverlayRenderer.renderInFront(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
         event.registerAboveAll(Apoli.id("dev_hud"),
             (graphics, deltaTracker) -> DevHudRenderer.render(graphics, deltaTracker.getGameTimeDeltaPartialTick(false)));
         NeoForge.EVENT_BUS.register(GameBus.class);
@@ -94,6 +98,7 @@ public final class ApoliClient {
             dev.overgrown.apoli.client.particle.ParticleTextures.clearCache();
             dev.overgrown.apoli.client.render.AnimatedTextures.clearCache();
             dev.overgrown.apoli.client.render.ShaderAlpha.clear();
+            dev.overgrown.apoli.client.render.ModelPreloader.onResourcesReloaded();
             TextureFallbacks.clear();
         });
         event.registerReloadListener(dev.overgrown.apoli.client.render.CustomModelManager.INSTANCE);
@@ -189,11 +194,13 @@ public final class ApoliClient {
             Minecraft mc = Minecraft.getInstance();
             dev.overgrown.apoli.power.builtin.ModifyEnchantmentLevelHandler.clientTick(mc.player);
             CursorSpeedState.tick(mc);
+            dev.overgrown.apoli.client.render.ModelPreloader.tick();
             dev.overgrown.apoli.client.MouseMovementWatcher.clientTick(mc);
             dev.overgrown.apoli.client.render.ClientRenderFlags.clientTick(mc);
             dev.overgrown.apoli.client.render.BlockRenderRules.clientTick(mc);
             dev.overgrown.apoli.client.glow.ClientBlockGlows.clientTick(mc);
             dev.overgrown.apoli.client.glow.BlockGlowScanner.clientTick(mc);
+            dev.overgrown.apoli.client.light.EntityLights.clientTick(mc);
             PhasingRenderState.clientTick(mc);
             RopeClientManager.tick();
             TextOverlayRenderer.tick();
@@ -233,6 +240,7 @@ public final class ApoliClient {
             KeyReleases.clear();
             StatusBarTextures.clear();
             dev.overgrown.apoli.client.ClientEntitySets.clear();
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.clearClient();
             dev.overgrown.apoli.client.ClientDevMode.clear();
             dev.overgrown.apoli.mount.MountOffsets.clearClient();
             ShaderPowerState.clear();
@@ -242,11 +250,14 @@ public final class ApoliClient {
             CameraPerspectiveReporter.reset();
             dev.overgrown.apoli.client.render.BlockRenderRules.clear();
             dev.overgrown.apoli.client.glow.ClientBlockGlows.clear();
+            dev.overgrown.apoli.client.light.EntityLights.clear();
             dev.overgrown.apoli.client.glow.BlockGlowScanner.clear();
             dev.overgrown.apoli.client.glow.BlockGlowRenderer.clear();
             dev.overgrown.apoli.client.render.ClientRenderFlags.clear();
             TextOverlayRenderer.clear();
             ClientLabelState.clear();
+            DamageNumberPowers.clear();
+            dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
             RopeClientManager.clear();
             KeyPressWatcher.reset();
             ApoliKeyMappings.reset();

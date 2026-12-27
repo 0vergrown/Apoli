@@ -187,6 +187,7 @@ public final class PowerTypes {
         PowerTypeRegistry.register(Apoli.id("modify_block_render"), new ModifyBlockRenderPower());
         PowerTypeRegistry.register(Apoli.id("block_glow"), new dev.overgrown.apoli.power.builtin.BlockGlowPower());
         PowerTypeRegistry.register(Apoli.id("modify_break_speed"), new ModifyBreakSpeedPower());
+        PowerTypeRegistry.register(Apoli.id("modify_death_message"), new ModifyDeathMessagePower());
         PowerTypeRegistry.register(Apoli.id("modify_enchantment_level"), new ModifyEnchantmentLevelPower());
         PowerTypeRegistry.register(Apoli.id("modify_exhaustion"), new ModifyExhaustionPower());
         PowerTypeRegistry.register(Apoli.id("modify_falling"), new ModifyFallingPower());
@@ -264,6 +265,11 @@ public final class PowerTypes {
             AliasingOptions.builder().addTypeAlias(Apoli.id("self_action_on_kill")).build()
         );
         PowerTypeRegistry.registerAliasDefaults(Apoli.id("self_action_on_kill"), entityActionTarget("self"));
+        PowerTypeRegistry.register(
+            Apoli.id("action_on_totem_pop"),
+            new ActionOnTotemPopPower(),
+            AliasingOptions.builder().addTypeAlias(Apoli.id("action_on_totem_of_undying_pop")).build()
+        );
         PowerTypeRegistry.register(Apoli.id("action_on_item_pickup"), new ActionOnItemPickupPower());
         PowerTypeRegistry.register(Apoli.id("action_on_tame"), new ActionOnTamePower());
         PowerTypeRegistry.register(Apoli.id("action_on_breed"), new ActionOnBreedPower());
@@ -342,8 +348,17 @@ public final class PowerTypes {
             dev.overgrown.apoli.alias.AliasingOptions.builder()
                 .addTypeAlias("sync:modify_label_render")
                 .build());
+        PowerTypeRegistry.register(Apoli.id("modify_jade_label"), new ModifyJadeLabelPower(),
+            dev.overgrown.apoli.alias.AliasingOptions.builder()
+                .addTypeAlias(Apoli.id("modify_jade_tooltip"))
+                .build());
 
         PowerTypeRegistry.register(Apoli.id("inventory"), new InventoryPower());
+        PowerTypeRegistry.register(Apoli.id("backpack"), new BackpackPower());
+        PowerTypeRegistry.register(Apoli.id("action_on_backpack"), new ActionOnBackpackPower());
+        PowerTypeRegistry.register(Apoli.id("action_on_backpack_insert"), new ActionOnBackpackInsertPower());
+        PowerTypeRegistry.register(PreventBackpackPower.CANONICAL, new PreventBackpackPower());
+        PowerTypeRegistry.register(PreventBackpackUpgradePower.CANONICAL, new PreventBackpackUpgradePower());
         PowerTypeRegistry.register(Apoli.id("gui"), new dev.overgrown.apoli.power.builtin.GuiPower());
         PowerTypeRegistry.register(Apoli.id("furnace"), new FurnacePower());
         PowerTypeRegistry.register(Apoli.id("brewing_stand"), new BrewingStandPower());

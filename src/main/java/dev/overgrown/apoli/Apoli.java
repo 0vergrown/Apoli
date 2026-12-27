@@ -6,6 +6,7 @@ import dev.overgrown.apoli.action.DelayedActionQueue;
 import dev.overgrown.apoli.alias.ApoliAliases;
 import dev.overgrown.apoli.command.ApoliPowerCommand;
 import dev.overgrown.apoli.command.ApoliResourceCommand;
+import dev.overgrown.apoli.compat.backpack.Backpacks;
 import dev.overgrown.apoli.condition.ConditionTypes;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.effects.CustomEffectNetworking;
@@ -38,6 +39,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
@@ -88,6 +90,7 @@ public final class Apoli {
         PowerTypes.bootstrap();
         dev.overgrown.apoli.strings.StringTypes.register();
         dev.overgrown.apoli.gamerule.DataGameRules.bootstrap();
+        dev.overgrown.apoli.command.MessageCommands.init();
         if (!dev.overgrown.apoli.compat.ModCompat.BIRDSONG) {
             dev.overgrown.apoli.compat.birdsong.BirdsongPlaceholders.register();
         }
@@ -104,6 +107,9 @@ public final class Apoli {
         if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) {
             dev.overgrown.apoli.compat.exposure.ExposureCompat.init();
         }
+        if (Backpacks.PRESENT) {
+            modBus.addListener((FMLCommonSetupEvent setup) -> setup.enqueueWork(Backpacks::bootstrap));
+        }
         if (dev.overgrown.apoli.compat.ModCompat.TACZ) {
             dev.overgrown.apoli.compat.tacz.TaczCompat.init();
         }
@@ -113,6 +119,7 @@ public final class Apoli {
 
         PowerContainerAttachment.register(modBus);
         dev.overgrown.apoli.skill.SkillDataAttachment.register(modBus);
+        dev.overgrown.apoli.entity.sleep.BedlessSleepEvents.register(modBus);
         dev.overgrown.apoli.advancement.ApoliCriteria.register(modBus);
         dev.overgrown.apoli.entity.ApoliEntities.register(modBus);
         dev.overgrown.apoli.mobai.PlayerPilot.register(modBus);
@@ -123,9 +130,9 @@ public final class Apoli {
         dev.overgrown.apoli.packassets.PackTextures.init();
         dev.overgrown.apoli.packassets.PackAssets.init();
         modBus.addListener(dev.overgrown.apoli.item.ApoliLootFunctions::register);
-        modBus.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::register);
+        modBus.addListener(EventPriority.LOWEST, dev.overgrown.apoli.brewing.ApoliBrewing::register);
         modBus.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::modifyDefaultComponents);
-        modBus.addListener(dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects::register);
+        modBus.addListener(EventPriority.LOWEST, dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects::register);
         NeoForge.EVENT_BUS.addListener(dev.overgrown.apoli.brewing.ApoliBrewing::onTagsUpdated);
         modBus.addListener(Apoli::onConfigTasks);
 
@@ -229,6 +236,7 @@ public final class Apoli {
             ApoliNetwork.broadcastPowers(event.getPlayerList().getServer());
             ApoliNetwork.broadcastKeybinds(event.getPlayerList().getServer(), SyncKeybindsS2C.fromCurrent());
             dev.overgrown.apoli.gamerule.DataGameRules.onReloaded(event.getPlayerList().getServer());
+            dev.overgrown.apoli.command.MessageCommands.install(event.getPlayerList().getServer());
             dev.overgrown.apoli.recipe.ApoliPowerRecipes.inject(event.getPlayerList().getServer());
             if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.onPowersReloaded(event.getPlayerList().getServer());
             dev.overgrown.apoli.global.GlobalPowers.reapplyAll(event.getPlayerList().getServer());
@@ -253,6 +261,7 @@ public final class Apoli {
     @SubscribeEvent
     public void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
         dev.overgrown.apoli.gamerule.DataGameRules.onServerStarted(event.getServer());
+        dev.overgrown.apoli.command.MessageCommands.install(event.getServer());
         dev.overgrown.apoli.power.builtin.EntitySetStorage.attach(event.getServer());
             dev.overgrown.apoli.skill.SkillRegistry.reportOrphanedSkills();
         dev.overgrown.apoli.recipe.ApoliPowerRecipes.inject(event.getServer());
@@ -301,10 +310,7 @@ public final class Apoli {
         LivingEntity victim = event.getEntity();
         LivingEntity attacker = event.getSource().getEntity() instanceof LivingEntity le ? le : null;
         float original = event.getAmount();
-        float afterProjectile = ModifyProjectileDamageHandler.modifyAmount(attacker, victim, event.getSource(),
-            original, victim.level());
-        float modified = ModifyDamageHandler.modifyAmount(attacker, victim, event.getSource(),
-            afterProjectile, victim.level());
+        float modified = ModifyDamageHandler.modifyIncoming(attacker, victim, event.getSource(), original, victim.level());
         if (original > 0 && modified <= 0) {
             event.setCanceled(true);
             return;
@@ -317,7 +323,7 @@ public final class Apoli {
         if (event.getEntity().level().isClientSide()) return;
         LivingEntity victim = event.getEntity();
         LivingEntity attacker = event.getSource().getEntity() instanceof LivingEntity le ? le : null;
-        HitActionHandler.fire(attacker, victim, event.getSource(), event.getNewDamage(), victim.level(), true);
+        HitActionHandler.fire(attacker, victim, event.getSource(), event.getNewDamage(), event.getOriginalDamage(), victim.level(), true);
     }
 
     @SubscribeEvent
@@ -456,6 +462,8 @@ public final class Apoli {
         dev.overgrown.apoli.global.GlobalPowers.applyTo(event.getEntity());
         if (event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
             dev.overgrown.apoli.item.ItemPowerHandler.onLoad(living);
+            dev.overgrown.apoli.entity.sleep.BedlessSleep.onLoad(living);
+            CustomEffectRegistry.dropRetiredGrants(living);
         }
         PowerContainer c = PowerContainer.of(event.getEntity());
         if (c == null || c.isEmpty()) return;
@@ -492,7 +500,11 @@ public final class Apoli {
         dev.overgrown.apoli.action.builtin.entity.TextAction.onPlayerLeave(event.getEntity().getUUID());
         dev.overgrown.apoli.entity.PlayerModelTypes.remove(event.getEntity().getUUID());
         dev.overgrown.apoli.power.builtin.InventoryPower.onPlayerLeave(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer leaving) dev.overgrown.apoli.station.StationStorage.onPlayerLeave(leaving);
+        if (event.getEntity() instanceof ServerPlayer leaving) {
+            dev.overgrown.apoli.station.StationStorage.onPlayerLeave(leaving);
+            if (Backpacks.PRESENT) Backpacks.onPlayerLeave(leaving);
+        }
+        dev.overgrown.apoli.command.MessageCommands.forget(event.getEntity().getUUID());
         dev.overgrown.apoli.power.ResolvedPowers.forget(event.getEntity().getUUID());
         CustomEffectRegistry.waiting.remove(event.getEntity().getUUID());
     }
@@ -537,6 +549,8 @@ public final class Apoli {
     @SubscribeEvent
     public void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         dev.overgrown.apoli.gamerule.DataGameRules.onServerStopped();
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.clearServer();
+        dev.overgrown.apoli.command.MessageCommands.clear();
         dev.overgrown.apoli.codec.ApoliOps.setRegistries(null);
         dev.overgrown.apoli.codec.ApoliOps.setLoadingRegistries(null);
         PoweredEntities.clear();
@@ -549,6 +563,8 @@ public final class Apoli {
         dev.overgrown.apoli.block.BlockGlows.clear();
         dev.overgrown.apoli.block.RedstonePulses.clear();
         dev.overgrown.apoli.station.StationStorage.clear();
+        dev.overgrown.apoli.attribution.DamageTrace.clear();
+        if (Backpacks.PRESENT) Backpacks.onServerStopped();
         dev.overgrown.apoli.entity.PlayerModelTypes.clear();
             dev.overgrown.apoli.tick.TickRates.clear();
         DelayedActionQueue.clear();
@@ -593,12 +609,15 @@ public final class Apoli {
                 target.getId(), dev.overgrown.apoli.scale.ScaleSync.encode(target)));
         }
         dev.overgrown.apoli.power.builtin.EntitySetPower.syncTracking(target, viewer, true);
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.syncTracking(target, viewer, true);
+        if (Backpacks.PRESENT) Backpacks.onStartTracking(target, viewer);
     }
 
     @SubscribeEvent
     public void onStopTracking(PlayerEvent.StopTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer viewer)) return;
         dev.overgrown.apoli.power.builtin.EntitySetPower.syncTracking(event.getTarget(), viewer, false);
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.syncTracking(event.getTarget(), viewer, false);
     }
 
     @SubscribeEvent
@@ -610,6 +629,8 @@ public final class Apoli {
         dev.overgrown.apoli.keybind.HeldKeys.tickForced(event.getServer());
         dev.overgrown.apoli.rope.RopeManager.tick(event.getServer());
         dev.overgrown.apoli.entity.GrabManager.tick(event.getServer());
+        dev.overgrown.apoli.entity.sleep.BedlessSleep.tick();
+        dev.overgrown.apoli.command.MessageCommands.tick(event.getServer());
         dev.overgrown.apoli.entity.possession.PossessionManager.tick(event.getServer());
         dev.overgrown.apoli.entity.ProjectileTickManager.tick(event.getServer());
         dev.overgrown.apoli.tick.TickRates.serverTick(event.getServer());
@@ -641,6 +662,7 @@ public final class Apoli {
         });
 
         dev.overgrown.apoli.power.PowerTypeUsage.endSweep();
+        if (Backpacks.PRESENT) Backpacks.tick(event.getServer());
         dev.overgrown.apoli.mobai.PlayerAi.endTick();
         dev.overgrown.apoli.power.builtin.ModifyEnchantmentLevelHandler.endScan();
         dev.overgrown.apoli.block.GhostBlocks.tick(event.getServer());
@@ -720,6 +742,8 @@ public final class Apoli {
             && loaded.config() instanceof InventoryPower.Config cfg
             && c instanceof PowerContainerImpl impl) {
             inv.open(payload.power(), cfg, player, impl);
+        } else if (type instanceof BackpackPower) {
+            BackpackPower.open(payload.power(), player);
         } else if (type instanceof StationPower<?>) {
             StationPower.open(payload.power(), player);
         } else if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower && loaded.config() instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config gui

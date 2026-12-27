@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,7 +20,8 @@ public abstract class ContainerScreenCloseKeyMixin {
     @Nullable
     protected Slot hoveredSlot;
 
-    @Inject(method = "keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "keyPressed(III)Z", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
+        target = "Lnet/minecraft/client/Options;keyInventory:Lnet/minecraft/client/KeyMapping;"), cancellable = true)
     private void apoli$closeOnOpeningKey(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
         Screen self = (Screen) (Object) this;
         if (!ScreenCloseKeys.closes(self, keyCode, scanCode)) return;

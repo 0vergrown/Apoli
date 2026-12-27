@@ -1,10 +1,6 @@
 package dev.overgrown.apoli.client.render;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.serialization.Dynamic;
-import com.mojang.serialization.JsonOps;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.client.model.BedrockModelParser;
 import dev.overgrown.apoli.client.model.CustomModel;
@@ -22,10 +18,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class CustomModelManager implements ResourceManagerReloadListener {
     public static final CustomModelManager INSTANCE = new CustomModelManager();
@@ -37,57 +36,46 @@ public final class CustomModelManager implements ResourceManagerReloadListener {
     private static final Map<ResourceLocation, BedrockModelParser.Parsed> MESH_SOURCES = new HashMap<>();
     private static final Map<ResourceLocation, Map<ResourceLocation, CustomModel[]>> MESHED = new HashMap<>();
     private static final Map<ResourceLocation, TextureMask> MASKS = new HashMap<>();
+    private static final Set<ResourceLocation> MISSING = new HashSet<>();
+    private static final LazyAssets<BedrockModelParser.Parsed> SOURCE = new LazyAssets<>("custom model",
+        new String[]{"geo/", "models/apoli/", "geckolib/models/"}, new String[]{SUFFIX}, BedrockModelParser::parse);
 
     private CustomModelManager() {}
 
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
+        forget();
+    }
+
+    static synchronized void forget() {
         MODELS.clear();
         UNBOUND.clear();
-        synchronized (CustomModelManager.class) {
-            MESH_SOURCES.clear();
-            MESHED.clear();
-            MASKS.clear();
-        }
+        SOURCE.clear();
+        MISSING.clear();
+        MESH_SOURCES.clear();
+        MESHED.clear();
+        MASKS.clear();
+    }
+
+    static List<Runnable> prepare(Collection<ResourceLocation> models) {
+        return SOURCE.prepare(models.stream().filter(id -> !MODELS.containsKey(id)).map(CustomModelManager::name).toList());
+    }
+
+    private static ResourceLocation name(ResourceLocation id) {
+        String path = id.getPath();
+        if (!path.endsWith(SUFFIX)) return id;
         for (String prefix : PREFIXES) {
-            String scanPath = prefix.substring(0, prefix.length() - 1);
-            Map<ResourceLocation, Resource> found = manager.listResources(
-                scanPath, location -> location.getPath().endsWith(SUFFIX));
-            for (Map.Entry<ResourceLocation, Resource> entry : found.entrySet()) {
-                ResourceLocation file = entry.getKey();
-                String path = file.getPath();
-                if (!path.startsWith(prefix)) {
-                    continue;
-                }
-                String trimmed = path.substring(prefix.length(), path.length() - SUFFIX.length());
-                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(file.getNamespace(), trimmed);
-                if (MODELS.containsKey(id)) {
-                    continue;
-                }
-                try (InputStream stream = entry.getValue().open()) {
-                    JsonElement raw = JsonParser.parseReader(new InputStreamReader(stream));
-                    Dynamic<JsonElement> json = new Dynamic<>(JsonOps.INSTANCE, raw);
-                    BedrockModelParser.Parsed parsed = BedrockModelParser.parse(id, json);
-                    MODELS.put(id, parsed.bound());
-                    if (parsed.unbound() != parsed.bound()) {
-                        UNBOUND.put(id, parsed.unbound());
-                    }
-                    if (parsed.textureMeshes()) {
-                        synchronized (CustomModelManager.class) {
-                            MESH_SOURCES.put(id, parsed);
-                        }
-                    }
-                } catch (Exception e) {
-                    Apoli.LOGGER.error("[Apoli] Failed to load custom model {}: {}", id, e.getMessage());
-                }
+            if (path.startsWith(prefix)) {
+                return id.withPath(path.substring(prefix.length(), path.length() - SUFFIX.length()));
             }
         }
-        Apoli.LOGGER.info("[Apoli] Loaded {} custom model(s) for custom_model_render.", MODELS.size());
+        return id;
     }
 
     @Nullable
     public static CustomModel get(ResourceLocation id) {
-        return MODELS.get(id);
+        CustomModel model = MODELS.get(id);
+        return model != null ? model : load(id, true);
     }
 
     @Nullable
@@ -98,7 +86,37 @@ public final class CustomModelManager implements ResourceManagerReloadListener {
                 return unbound;
             }
         }
-        return MODELS.get(id);
+        CustomModel model = MODELS.get(id);
+        return model != null ? model : load(id, bindBodyParts);
+    }
+
+    @Nullable
+    private static CustomModel load(ResourceLocation id, boolean bindBodyParts) {
+        if (MISSING.contains(id)) return null;
+        BedrockModelParser.Parsed parsed = SOURCE.take(name(id));
+        if (parsed == null) {
+            MISSING.add(id);
+            Apoli.LOGGER.warn("[Apoli] No custom model '{}' is loaded, so nothing is drawn for it. "
+                + "It is expected at assets/{}/geo/{}.geo.json inside an enabled resource pack.",
+                id, id.getNamespace(), name(id).getPath());
+            return null;
+        }
+        try {
+            CustomModel bound = parsed.bound();
+            CustomModel unbound = parsed.unbound();
+            MODELS.put(id, bound);
+            if (unbound != bound) UNBOUND.put(id, unbound);
+            if (parsed.textureMeshes()) keepMeshes(id, parsed);
+            return bindBodyParts ? bound : unbound;
+        } catch (RuntimeException e) {
+            MISSING.add(id);
+            Apoli.LOGGER.error("[Apoli] Failed to build custom model {}: {}", id, e.getMessage());
+            return null;
+        }
+    }
+
+    private static synchronized void keepMeshes(ResourceLocation id, BedrockModelParser.Parsed parsed) {
+        MESH_SOURCES.put(id, parsed);
     }
 
     @Nullable
@@ -125,7 +143,7 @@ public final class CustomModelManager implements ResourceManagerReloadListener {
         if (found != null) {
             return found;
         }
-        BedrockModelParser.Parsed parsed = MESH_SOURCES.get(model);
+        BedrockModelParser.Parsed parsed = MESH_SOURCES.computeIfAbsent(model, id -> SOURCE.take(name(id)));
         if (parsed == null) {
             return null;
         }

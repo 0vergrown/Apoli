@@ -1,11 +1,14 @@
 package dev.overgrown.apoli.power.builtin;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.attribution.DamageTrace;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.DamageCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.AttributeModifier;
 import dev.overgrown.apoli.data.AttributeModifierHelper;
+import dev.overgrown.apoli.data.expr.ExprDamageContext;
 import dev.overgrown.apoli.dev.DevMode;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
@@ -24,11 +27,27 @@ import java.util.UUID;
 
 public final class ModifyDamageHandler {
     private static final int DEV_REPORT_TICKS = 10;
+    private static final int MAX_NESTED_ACTIONS = 8;
+
+    private static int nestedActions;
 
     private ModifyDamageHandler() {}
 
+    public static float modifyIncoming(@Nullable LivingEntity attacker, LivingEntity target,
+                                       DamageSource source, float amount, Level level) {
+        DamageTrace trace = DamageTrace.begin(target, source, amount);
+        float afterProjectile = ModifyProjectileDamageHandler.modifyAmount(attacker, target, source, amount, level, trace);
+        return AttributeModifierHelper.toFloat(modifyAmount(attacker, target, source, afterProjectile, amount, level, trace), 0.0F);
+    }
+
     public static float modifyAmount(@Nullable LivingEntity attacker, LivingEntity target,
                                      DamageSource source, float amount, Level level) {
+        return modifyAmount(attacker, target, source, amount, amount, level, null);
+    }
+
+    private static float modifyAmount(@Nullable LivingEntity attacker, LivingEntity target,
+                                      DamageSource source, float amount, float original, Level level,
+                                      @Nullable DamageTrace trace) {
         DamageCtx damageCtx = new DamageCtx(source, target, level, amount);
         List<Match> matches = new ArrayList<>();
         collect(matches, target, attacker, target, damageCtx, true);
@@ -36,11 +55,23 @@ public final class ModifyDamageHandler {
             collect(matches, attacker, attacker, target, damageCtx, false);
         }
         List<AttributeModifierHelper.Owned> transfers = transfers(attacker, target);
-        if (matches.isEmpty() && transfers == null) return amount;
+        if (matches.isEmpty() && transfers == null) return dev.overgrown.apoli.scale.ScaleEffects.damage(attacker, target, amount);
 
-        float modified = applyModifiers(amount, matches, transfers);
+        float changed = applyModifiers(amount, matches, transfers, trace);
+        if (trace != null) trace.settle(changed);
+        float modified = dev.overgrown.apoli.scale.ScaleEffects.damage(attacker, target, changed);
         if (DevMode.any()) reportToDevMode(attacker, target, source, amount, modified, matches);
-        for (Match m : matches) runActions(m, attacker, target, level);
+        if (matches.isEmpty() || nestedActions >= MAX_NESTED_ACTIONS) return modified;
+        ExprDamageContext.Previous previous = ExprDamageContext.push(modified, original);
+        nestedActions++;
+        try {
+            for (Match m : matches) {
+                PowerCause.run(m.holder, m.powerId, () -> runActions(m, attacker, target, level));
+            }
+        } finally {
+            nestedActions--;
+            previous.restore();
+        }
         return modified;
     }
 
@@ -53,8 +84,8 @@ public final class ModifyDamageHandler {
             collect(matches, attacker, attacker, target, damageCtx, false);
         }
         List<AttributeModifierHelper.Owned> transfers = transfers(attacker, target);
-        if (matches.isEmpty() && transfers == null) return amount;
-        return applyModifiers(amount, matches, transfers);
+        if (matches.isEmpty() && transfers == null) return dev.overgrown.apoli.scale.ScaleEffects.damage(attacker, target, amount);
+        return dev.overgrown.apoli.scale.ScaleEffects.damage(attacker, target, applyModifiers(amount, matches, transfers, null));
     }
 
     public static boolean shouldApplyArmor(LivingEntity target, @Nullable LivingEntity attacker,
@@ -138,7 +169,8 @@ public final class ModifyDamageHandler {
     }
 
     private static float applyModifiers(float amount, List<Match> matches,
-                                        @Nullable List<AttributeModifierHelper.Owned> transfers) {
+                                        @Nullable List<AttributeModifierHelper.Owned> transfers,
+                                        @Nullable DamageTrace trace) {
         List<AttributeModifierHelper.Owned> owned = transfers;
         for (int i = 0, n = matches.size(); i < n; i++) {
             Match m = matches.get(i);
@@ -146,11 +178,11 @@ public final class ModifyDamageHandler {
             for (int j = 0, k = mods.size(); j < k; j++) {
                 if (owned == null) owned = new ArrayList<>(4);
                 owned.add(new AttributeModifierHelper.Owned(mods.get(j), m.holder, m.container,
-                    m.bientityActor, m.bientityTarget));
+                    m.bientityActor, m.bientityTarget, m.powerId));
             }
         }
         if (owned == null) return amount;
-        return Math.max(0f, (float) AttributeModifierHelper.applyOwned(amount, owned));
+        return Math.max(0f, AttributeModifierHelper.toFloat(AttributeModifierHelper.applyOwned(amount, owned, trace), amount));
     }
 
     private static void runActions(Match m, @Nullable LivingEntity attacker, LivingEntity target, Level level) {

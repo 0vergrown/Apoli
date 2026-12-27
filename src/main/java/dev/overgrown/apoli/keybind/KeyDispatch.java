@@ -12,6 +12,7 @@ import dev.overgrown.apoli.power.PowerKeys;
 import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.power.PowerTypeRegistry;
 import dev.overgrown.apoli.power.builtin.ActionOnKeyPressPower;
+import dev.overgrown.apoli.power.builtin.BackpackPower;
 import dev.overgrown.apoli.power.builtin.FireProjectilePower;
 import dev.overgrown.apoli.power.builtin.InventoryPower;
 import dev.overgrown.apoli.power.builtin.MultiplePower;
@@ -215,6 +216,11 @@ public final class KeyDispatch {
             if (key != null && !c.key().key().equals(key)) return false;
             inventory.open(id, c, player, impl);
             return true;
+        }
+        if (type instanceof BackpackPower && cfg instanceof BackpackPower.Config c) {
+            if (continuousOnly || player == null) return false;
+            if (key != null && !c.key().key().equals(key)) return false;
+            return BackpackPower.open(id, player);
         }
         if (type instanceof dev.overgrown.apoli.power.builtin.GuiPower && cfg instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config c) {
             if (continuousOnly || !c.openWithKey()) return false;
