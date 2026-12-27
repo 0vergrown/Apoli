@@ -553,7 +553,7 @@ public final class ExprParser {
         throw new ExprParseException("unterminated '['", open);
     }
 
-    private static List<String> splitArguments(String inner) {
+    public static List<String> splitArguments(String inner) {
         List<String> args = new ArrayList<>(4);
         int level = 0;
         char quote = 0;

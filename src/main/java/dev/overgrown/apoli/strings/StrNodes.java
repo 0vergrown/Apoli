@@ -2,6 +2,11 @@ package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.NbtPathValue;
+import dev.overgrown.apoli.data.expr.ExprVars;
+import dev.overgrown.apoli.power.PowerContainer;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +44,18 @@ public final class StrNodes {
             if (entity == null) return 0.0;
             Object text = StringResourcePower.read(entity, id);
             return text != null ? text : number.eval(entity);
+        }
+    }
+
+    public record Nbt(ExprVars.NbtRead read) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            Tag root = read.root().get(entity, entity == null ? null : PowerContainer.of(entity), level, 0);
+            if (read.aggregator() != NbtPathValue.FIRST) return NbtPathValue.read(root, read.path(), read.aggregator());
+            Tag tag = NbtPathValue.first(root, read.path());
+            if (tag == null) return "";
+            if (tag instanceof NumericTag number) return number.getAsDouble();
+            return Strs.cap(tag.getAsString());
         }
     }
 
