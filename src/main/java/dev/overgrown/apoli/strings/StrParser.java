@@ -130,9 +130,9 @@ public final class StrParser {
 
     private StrNode logic(int a, int b) throws ParseException {
         int or = findPair(a, b, '|');
-        if (or >= 0) return new StrNodes.Logic(span(a, or), false, span(or + 2, b));
+        if (or >= 0) return new StrNodes.Logic(span(a, or), false, span(or + pairWidth(or, b), b));
         int and = findPair(a, b, '&');
-        if (and >= 0) return new StrNodes.Logic(span(a, and), true, span(and + 2, b));
+        if (and >= 0) return new StrNodes.Logic(span(a, and), true, span(and + pairWidth(and, b), b));
         int depth = 0;
         for (int i = a; i < b; i++) {
             Tok tok = toks.get(i);
@@ -169,14 +169,18 @@ public final class StrParser {
 
     private int findPair(int a, int b, char c) {
         int depth = 0;
-        for (int i = a; i + 1 < b; i++) {
+        for (int i = a; i < b; i++) {
             Tok tok = toks.get(i);
             if (tok.kind() == K.LP || tok.kind() == K.LB) depth++;
             else if (tok.kind() == K.RP || tok.kind() == K.RB) depth--;
-            else if (depth == 0 && tok.kind() == K.OP && tok.text().charAt(0) == c
-                && toks.get(i + 1).kind() == K.OP && toks.get(i + 1).text().charAt(0) == c) return i;
+            else if (depth == 0 && tok.kind() == K.OP && tok.text().charAt(0) == c) return i;
         }
         return -1;
+    }
+
+    private int pairWidth(int i, int b) {
+        Tok next = i + 1 < b ? toks.get(i + 1) : null;
+        return next != null && next.kind() == K.OP && next.text().equals(toks.get(i).text()) && next.start() == toks.get(i).end() ? 2 : 1;
     }
 
     private boolean hasLowOperator(int a, int b) {

@@ -50,7 +50,7 @@ public final class StrNodes {
     public record Nbt(ExprVars.NbtRead read) implements StrNode {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
-            Tag root = read.root().get(entity, entity == null ? null : PowerContainer.of(entity), level, 0);
+            Tag root = read.root().get(entity, read.needsContainer() && entity != null ? PowerContainer.of(entity) : null, level, 0);
             if (read.aggregator() != NbtPathValue.FIRST) return NbtPathValue.read(root, read.path(), read.aggregator());
             Tag tag = NbtPathValue.first(root, read.path());
             if (tag == null) return "";
@@ -83,6 +83,8 @@ public final class StrNodes {
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             Object l = left.eval(entity, level);
             Object r = right.eval(entity, level);
+            if (r instanceof Double && left instanceof Nbt && "".equals(l)) l = 0.0;
+            if (l instanceof Double && right instanceof Nbt && "".equals(r)) r = 0.0;
             if (equality && !(l instanceof Double && r instanceof Double)) {
                 return Strs.bool(Strs.plain(l).equals(Strs.plain(r)) == (op == Comparison.EQUAL));
             }
