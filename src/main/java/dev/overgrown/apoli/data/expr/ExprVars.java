@@ -13,6 +13,8 @@ import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.NightVisionPower;
+import dev.overgrown.apoli.strings.StringResourcePower;
+import dev.overgrown.apoli.strings.Strs;
 import dev.overgrown.apoli.util.KnownMotion;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -139,7 +141,9 @@ public final class ExprVars {
     public static double readResource(@Nullable PowerContainer container, ResourceLocation id) {
         if (container == null) return 0;
         OptionalDouble value = PowerResources.read(container, id);
-        return value.isPresent() ? value.getAsDouble() : container.getAuxDoubleOr(id, 0);
+        if (value.isPresent()) return value.getAsDouble();
+        Object text = StringResourcePower.read(container, id);
+        return text != null ? Strs.number(text) : container.getAuxDoubleOr(id, 0);
     }
 
     public static double readResourceAt(@Nullable PowerContainer container, ResourceLocation id, int slot) {

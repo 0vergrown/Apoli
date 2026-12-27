@@ -77,6 +77,24 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
         return power != null && power.config() instanceof Cfg cfg ? cfg : null;
     }
 
+    public static @Nullable Object valueOf(@Nullable Entity entity, ResourceLocation powerId) {
+        Object held = entity == null ? null : read(entity, powerId);
+        if (held != null) return held;
+        Cfg cfg = config(powerId);
+        if (cfg == null) return null;
+        ResourceLocation parent = ApoliPowers.parentOf(powerId);
+        if (entity == null || parent == null || !cfg.startValue().isConstant()) return "";
+        PowerContainer holder = PowerContainer.of(entity);
+        return holder != null && holder.hasPower(parent) ? trim(cfg.startValue().eval(entity), cfg.maxLength()) : "";
+    }
+
+    public static @Nullable String textOf(@Nullable Entity entity, String source) {
+        if (source.indexOf(':') <= 0) return null;
+        ResourceLocation id = ResourceLocation.tryParse(source.trim());
+        Object value = id == null ? null : valueOf(entity, id);
+        return value == null ? null : Strs.plain(value);
+    }
+
     public static @Nullable Object read(Entity entity, ResourceLocation powerId) {
         if (entity.level().isClientSide) {
             return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT ? dev.overgrown.apoli.strings.client.ClientStringResources.read(entity, powerId) : null;
