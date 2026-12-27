@@ -174,6 +174,9 @@ public final class StrParser {
         int and = findPair(a, b, '&');
         if (and >= 0) return new StrNodes.Logic(span(a, and), true, span(and + pairWidth(and, b), b));
         int depth = 0;
+        int at = -1;
+        int after = -1;
+        String symbol = null;
         for (int i = a; i < b; i++) {
             Tok tok = toks.get(i);
             if (tok.kind() == K.LP || tok.kind() == K.LB) depth++;
@@ -187,10 +190,13 @@ public final class StrParser {
                     op.append(toks.get(end).text());
                     end++;
                 }
-                return StrNodes.Compare.of(span(a, i), op.toString(), span(end, b));
+                at = i;
+                after = end;
+                symbol = op.toString();
+                i = end - 1;
             }
         }
-        return null;
+        return at < 0 ? null : StrNodes.Compare.of(span(a, at), symbol, span(after, b));
     }
 
     private boolean isShift(int i, int b) {
@@ -285,7 +291,17 @@ public final class StrParser {
         if (first.kind() == K.WORD && b - a >= 3 && toks.get(a + 1).kind() == K.LP && matching(a + 1) == b - 1) {
             StrFunctions.Def def = StrFunctions.get(first.text());
             if (def != null) {
-                List<StrNode> args = def.takesName() ? name(def, a + 2, b - 1) : arguments(a + 2, b - 1);
+                List<StrNode> args;
+                try {
+                    args = def.takesName() ? name(def, a + 2, b - 1) : arguments(a + 2, b - 1);
+                } catch (ParseException e) {
+                    if (!def.numericTwin()) throw e;
+                    try {
+                        return number(a, b);
+                    } catch (ParseException ignored) {
+                        throw e;
+                    }
+                }
                 if (args.size() < def.minArgs() || args.size() > def.maxArgs()) {
                     throw new ParseException(def.name() + "(...) takes " + arity(def) + " argument(s), got " + args.size());
                 }

@@ -4,6 +4,7 @@ import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.NbtPathValue;
 import dev.overgrown.apoli.data.expr.ExprVars;
+import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
@@ -52,7 +53,7 @@ public final class StrNodes {
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             Object text = StringResourcePower.valueOf(entity, id);
             if (text != null) return text;
-            if (otherwise != null) return otherwise.eval(entity, level);
+            if (otherwise != null && ApoliPowers.get(id) == null) return otherwise.eval(entity, level);
             return ExprVars.readResource(entity == null ? null : PowerContainer.of(entity), id);
         }
     }
@@ -103,11 +104,9 @@ public final class StrNodes {
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             Object l = left.eval(entity, level);
             Object r = right.eval(entity, level);
-            if (r instanceof Double && left instanceof Nbt && "".equals(l)) l = 0.0;
-            if (l instanceof Double && right instanceof Nbt && "".equals(r)) r = 0.0;
-            if (equality && !(l instanceof Double && r instanceof Double)) {
-                return Strs.bool(Strs.plain(l).equals(Strs.plain(r)) == (op == Comparison.EQUAL));
-            }
+            if (left instanceof Nbt || left instanceof Ref) l = Strs.alignTo(l, r);
+            if (right instanceof Nbt || right instanceof Ref) r = Strs.alignTo(r, l);
+            if (equality) return Strs.bool(Strs.same(l, r) == (op == Comparison.EQUAL));
             return Strs.bool(op.compare(Strs.number(l), Strs.number(r)));
         }
     }
