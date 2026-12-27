@@ -14,6 +14,7 @@ import dev.overgrown.apoli.util.CopyOnWriteIntMap;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
@@ -124,8 +125,12 @@ public final class ClientPowerState {
         private TypeHolders() {}
 
         public boolean contains(int entityId) {
+            return ids().contains(entityId);
+        }
+
+        public IntSet ids() {
             if (holdersDirty || holdersGeneration != ApoliPowers.generation()) rebuildHolders();
-            return this.ids.contains(entityId);
+            return this.ids;
         }
     }
 

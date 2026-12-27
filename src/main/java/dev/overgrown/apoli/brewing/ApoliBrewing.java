@@ -42,11 +42,11 @@ public final class ApoliBrewing {
     }
 
     public static void init() {
-        register();
-        if (BREWING_FUEL != null) {
-            DefaultItemComponentEvents.MODIFY.register(context ->
-                context.modify(Items.BLAZE_POWDER, builder -> builder.set(BREWING_FUEL, BrewingFuel.BLAZE_POWDER)));
-        }
+        DefaultItemComponentEvents.MODIFY.register(context -> {
+            if (BREWING_FUEL != null) {
+                context.modify(Items.BLAZE_POWDER, builder -> builder.set(BREWING_FUEL, BrewingFuel.BLAZE_POWDER));
+            }
+        });
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> BrewingRecipes.onTagsChanged());
     }
 

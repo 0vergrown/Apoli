@@ -162,7 +162,6 @@ public final class ApoliCloneCommand {
             }
         }
         level.addFreshEntity(clone);
-        clone.updateWeaponGoals();
         Summons.grantPowers(clone, options.powers());
         return clone;
     }

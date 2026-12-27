@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.data.HudRender;
@@ -80,7 +81,7 @@ public final class ActionOnKeyPressPower extends PowerType<ActionOnKeyPressPower
         if (!(owner.level() instanceof ServerLevel level)) return false;
         CooldownKey key = new CooldownKey(owner.getUUID(), powerId);
         if (cooldowns.getOrDefault(key, 0) > 0) return false;
-        cfg.entityAction.run(new EntityCtx(owner, level));
+        PowerCause.run(owner, powerId, () -> cfg.entityAction.run(new EntityCtx(owner, level)));
         int ticks = PowerResources.cooldownTicks(cfg.cooldown, holder);
         if (ticks > 0) cooldowns.put(key, ticks);
         if (cfg.releases()) pressedAt.putIfAbsent(key, level.getGameTime());
@@ -95,11 +96,11 @@ public final class ActionOnKeyPressPower extends PowerType<ActionOnKeyPressPower
         if (pressed == null || !run || cfg.entityActionReleased.isEmpty()) return false;
         double previous = dev.overgrown.apoli.data.expr.ExprContext.push(SLOT_HELD_TICKS,
             Math.max(0L, level.getGameTime() - pressed));
-        boolean attributed = dev.overgrown.apoli.attribution.PowerCause.push(owner, powerId);
+        boolean attributed = PowerCause.push(owner, powerId);
         try {
             cfg.entityActionReleased.get().run(new EntityCtx(owner, level));
         } finally {
-            if (attributed) dev.overgrown.apoli.attribution.PowerCause.pop();
+            if (attributed) PowerCause.pop();
             dev.overgrown.apoli.data.expr.ExprContext.pop(SLOT_HELD_TICKS, previous);
         }
         return true;

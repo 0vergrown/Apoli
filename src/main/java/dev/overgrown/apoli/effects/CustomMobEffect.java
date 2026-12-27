@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public final class CustomMobEffect extends MobEffect {
+    private static final String SOURCE_PREFIX = "effect/";
     private static final int AMBIENT_ALPHA = Mth.floor(38.25F);
 
     public final ResourceLocation id;
@@ -41,7 +42,7 @@ public final class CustomMobEffect extends MobEffect {
                     Map<Integer, List<ResourceLocation>> amplifierPowers, Optional<String> name, Optional<ResourceLocation> icon) {
         super(category, color);
         this.id = id;
-        this.source = Apoli.id("effect/" + id.getNamespace() + "/" + id.getPath());
+        this.source = Apoli.id(SOURCE_PREFIX + id.getNamespace() + "/" + id.getPath());
         this.category = category;
         this.color = color;
         this.grants = Grants.of(powers, amplifierPowers);
@@ -117,6 +118,10 @@ public final class CustomMobEffect extends MobEffect {
             ResourceLocation power = current.all.get(i);
             if (!wanted.contains(power)) holder.removePower(power, source);
         }
+    }
+
+    static boolean isSource(ResourceLocation id) {
+        return id.getPath().startsWith(SOURCE_PREFIX) && id.getNamespace().equals(Apoli.MOD_ID);
     }
 
     public void revokePowers(PowerContainer holder) {

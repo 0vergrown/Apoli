@@ -10,7 +10,9 @@ import dev.overgrown.apoli.power.PowerTypeRegistry;
 import dev.overgrown.apoli.client.render.AnimatedTextures;
 import dev.overgrown.apoli.client.render.DynamicTextures;
 import dev.overgrown.apoli.data.expr.ExprContext;
+import dev.overgrown.apoli.data.expr.ExprPeer;
 import dev.overgrown.apoli.data.TextureRef;
+import dev.overgrown.apoli.mixin.entityset.LevelEntitiesInvoker;
 import dev.overgrown.apoli.power.builtin.OverlayPower;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -20,6 +22,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 
 import java.util.List;
 
@@ -80,25 +83,29 @@ public final class OverlayRenderer {
         if (count == 0) ClientEntitySets.warnIfUnknown(setId);
         double previousCount = ExprContext.push(SLOT_COUNT, count);
         double previousIndex = ExprContext.get(SLOT_INDEX);
+        Entity[] pair = ExprPeer.frame();
+        Entity previousActor = pair[ExprPeer.ACTOR];
+        Entity previousTarget = pair[ExprPeer.TARGET];
+        pair[ExprPeer.ACTOR] = player;
         try {
             for (int i = 0; i < count; i++) {
                 java.util.UUID uuid = members.get(i);
+                Entity member = memberEntity(player, uuid);
+                if (!entry.shouldRender(player, member)) continue;
                 ExprContext.push(SLOT_INDEX, i);
-                draw(graphics, player, entry, memberEntity(player, uuid), uuid);
+                pair[ExprPeer.TARGET] = member;
+                draw(graphics, player, entry, member, uuid);
             }
         } finally {
+            pair[ExprPeer.ACTOR] = previousActor;
+            pair[ExprPeer.TARGET] = previousTarget;
             ExprContext.pop(SLOT_INDEX, previousIndex);
             ExprContext.pop(SLOT_COUNT, previousCount);
         }
     }
 
-    private static net.minecraft.world.entity.Entity memberEntity(LocalPlayer player, java.util.UUID uuid) {
-        if (player.getUUID().equals(uuid)) return player;
-        java.util.List<? extends net.minecraft.world.entity.player.Player> players = player.level().players();
-        for (int i = 0; i < players.size(); i++) {
-            if (players.get(i).getUUID().equals(uuid)) return players.get(i);
-        }
-        return null;
+    private static Entity memberEntity(LocalPlayer player, java.util.UUID uuid) {
+        return ((LevelEntitiesInvoker) player.level()).apoli$getEntities().get(uuid);
     }
 
     private static void draw(GuiGraphics graphics, LocalPlayer player, OverlayPower.Entry entry,

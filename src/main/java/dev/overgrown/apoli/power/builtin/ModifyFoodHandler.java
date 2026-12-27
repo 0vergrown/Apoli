@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power.builtin;
 
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.AttributeModifier;
@@ -68,9 +69,10 @@ public final class ModifyFoodHandler {
         });
         if (!acc.touched) return properties;
 
+        int nutrition = Math.max(0, (int) acc.nutrition);
         return new FoodProperties(
-            Math.max(0, (int) acc.nutrition),
-            (float) acc.saturation,
+            nutrition,
+            acc.saturationPoints(nutrition),
             acc.canAlwaysEat,
             properties.eatSeconds(),
             acc.convertsTo,
@@ -122,8 +124,10 @@ public final class ModifyFoodHandler {
         List<ModifyFoodPower.Config> configs = eaten.configs();
         for (int i = 0; i < configs.size(); i++) {
             ModifyFoodPower.Config cfg = configs.get(i);
-            cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(eatenStack, level, entity)));
-            cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            PowerCause.runConfig(entity, ApoliIds.MODIFY_FOOD, cfg, () -> {
+                cfg.itemAction().ifPresent(action -> action.run(new ItemCtx(eatenStack, level, entity)));
+                cfg.entityAction().ifPresent(action -> action.run(EntityCtx.of(entity, level)));
+            });
         }
     }
 
@@ -140,16 +144,24 @@ public final class ModifyFoodHandler {
     private static final class Accumulator {
         double nutrition;
         double saturation;
+        final boolean pointsOnly;
         boolean canAlwaysEat;
         boolean preventEffects;
         Optional<ItemStack> convertsTo;
         boolean touched;
 
         Accumulator(FoodProperties properties) {
-            this.nutrition = properties.nutrition();
-            this.saturation = properties.saturation();
+            int nutrition = properties.nutrition();
+            float points = properties.saturation();
+            this.nutrition = nutrition;
+            this.pointsOnly = nutrition <= 0 && points != 0.0F;
+            this.saturation = nutrition > 0 ? points / (nutrition * 2.0) : points;
             this.canAlwaysEat = properties.canAlwaysEat();
             this.convertsTo = properties.usingConvertsTo();
+        }
+
+        float saturationPoints(int nutrition) {
+            return (float) (pointsOnly ? saturation : saturation * nutrition * 2.0);
         }
     }
 }

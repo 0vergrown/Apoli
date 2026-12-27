@@ -50,11 +50,11 @@ public final class ModelPartTransformation {
         );
     }
 
-    public record Keyframe(float time, Optional<Expression> value, Optional<Vector> target, Optional<Easing> easing) {
+    public record Keyframe(float time, Optional<Expression> value, Optional<ExprVector> target, Optional<Easing> easing) {
         public static final Codec<Keyframe> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.FLOAT.fieldOf("time").forGetter(Keyframe::time),
             LoggedOptionalField.strict("value", Expression.FLOAT_OR_EXPR).forGetter(Keyframe::value),
-            LoggedOptionalField.strict("target", Vector.CODEC).forGetter(Keyframe::target),
+            LoggedOptionalField.strict("target", ExprVector.CODEC).forGetter(Keyframe::target),
             Easing.CODEC.optionalFieldOf("easing").forGetter(Keyframe::easing)
         ).apply(instance, Keyframe::new));
     }
@@ -63,7 +63,7 @@ public final class ModelPartTransformation {
 
     private final BodyPart bodyPart;
     private final Optional<Vector> pivot;
-    private final Optional<Vector> target;
+    private final Optional<ExprVector> target;
     private final Type type;
     private final Optional<Expression> rawValue;
     private final Expression value;
@@ -82,14 +82,14 @@ public final class ModelPartTransformation {
     private final Expression[] values;
     private final Easing[] valueEasings;
     private final float[] targetTimes;
-    private final float[] targets;
+    private final ExprVector[] targets;
     private final Easing[] targetEasings;
 
     public ModelPartTransformation(BodyPart bodyPart, Type type, Optional<Expression> value, boolean overrideAnimation,
                                    List<Keyframe> keyframes, boolean loop, float duration,
                                    Optional<Float> fadeOutDuration, Easing easing,
                                    Optional<List<Perspective>> perspectives, Optional<Vector> pivot,
-                                   Optional<Vector> target) {
+                                   Optional<ExprVector> target) {
         this.bodyPart = bodyPart;
         this.pivot = pivot;
         this.target = target;
@@ -119,7 +119,7 @@ public final class ModelPartTransformation {
         this.values = new Expression[valueCount];
         this.valueEasings = new Easing[valueCount];
         this.targetTimes = new float[fixedTarget ? 1 : targetCount];
-        this.targets = new float[this.targetTimes.length * 3];
+        this.targets = new ExprVector[this.targetTimes.length];
         this.targetEasings = new Easing[this.targetTimes.length];
         int v = 0;
         int t = 0;
@@ -132,20 +132,14 @@ public final class ModelPartTransformation {
                 v++;
             }
             if (keyframe.target().isPresent()) {
-                Vector point = keyframe.target().get();
                 this.targetTimes[t] = keyframe.time();
-                this.targets[t * 3] = point.x();
-                this.targets[t * 3 + 1] = point.y();
-                this.targets[t * 3 + 2] = point.z();
+                this.targets[t] = keyframe.target().get();
                 this.targetEasings[t] = curve;
                 t++;
             }
         }
         if (fixedTarget) {
-            Vector point = target.get();
-            this.targets[0] = point.x();
-            this.targets[1] = point.y();
-            this.targets[2] = point.z();
+            this.targets[0] = target.get();
             this.targetEasings[0] = easing;
         }
     }
@@ -165,7 +159,7 @@ public final class ModelPartTransformation {
         return pivot;
     }
 
-    public Optional<Vector> target() {
+    public Optional<ExprVector> target() {
         return target;
     }
 
@@ -243,51 +237,40 @@ public final class ModelPartTransformation {
         return fromValue + (toValue - fromValue) * curve.apply(local);
     }
 
-    public boolean sampleTarget(float elapsed, float[] out) {
-        int size = targetTimes.length;
+    public boolean sampleTarget(float elapsed, @Nullable Entity entity, float[] out) {
+        int size = targets.length;
         if (size == 0) return false;
-        float[] points = targets;
-        if (size == 1) {
-            copyTarget(0, out);
-            return true;
-        }
+        out[0] = 0.0F;
+        out[1] = 0.0F;
+        out[2] = 0.0F;
 
-        float t = localTime(elapsed);
+        float t = size == 1 ? 0.0F : localTime(elapsed);
         float[] times = targetTimes;
-        if (t <= times[0]) {
-            copyTarget(0, out);
+        if (size == 1 || t <= times[0]) {
+            targets[0].addScaled(entity, 1.0F, out);
             return true;
         }
         if (t >= times[size - 1]) {
-            copyTarget(size - 1, out);
+            targets[size - 1].addScaled(entity, 1.0F, out);
             return true;
         }
 
         int index = segment(times, t);
         float local = progress(times, index, t);
         Easing curve = targetEasings[index];
-        int from = (index - 1) * 3;
-        int to = index * 3;
         if (curve == Easing.CATMULLROM) {
-            int before = wrap(index - 2, size) * 3;
-            int after = wrap(index + 1, size) * 3;
-            for (int axis = 0; axis < 3; axis++) {
-                out[axis] = catmullRom(points[before + axis], points[from + axis], points[to + axis],
-                    points[after + axis], local);
-            }
+            float t2 = local * local;
+            float t3 = t2 * local;
+            targets[wrap(index - 2, size)].addScaled(entity, 0.5F * (2.0F * t2 - local - t3), out);
+            targets[index - 1].addScaled(entity, 0.5F * (2.0F - 5.0F * t2 + 3.0F * t3), out);
+            targets[index].addScaled(entity, 0.5F * (local + 4.0F * t2 - 3.0F * t3), out);
+            targets[wrap(index + 1, size)].addScaled(entity, 0.5F * (t3 - t2), out);
             return true;
         }
         float eased = curve.apply(local);
-        for (int axis = 0; axis < 3; axis++) {
-            out[axis] = points[from + axis] + (points[to + axis] - points[from + axis]) * eased;
-        }
+        targets[index - 1].addScaled(entity, 1.0F - eased, out);
+        targets[index].addScaled(entity, eased, out);
         return true;
-    }
-
-    private void copyTarget(int index, float[] out) {
-        out[0] = targets[index * 3];
-        out[1] = targets[index * 3 + 1];
-        out[2] = targets[index * 3 + 2];
     }
 
     private float valueAt(int index, @Nullable Entity entity) {
@@ -360,6 +343,6 @@ public final class ModelPartTransformation {
         Easing.CODEC.optionalFieldOf("easing", Easing.LINEAR).forGetter(ModelPartTransformation::easing),
         Perspective.LIST_CODEC.optionalFieldOf("perspectives").forGetter(ModelPartTransformation::perspectives),
         LoggedOptionalField.of("pivot", Vector.CODEC).forGetter(ModelPartTransformation::pivot),
-        LoggedOptionalField.of("target", Vector.CODEC).forGetter(ModelPartTransformation::target)
+        LoggedOptionalField.of("target", ExprVector.CODEC).forGetter(ModelPartTransformation::target)
     ).apply(instance, ModelPartTransformation::new)).comapFlatMap(ModelPartTransformation::validate, Function.identity());
 }

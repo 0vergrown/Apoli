@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.scale;
 
+import dev.overgrown.apoli.data.AttributeModifierHelper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
@@ -13,7 +14,7 @@ public final class ScaleEffects {
 
     public static float damage(@Nullable LivingEntity attacker, LivingEntity target, float amount) {
         if (amount <= 0.0F) return amount;
-        float result = amount;
+        double result = amount;
         if (!untouched(attacker)) {
             result *= Scales.applied(attacker, ScaleTypes.ATTACK);
         }
@@ -21,7 +22,7 @@ public final class ScaleEffects {
             float defense = Scales.applied(target, ScaleTypes.DEFENSE);
             if (defense > 0.0F && defense != 1.0F) result /= defense;
         }
-        return result;
+        return AttributeModifierHelper.toFloat(result, amount);
     }
 
     public static float miningSpeed(Entity miner, float speed) {

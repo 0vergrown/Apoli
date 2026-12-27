@@ -12,6 +12,7 @@ public final class ItemConditions {
     public static void register() {
         ConditionTypes.ITEM.register(Apoli.id("amount"), new AmountItemCondition());
         ConditionTypes.ITEM.register(Apoli.id("armor_value"), new ArmorValueItemCondition());
+        ConditionTypes.ITEM.register(Apoli.id("backpack"), new BackpackItemCondition());
         ConditionTypes.ITEM.register(Apoli.id("durability"), new DurabilityItemCondition());
         ConditionTypes.ITEM.register(Apoli.id("empty"), new EmptyItemCondition());
         ConditionTypes.ITEM.register(Apoli.id("enchantable"), new EnchantableItemCondition());

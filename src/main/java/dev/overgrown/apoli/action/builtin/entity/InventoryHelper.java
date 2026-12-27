@@ -4,6 +4,7 @@ import net.minecraft.world.entity.npc.InventoryCarrier;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.SimpleContainer;
+import dev.overgrown.apoli.compat.backpack.BackpackView;
 import dev.overgrown.apoli.condition.ItemCondition;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import dev.overgrown.apoli.data.ItemSlot;
@@ -19,7 +20,24 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 
 public final class InventoryHelper {
+    private static final int MOST_ITEMS_VISITED = 1024;
+
     private InventoryHelper() {}
+
+    public static long count(Container container, LivingEntity entity, Optional<ItemCondition> itemCondition,
+                             Optional<ItemSlot> slot, Optional<List<ItemSlot>> slots, ProcessMode mode) {
+        boolean backpack = container instanceof BackpackView;
+        long count = 0L;
+        for (int index = 0; index < container.getContainerSize(); index++) {
+            if (!slotMatches(index, entity, slot, slots, backpack)) continue;
+            ItemStack stack = container.getItem(index);
+            if (stack.isEmpty()) continue;
+            if (itemCondition.isPresent()
+                && !itemCondition.get().test(new ItemCtx(stack, entity.level(), entity))) continue;
+            count += mode == ProcessMode.ITEMS ? stack.getCount() : 1;
+        }
+        return count;
+    }
 
     public static int walk(
         Container container,
@@ -47,15 +65,16 @@ public final class InventoryHelper {
     ) {
         int visited = 0;
         int max = container.getContainerSize();
+        boolean backpack = container instanceof BackpackView;
         for (int idx = 0; idx < max; idx++) {
             if (limit > 0 && visited >= limit) break;
-            if (!slotMatches(idx, entity, slot, slots)) continue;
+            if (!slotMatches(idx, entity, slot, slots, backpack)) continue;
             ItemStack stack = container.getItem(idx);
             if (stack.isEmpty() && !includeEmpty) continue;
             if (itemCondition.isPresent()
                 && !itemCondition.get().test(new ItemCtx(stack, entity.level(), entity))) continue;
             if (mode == ProcessMode.ITEMS) {
-                int count = stack.getCount();
+                int count = Math.min(stack.getCount(), MOST_ITEMS_VISITED);
                 for (int j = 0; j < count; j++) {
                     visitor.accept(idx, stack);
                     visited++;
@@ -69,17 +88,18 @@ public final class InventoryHelper {
         return visited;
     }
 
-    private static boolean slotMatches(int containerIndex, LivingEntity entity,
-                                       Optional<ItemSlot> slot, Optional<List<ItemSlot>> slots) {
+    private static boolean slotMatches(int containerIndex, LivingEntity entity, Optional<ItemSlot> slot,
+                                       Optional<List<ItemSlot>> slots, boolean backpack) {
         if (slot.isEmpty() && slots.isEmpty()) return true;
-        if (slot.isPresent() && resolveIndex(slot.get(), entity) == containerIndex) return true;
+        if (slot.isPresent() && resolveIndex(slot.get(), entity, backpack) == containerIndex) return true;
         if (slots.isPresent()) {
-            for (ItemSlot s : slots.get()) if (resolveIndex(s, entity) == containerIndex) return true;
+            for (ItemSlot s : slots.get()) if (resolveIndex(s, entity, backpack) == containerIndex) return true;
         }
         return false;
     }
 
-    private static int resolveIndex(ItemSlot slot, LivingEntity entity) {
+    private static int resolveIndex(ItemSlot slot, LivingEntity entity, boolean backpack) {
+        if (slot.isBackpack()) return backpack ? slot.backpackIndex() : -1;
         if (slot.index() == ItemSlot.MAINHAND && entity instanceof Player player) {
             return player.getInventory().selected;
         }

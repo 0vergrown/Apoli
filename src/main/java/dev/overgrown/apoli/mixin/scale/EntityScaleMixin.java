@@ -8,10 +8,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 @Mixin(Entity.class)
@@ -40,9 +42,28 @@ public abstract class EntityScaleMixin implements ScaleHolder {
         return Scales.scaledDimensions((Entity) (Object) this, original);
     }
 
+    @Shadow
+    protected abstract AABB makeBoundingBox();
+
+    @Override
+    public AABB apoli$makeHitbox() {
+        return this.makeBoundingBox();
+    }
+
+    @ModifyReturnValue(method = "makeBoundingBox()Lnet/minecraft/world/phys/AABB;", at = @At("RETURN"))
+    private AABB apoli$stretchHitbox(AABB original) {
+        return Scales.stretched((Entity) (Object) this, original);
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void apoli$tickScales(CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
+        apoli$advanceScales(self);
+        Scales.tickHitbox(self);
+    }
+
+    @Unique
+    private void apoli$advanceScales(Entity self) {
         ScaleState state = this.apoli$scaleState;
         if (state != null && state.needsTick()) {
             Scales.tick(self, state);

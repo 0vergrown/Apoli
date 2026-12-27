@@ -51,7 +51,7 @@ public final class ModelPartTimeline {
             float elapsed = (float) (now - slot.startedAt);
             slot.value = slot.transformation.sample(elapsed, entity);
             if (slot.transformation.type() == ModelPartTransformation.Type.REACH) {
-                slot.hasTarget = slot.transformation.sampleTarget(elapsed, slot.target);
+                slot.hasTarget = slot.transformation.sampleTarget(elapsed, entity, slot.target);
             }
         }
         if (slots.isEmpty() && state.poseMask == 0 && !ModifyModelPartsPower.has(entity)) this.states.remove(entity);

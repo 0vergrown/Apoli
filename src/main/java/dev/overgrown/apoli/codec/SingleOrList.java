@@ -14,4 +14,10 @@ public final class SingleOrList {
             either -> either.map(List::of, List::copyOf),
             list -> list.size() == 1 ? Either.left(list.get(0)) : Either.right(list));
     }
+
+    public static <A> Codec<List<A>> listFirst(Codec<A> element) {
+        return Codec.either(element.listOf(), element).xmap(
+            either -> either.map(List::copyOf, List::of),
+            list -> list.size() == 1 ? Either.right(list.get(0)) : Either.left(list));
+    }
 }

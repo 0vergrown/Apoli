@@ -139,7 +139,7 @@ public final class ExprParser {
     }
 
     private Val parseComparison() throws ExprParseException {
-        Val left = parseAdditive();
+        Val left = parseShift();
         while (tokType == T.OP) {
             ExprNodes.Op op = switch (tokText) {
                 case "==", "=" -> ExprNodes.Op.EQ;
@@ -154,8 +154,22 @@ public final class ExprParser {
             int at = tokStart;
             String symbol = tokText;
             advance();
-            Val right = parseAdditive();
+            Val right = parseShift();
             left = Val.num(fold(new ExprNodes.Bin(op, num(left, at, "'" + symbol + "'"), num(right, at, "'" + symbol + "'"))),
+                left.random || right.random);
+        }
+        return left;
+    }
+
+    private Val parseShift() throws ExprParseException {
+        Val left = parseAdditive();
+        while (tokType == T.OP && (tokText.equals("<<") || tokText.equals(">>"))) {
+            ExprNodes.Op op = tokText.equals("<<") ? ExprNodes.Op.SHL : ExprNodes.Op.SHR;
+            int at = tokStart;
+            String what = "'" + tokText + "'";
+            advance();
+            Val right = parseAdditive();
+            left = Val.num(fold(new ExprNodes.Bin(op, num(left, at, what), num(right, at, what))),
                 left.random || right.random);
         }
         return left;
@@ -211,6 +225,12 @@ public final class ExprParser {
         if (tokType == T.OP && tokText.equals("+")) {
             advance();
             return parseUnary();
+        }
+        if (tokType == T.OP && tokText.equals("~")) {
+            int at = tokStart;
+            advance();
+            Val inner = parseUnary();
+            return Val.num(fold(new ExprNodes.Fn1(BIT_NOT, num(inner, at, "'~'"))), inner.random);
         }
         return parsePower();
     }
@@ -722,6 +742,8 @@ public final class ExprParser {
 
     private static final ExprNodes.DoubleTernaryOperator LERP = (a, b, t) -> a + (b - a) * t;
 
+    private static final DoubleUnaryOperator BIT_NOT = v -> ~ExprNodes.int32(v);
+
     private static void fn1(DoubleUnaryOperator fn, String... names) {
         FnBuilder b = (args, name, at) -> {
             if (args.size() != 1) throw new ExprParseException(name + " expects 1 argument", at);
@@ -747,6 +769,15 @@ public final class ExprParser {
             return new ExprNodes.Fn3(fn, args.get(0), args.get(1), args.get(2));
         };
         for (String n : names) FUNCTIONS.put(n, b);
+    }
+
+    private static void bitwise(String name, DoubleBinaryOperator fn) {
+        FUNCTIONS.put(name, (args, called, at) -> {
+            ExprNode[] nodes = atLeast(2, args, called, at);
+            ExprNode result = nodes[0];
+            for (int i = 1; i < nodes.length; i++) result = new ExprNodes.Fn2(fn, result, nodes[i]);
+            return result;
+        });
     }
 
     private static ExprNode[] atLeast(int n, List<ExprNode> args, String name, int at) throws ExprParseException {
@@ -810,8 +841,11 @@ public final class ExprParser {
         FUNCTIONS.put("max", (args, name, at) -> new ExprNodes.MaxN(atLeast(1, args, name, at)));
         FUNCTIONS.put("avg", (args, name, at) -> new ExprNodes.AvgN(atLeast(1, args, name, at)));
         FUNCTIONS.put("mean", FUNCTIONS.get("avg"));
-        FUNCTIONS.put("and", (args, name, at) -> new ExprNodes.AndN(atLeast(2, args, name, at)));
-        FUNCTIONS.put("or", (args, name, at) -> new ExprNodes.OrN(atLeast(2, args, name, at)));
+        bitwise("and", (a, b) -> ExprNodes.int32(a) & ExprNodes.int32(b));
+        bitwise("or", (a, b) -> ExprNodes.int32(a) | ExprNodes.int32(b));
+        bitwise("xor", (a, b) -> ExprNodes.int32(a) ^ ExprNodes.int32(b));
+        fn2((a, b) -> Integer.rotateLeft(ExprNodes.int32(a), ExprNodes.int32(b)), "rol");
+        fn2((a, b) -> Integer.rotateRight(ExprNodes.int32(a), ExprNodes.int32(b)), "ror");
         FUNCTIONS.put("rList", (args, name, at) -> new ExprNodes.RList(atLeast(1, args, name, at)));
         FUNCTIONS.put("rUni", (args, name, at) -> {
             if (args.size() != 2) throw new ExprParseException("rUni expects 2 arguments", at);
@@ -880,7 +914,7 @@ public final class ExprParser {
     private void scanOperator(char c) throws ExprParseException {
         String two = pos + 1 < src.length() ? src.substring(pos, pos + 2) : "";
         switch (two) {
-            case "^^", "==", "!=", "<>", "<=", ">=", "&&", "||" -> {
+            case "^^", "==", "!=", "<>", "<=", ">=", "<<", ">>", "&&", "||" -> {
                 tokType = T.OP;
                 tokText = two;
                 pos += 2;
@@ -889,7 +923,7 @@ public final class ExprParser {
             default -> { }
         }
         switch (c) {
-            case '+', '-', '*', '/', '\\', '#', '%', '^', '!', '<', '>', '=', '&', '|', '×', '÷' -> {
+            case '+', '-', '*', '/', '\\', '#', '%', '^', '!', '<', '>', '=', '&', '|', '~', '×', '÷' -> {
                 tokType = T.OP;
                 tokText = String.valueOf(c);
                 pos++;

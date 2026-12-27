@@ -70,7 +70,7 @@ public final class SkillData {
     }
 
     public void addPoints(ResourceLocation root, int delta) {
-        setPoints(root, getPoints(root) + delta);
+        setPoints(root, (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) getPoints(root) + delta)));
     }
 
     public boolean isPurchased(ResourceLocation skill) {

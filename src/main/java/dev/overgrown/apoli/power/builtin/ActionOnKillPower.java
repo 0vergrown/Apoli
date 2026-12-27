@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.DamageCondition;
 import dev.overgrown.apoli.condition.EntityCondition;
@@ -92,12 +93,14 @@ public final class ActionOnKillPower extends PowerType<ActionOnKillPower.Config>
         if (cfg.damageCondition().isPresent()
             && !cfg.damageCondition().get().test(new DamageCtx(source, victim, level, 0f))) return;
 
-        cfg.bientityAction().ifPresent(a -> a.run(biCtx));
-        cfg.selfAction().ifPresent(a -> a.run(killerCtx));
-        cfg.attackerAction().ifPresent(a -> a.run(killerCtx));
-        cfg.targetAction().ifPresent(a -> a.run(victimCtx));
-        EntityCtx entityCtx = cfg.entityActionTarget() == HitSide.TARGET ? victimCtx : killerCtx;
-        cfg.entityAction().ifPresent(a -> a.run(entityCtx));
+        PowerCause.run(killer, powerId, () -> {
+            cfg.bientityAction().ifPresent(a -> a.run(biCtx));
+            cfg.selfAction().ifPresent(a -> a.run(killerCtx));
+            cfg.attackerAction().ifPresent(a -> a.run(killerCtx));
+            cfg.targetAction().ifPresent(a -> a.run(victimCtx));
+            EntityCtx entityCtx = cfg.entityActionTarget() == HitSide.TARGET ? victimCtx : killerCtx;
+            cfg.entityAction().ifPresent(a -> a.run(entityCtx));
+        });
         impl.setAuxInt(powerId, HitActionHandler.expiry(now, PowerResources.cooldownTicks(cfg.cooldown(), impl)));
     }
 

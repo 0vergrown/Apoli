@@ -62,6 +62,7 @@ final class ProjectilePlan {
         List<GeometryRender> geometry = CustomProjectileRenderer.resolveGeometry(entity);
         if (!geometry.isEmpty()) {
             if (previous != null && previous.kind == Kind.GEOMETRY && previous.sameGeometry(geometry, entity)) {
+                previous.recolor(geometry);
                 return previous;
             }
             ProjectilePlan built = geometry(geometry, entity);
@@ -93,24 +94,35 @@ final class ProjectilePlan {
             CustomModel model = CustomModelManager.get(render, false, entity);
             models[i] = model;
             if (model == null) continue;
-            if (!ProjectileMeshes.supports(render.mode())) return VANILLA;
+            if (!ProjectileMeshes.supports(render.mode()) || layersAnimations(render)) return VANILLA;
             ResourceLocation texture = DynamicTextures.resolve(render.texture(), entity);
-            layers.add(new Layer(render, texture, ProjectileMeshes.geometry(model, render.mode(), texture), model));
+            layers.add(new Layer(i, render, texture, ProjectileMeshes.geometry(model, render.mode(), texture), model));
         }
         if (layers.isEmpty()) return null;
         return new ProjectilePlan(Kind.GEOMETRY, List.copyOf(geometry), models, layers.toArray(NO_LAYERS),
             null, ItemStack.EMPTY, null);
     }
 
+    private static boolean layersAnimations(GeometryRender render) {
+        return render.animations().isPresent() && !render.animations().get().simple();
+    }
+
     private boolean sameGeometry(List<GeometryRender> current, CustomProjectileEntity entity) {
-        if (!this.geometry.equals(current)) return false;
+        if (this.geometry.size() != current.size()) return false;
         for (int i = 0; i < current.size(); i++) {
+            if (!this.geometry.get(i).sameShape(current.get(i))) return false;
             if (this.models[i] != CustomModelManager.get(current.get(i), false, entity)) return false;
         }
         for (Layer layer : this.layers) {
             if (!layer.texture.equals(DynamicTextures.resolve(layer.render.texture(), entity))) return false;
         }
         return true;
+    }
+
+    private void recolor(List<GeometryRender> current) {
+        for (Layer layer : this.layers) {
+            layer.tint = layer.tint.next(current.get(layer.index));
+        }
     }
 
     void tickAnimations(CustomProjectileEntity entity) {
@@ -124,9 +136,13 @@ final class ProjectilePlan {
                 layer.clock = null;
                 continue;
             }
+            track.settle(entity, 0.0F);
+            if (track.finished()) {
+                layer.clock = null;
+                continue;
+            }
+            track.tickSounds(entity);
             int start = track.startTick();
-            AnimationPlayer.time(track, animation,
-                AnimationPlayback.elapsedSince(start, entity.tickCount, 0.0F, entry.speed()));
             AnimationClock clock = layer.clock;
             if (clock == null || clock.entry() != entry || clock.animation() != animation || clock.startTick() != start) {
                 layer.clock = new AnimationClock(entry, animation, start);
@@ -136,16 +152,42 @@ final class ProjectilePlan {
 
     record AnimationClock(ModelAnimation.Entry entry, BedrockAnimation animation, int startTick) {}
 
+    record Tint(float oldRed, float oldGreen, float oldBlue, float oldAlpha,
+                float red, float green, float blue, float alpha) {
+        static Tint of(GeometryRender render) {
+            return new Tint(render.red(), render.green(), render.blue(), render.alpha(),
+                render.red(), render.green(), render.blue(), render.alpha());
+        }
+
+        boolean moving() {
+            return this.oldRed != this.red || this.oldGreen != this.green
+                || this.oldBlue != this.blue || this.oldAlpha != this.alpha;
+        }
+
+        Tint next(GeometryRender render) {
+            if (!moving() && this.red == render.red() && this.green == render.green()
+                && this.blue == render.blue() && this.alpha == render.alpha()) {
+                return this;
+            }
+            return new Tint(this.red, this.green, this.blue, this.alpha,
+                render.red(), render.green(), render.blue(), render.alpha());
+        }
+    }
+
     static final class Layer {
+        final int index;
         final GeometryRender render;
         final ResourceLocation texture;
         final ModelTree tree;
         final ModelPart skeleton;
         final CustomModel pose;
         volatile AnimationClock clock;
+        volatile Tint tint;
 
-        Layer(GeometryRender render, ResourceLocation texture, ModelTree tree, CustomModel model) {
+        Layer(int index, GeometryRender render, ResourceLocation texture, ModelTree tree, CustomModel model) {
+            this.index = index;
             this.render = render;
+            this.tint = Tint.of(render);
             this.texture = texture;
             this.tree = tree;
             Map<ModelPart, ModelPart> copies = new IdentityHashMap<>();

@@ -40,5 +40,14 @@
     "apoli.config.hud_offset_x": "Bar X Offset: %s",
     "apoli.config.hud_offset_x.tooltip": "Nudges the power bars sideways from wherever they would otherwise sit.",
     "apoli.config.hud_offset_y": "Bar Y Offset: %s",
-    "apoli.config.hud_offset_y.tooltip": "Nudges the power bars down (positive) or up (negative) from wherever they would otherwise sit."
+    "apoli.config.hud_offset_y.tooltip": "Nudges the power bars down (positive) or up (negative) from wherever they would otherwise sit.",
+    "apoli.config.entity_light": "Light from Glowing Entities",
+    "apoli.config.entity_light.tooltip": "Entities with a glow power light up the blocks around them. Turn this off if the game stutters while they move.",
+    "apoli.config.damage_number_powers": "Powers on Damage Numbers",
+    "apoli.config.damage_number_powers.tooltip": "Lists the powers behind a hit under the damage number of a target dummy, and sums them up in the chat when the fight is over.",
+    "apoli.damage_powers.more": "%s more",
+    "apoli.damage_powers.share": "%1$s %2$s (%3$s%%)",
+    "apoli.damage_powers.lowered": "%1$s %2$s",
+    "apoli.damage_powers.summary": "%1$s damage, powers: %2$s",
+    "text.apoli.cannot_sleep": "You cannot sleep"
 }

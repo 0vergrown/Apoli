@@ -184,6 +184,10 @@ public final class ModifyTradePower extends PowerType<ModifyTradePower.Config> {
         Map<ResourceLocation, Long> apoli$restockTimes();
 
         Map<ResourceLocation, Long> apoli$mutableRestockTimes();
+
+        boolean apoli$showsTrades();
+
+        boolean apoli$lostShownTrades();
     }
 
     @Nullable

@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.alias.AliasingMapCodec;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Comparison;
@@ -341,6 +342,7 @@ public class ResourcePower extends PowerType<ResourcePower.Cfg> {
         }
         StringBuilder fired = DevMode.any() ? new StringBuilder() : null;
         depth[0]++;
+        boolean attributed = PowerCause.powerId() == null && PowerCause.push(owner, powerId);
         try {
             if (newVal == min && prev != min && cfg.minAction.isPresent()) {
                 cfg.minAction.get().run(EntityCtx.of(owner, level));
@@ -358,6 +360,7 @@ public class ResourcePower extends PowerType<ResourcePower.Cfg> {
                 if (fired != null) fired.append(fired.isEmpty() ? "" : ", ").append("on_change[").append(i).append(']');
             }
         } finally {
+            if (attributed) PowerCause.pop();
             depth[0]--;
         }
         if (fired != null && !fired.isEmpty()) {

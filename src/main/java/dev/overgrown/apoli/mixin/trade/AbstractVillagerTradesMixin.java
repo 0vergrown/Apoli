@@ -24,10 +24,12 @@ import java.util.Map;
 public abstract class AbstractVillagerTradesMixin implements ModifyTradePower.Merchant {
     @Shadow @Nullable protected MerchantOffers offers;
     @Shadow public abstract MerchantOffers getOffers();
+    @Shadow protected abstract void stopTrading();
     @Unique private Map<ResourceLocation, MerchantOffers> apoli$rolledTrades = Map.of();
     @Unique private Map<ResourceLocation, Long> apoli$restockTimes = Map.of();
     @Unique @Nullable private List<MerchantOffer> apoli$ownTrades;
     @Unique private List<MerchantOffer> apoli$shownTrades = List.of();
+    @Unique @Nullable private MerchantOffers apoli$filledOffers;
 
     @Override
     public Map<ResourceLocation, MerchantOffers> apoli$rolledTrades() {
@@ -51,6 +53,16 @@ public abstract class AbstractVillagerTradesMixin implements ModifyTradePower.Me
         return this.apoli$restockTimes;
     }
 
+    @Override
+    public boolean apoli$showsTrades() {
+        return this.apoli$ownTrades != null && this.offers == this.apoli$filledOffers;
+    }
+
+    @Override
+    public boolean apoli$lostShownTrades() {
+        return this.apoli$ownTrades != null && this.offers != this.apoli$filledOffers;
+    }
+
     @Inject(method = "setTradingPlayer", at = @At("HEAD"))
     private void apoli$showTrades(@Nullable Player player, CallbackInfo ci) {
         AbstractVillager self = (AbstractVillager) (Object) this;
@@ -61,6 +73,7 @@ public abstract class AbstractVillagerTradesMixin implements ModifyTradePower.Me
         if (shown == null) return;
         this.apoli$ownTrades = new ArrayList<>(offers);
         this.apoli$shownTrades = shown;
+        this.apoli$filledOffers = offers;
         offers.clear();
         offers.addAll(shown);
     }
@@ -76,10 +89,13 @@ public abstract class AbstractVillagerTradesMixin implements ModifyTradePower.Me
         ModifyTradePower.save((AbstractVillager) (Object) this, tag);
     }
 
+    @Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
+    private void apoli$closeBeforeLoading(CompoundTag tag, CallbackInfo ci) {
+        if (this.apoli$ownTrades != null) this.stopTrading();
+    }
+
     @Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
     private void apoli$loadRolledTrades(CompoundTag tag, CallbackInfo ci) {
-        this.apoli$ownTrades = null;
-        this.apoli$shownTrades = List.of();
         Map<ResourceLocation, MerchantOffers> loaded = ModifyTradePower.load((AbstractVillager) (Object) this, tag);
         if (!loaded.isEmpty()) this.apoli$rolledTrades = loaded;
         Map<ResourceLocation, Long> times = ModifyTradePower.loadRestockTimes(tag);
@@ -90,13 +106,19 @@ public abstract class AbstractVillagerTradesMixin implements ModifyTradePower.Me
     private void apoli$restoreTrades() {
         if (this.apoli$ownTrades == null) return;
         this.apoli$swapIn(this.apoli$ownTrades);
+        this.apoli$forgetShown();
+    }
+
+    @Unique
+    private void apoli$forgetShown() {
         this.apoli$ownTrades = null;
         this.apoli$shownTrades = List.of();
+        this.apoli$filledOffers = null;
     }
 
     @Unique
     private void apoli$swapIn(@Nullable List<MerchantOffer> trades) {
-        if (trades == null || this.offers == null) return;
+        if (trades == null || this.offers == null || this.offers != this.apoli$filledOffers) return;
         this.offers.clear();
         this.offers.addAll(trades);
     }

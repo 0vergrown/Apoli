@@ -5,14 +5,19 @@ import dev.overgrown.apoli.power.ApoliIds;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerTypeGate;
 import dev.overgrown.apoli.power.builtin.ScalePower;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
 public final class Scales {
     private static final PowerTypeGate SCALE_POWERS = new PowerTypeGate(ApoliIds.SCALE);
+
+    private static final int STEERING_TICKS = 5;
 
     private Scales() {}
 
@@ -199,6 +204,60 @@ public final class Scales {
         float eye = value(entity, ScaleTypes.EYE_HEIGHT);
         if (!state.dimensionsChanged(width, height, eye)) return;
         entity.refreshDimensions();
+    }
+
+    public static AABB stretched(Entity entity, AABB box) {
+        ScaleState state = stateOf(entity);
+        return state == null || !state.stretched() ? box : state.stretch(box);
+    }
+
+    public static void tickHitbox(Entity entity) {
+        ScaleState state = stateOf(entity);
+        if (state == null || state.steeredSince(entity.level().getGameTime() - STEERING_TICKS)) return;
+        turnHitbox(entity, entity.getYRot());
+    }
+
+    public static void steerHitbox(Entity entity, float yaw) {
+        ScaleState state = stateOf(entity);
+        if (state == null) return;
+        state.steered(entity.level().getGameTime());
+        turnHitbox(entity, yaw);
+    }
+
+    public static void turnHitbox(Entity entity, float yaw) {
+        ScaleState state = stateOf(entity);
+        if (state == null || entity instanceof BlockAttachedEntity) return;
+        float length = own(entity, ScaleTypes.HITBOX_LENGTH);
+        if (length == 1.0F && !state.stretched()) return;
+        float x = 1.0F;
+        float z = 1.0F;
+        if (length != 1.0F) {
+            float radians = Mth.wrapDegrees(yaw) * Mth.DEG_TO_RAD;
+            float sin = Mth.sin(radians);
+            float cos = Mth.cos(radians);
+            float square = length * length;
+            x = Mth.sqrt(cos * cos + square * sin * sin);
+            z = Mth.sqrt(sin * sin + square * cos * cos);
+        }
+        float fromX = state.stretchX();
+        float fromZ = state.stretchZ();
+        if (x == fromX && z == fromZ) return;
+        float nextX = x;
+        float nextZ = z;
+        if (!entity.noPhysics) {
+            nextX = Math.min(x, fromX);
+            nextZ = Math.min(z, fromZ);
+            if (x > nextX && fits(entity, state, x, nextZ)) nextX = x;
+            if (z > nextZ && fits(entity, state, nextX, z)) nextZ = z;
+        }
+        state.stretch(nextX, nextZ);
+        if (nextX == fromX && nextZ == fromZ) return;
+        entity.setBoundingBox(((ScaleHolder) entity).apoli$makeHitbox());
+    }
+
+    private static boolean fits(Entity entity, ScaleState state, float x, float z) {
+        state.stretch(x, z);
+        return entity.level().noCollision(entity, ((ScaleHolder) entity).apoli$makeHitbox().deflate(1.0E-7));
     }
 
     private static float[] resolve(Entity entity, ScaleState state, float partial) {

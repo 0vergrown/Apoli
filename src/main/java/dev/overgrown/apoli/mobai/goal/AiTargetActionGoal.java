@@ -2,6 +2,7 @@ package dev.overgrown.apoli.mobai.goal;
 
 import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -22,6 +23,7 @@ public final class AiTargetActionGoal extends Goal {
     private final Optional<BiEntityAction> bientityAction;
     private final int cooldown, duration;
     private final boolean look;
+    private final PowerCause.Frame cause = PowerCause.current();
     private LivingEntity target;
     private long readyAt;
     private int ticks;
@@ -66,7 +68,10 @@ public final class AiTargetActionGoal extends Goal {
         ticks = 0;
         readyAt = mob.level().getGameTime() + cooldown;
         if (look) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        Entity actor = Goals.actor(mob);
+        PowerCause.run(cause, () -> act(Goals.actor(mob)));
+    }
+
+    private void act(Entity actor) {
         try {
             entityAction.ifPresent(a -> a.run(EntityCtx.of(actor, mob.level())));
         } catch (RuntimeException ignored) {

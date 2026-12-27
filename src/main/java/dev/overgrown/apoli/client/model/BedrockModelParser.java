@@ -61,14 +61,18 @@ public final class BedrockModelParser {
         return new Parsed(id, ordered, texWidth, texHeight, textureMeshes);
     }
 
+    public static <T> CustomModel[] parseVariants(ResourceLocation id, Dynamic<T> json) {
+        return parse(id, json).base();
+    }
+
     public static final class Parsed {
         private final ResourceLocation id;
         private final List<Bone> ordered;
         private final int texWidth;
         private final int texHeight;
         private final boolean textureMeshes;
-        private final CustomModel bound;
-        private final CustomModel unbound;
+        @Nullable
+        private CustomModel[] base;
 
         private Parsed(ResourceLocation id, List<Bone> ordered, int texWidth, int texHeight, boolean textureMeshes) {
             this.id = id;
@@ -76,17 +80,19 @@ public final class BedrockModelParser {
             this.texWidth = texWidth;
             this.texHeight = texHeight;
             this.textureMeshes = textureMeshes;
-            CustomModel[] base = this.variants(null);
-            this.bound = base[0];
-            this.unbound = base[1];
         }
 
         public CustomModel bound() {
-            return this.bound;
+            return base()[0];
         }
 
         public CustomModel unbound() {
-            return this.unbound;
+            return base()[1];
+        }
+
+        private synchronized CustomModel[] base() {
+            if (this.base == null) this.base = variants(null);
+            return this.base;
         }
 
         public boolean textureMeshes() {

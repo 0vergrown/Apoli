@@ -59,7 +59,7 @@ public abstract class BlockItemPlaceMixin {
             Operation<InteractionResultHolder<ItemStack>> original) {
         if (player != null) {
             ItemStack held = player.getItemInHand(hand);
-            if (PreventItemUseHandler.isBlocked(player, held, level)) {
+            if (PreventItemUseHandler.isBlocked(player, hand, held, level)) {
                 return InteractionResultHolder.fail(held);
             }
         }

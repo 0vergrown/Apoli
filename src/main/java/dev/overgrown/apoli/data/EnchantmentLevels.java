@@ -26,14 +26,17 @@ public final class EnchantmentLevels {
         return new EnchantmentLevels(ResourceKey.create(Registries.ENCHANTMENT, id));
     }
 
+    public ResourceLocation id() {
+        return key.location();
+    }
+
     public int levelIn(@Nullable Level level, ItemStack stack) {
         if (level == null || stack.isEmpty()) return 0;
-        Holder<Enchantment> holder = holder(level);
+        Holder<Enchantment> holder = resolve(level);
         return holder == null ? 0 : EnchantmentHelper.getItemEnchantmentLevel(holder, stack);
     }
 
-    @Nullable
-    private Holder<Enchantment> holder(Level level) {
+    public @Nullable Holder<Enchantment> resolve(Level level) {
         Registry<Enchantment> registry = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
         Resolved current = resolved;
         if (current == null || current.registry() != registry) {

@@ -30,6 +30,19 @@ repositories {
 		content { includeGroup "maven.modrinth" }
 	}
 	maven {
+		name = "PortingLib"
+		url = "https://mvn.devos.one/snapshots/"
+		content { includeGroup "io.github.fabricators_of_create.Porting-Lib" }
+	}
+	maven {
+		name = "Gegy"
+		url = "https://maven.gegy.dev/releases"
+		content {
+			includeGroup "dev.lambdaurora.lambdynamiclights"
+			includeGroup "dev.yumi.commons"
+		}
+	}
+	maven {
 		name = "TerraformersMC"
 		url = "https://maven.terraformersmc.com/releases"
 	}
@@ -91,6 +104,19 @@ dependencies {
 	modCompileOnly "maven.modrinth:exposure:${project.exposure_version}"
 	modCompileOnly "maven.modrinth:vics-point-blank:${project.point_blank_version}"
 	modCompileOnly "maven.modrinth:geckolib:${project.geckolib_version}"
+
+	modCompileOnly "maven.modrinth:jade:${project.jade_version}"
+	modCompileOnly "dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.lambdynlights_version}"
+	modCompileOnly "maven.modrinth:mmmmmmmmmmmm:${project.dummy_version}"
+	modCompileOnly "maven.modrinth:moonlight:${project.moonlight_version}"
+	modCompileOnly "maven.modrinth:sophisticated-core-unofficial-fabric-port:${project.sophisticated_core_version}"
+	modCompileOnly "maven.modrinth:sophisticated-backpacks-unoffical-fabric-port:${project.sophisticated_backpacks_version}"
+	modCompileOnly("io.github.fabricators_of_create.Porting-Lib:transfer:${project.porting_lib_version}") {
+		transitive = false
+	}
+	modCompileOnly("io.github.fabricators_of_create.Porting-Lib:core:${project.porting_lib_version}") {
+		transitive = false
+	}
 
 	modCompileOnly "maven.modrinth:prometheus-api:${project.prometheus_version}"
 

@@ -9,6 +9,7 @@ import dev.overgrown.apoli.action.BiEntityAction;
 import dev.overgrown.apoli.action.DelayedActionQueue;
 import dev.overgrown.apoli.action.BlockAction;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.BlockCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -324,7 +325,7 @@ public final class FireProjectilePower extends PowerType<FireProjectilePower.Con
         Params p = cfg.params();
         st.cooldown = Math.max(1, PowerResources.cooldownTicks(p.cooldown(), holder));
         if (p.startDelay() <= 0 && p.interval() <= 0) {
-            fireBurst(owner, level, cfg);
+            PowerCause.run(owner, powerId, () -> fireBurst(owner, level, cfg));
         } else {
             st.firing = true;
             st.shotProjectiles = 0;
@@ -482,8 +483,8 @@ public final class FireProjectilePower extends PowerType<FireProjectilePower.Con
             hooks.apoli$setFireConfig(cfg);
             hooks.apoli$setMaxRange(p.maxDistance().eval(owner));
             hooks.apoli$setLifetime(cfg.lifetime().evalInt(owner));
-            hooks.apoli$setFireCause(dev.overgrown.apoli.attribution.PowerCause.holder(),
-                dev.overgrown.apoli.attribution.PowerCause.powerId());
+            hooks.apoli$setFireCause(PowerCause.holder(),
+                PowerCause.powerId());
         }
 
         float yaw = owner.getYRot();

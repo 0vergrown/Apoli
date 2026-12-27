@@ -5,6 +5,7 @@ import dev.overgrown.apoli.data.Key;
 import dev.overgrown.apoli.keybind.ApoliKeybinds;
 import dev.overgrown.apoli.power.builtin.ActionOnKeyPressPower;
 import dev.overgrown.apoli.power.builtin.ActionOnKeySequencePower;
+import dev.overgrown.apoli.power.builtin.BackpackPower;
 import dev.overgrown.apoli.power.builtin.FireProjectilePower;
 import dev.overgrown.apoli.power.builtin.InventoryPower;
 import dev.overgrown.apoli.power.builtin.TogglePower;
@@ -29,6 +30,8 @@ public final class PowerKeys {
             out.add(c.key().key());
         } else if (cfg instanceof InventoryPower.Config c) {
             out.add(c.key().key());
+        } else if (cfg instanceof BackpackPower.Config c) {
+            out.add(c.key().key());
         } else if (cfg instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config c) {
             if (c.openWithKey()) out.add(c.key().key());
         } else if (cfg instanceof FireProjectilePower.Config c) {
@@ -43,6 +46,7 @@ public final class PowerKeys {
         Object cfg = power.config();
         if (cfg instanceof ActionOnKeyPressPower.Config c) return c.key().key();
         if (cfg instanceof InventoryPower.Config c) return c.key().key();
+        if (cfg instanceof BackpackPower.Config c) return c.key().key();
         if (cfg instanceof dev.overgrown.apoli.power.builtin.GuiPower.Config c) return c.openWithKey() ? c.key().key() : null;
         if (cfg instanceof FireProjectilePower.Config c) return c.params().key().map(Key::key).orElse(null);
         if (cfg instanceof ActionOnKeySequencePower.Config c) {

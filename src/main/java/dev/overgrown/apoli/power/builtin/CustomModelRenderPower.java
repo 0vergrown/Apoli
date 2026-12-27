@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.data.EquipmentSlot;
+import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.ModelAnimation;
 import dev.overgrown.apoli.data.BodyPart;
 import dev.overgrown.apoli.data.RenderMode;
@@ -17,7 +18,9 @@ import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.codec.IdCodecs;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,10 +59,10 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
         List<EquipmentSlot> hiddenSlots,
         RenderMode renderType,
         List<BodyPart> bodyParts,
-        float red,
-        float green,
-        float blue,
-        float alpha,
+        Expression red,
+        Expression green,
+        Expression blue,
+        Expression alpha,
         boolean showFirstPerson,
         float scale,
         Optional<ModelAnimation> animations,
@@ -119,7 +122,22 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
         boolean bindBodyParts,
         Vector offset,
         boolean visibleWhileInvisible
-    ) {}
+    ) {
+        public boolean sameShape(GeometryRender other) {
+            return showFirstPerson == other.showFirstPerson
+                && renderAsOverlay == other.renderAsOverlay
+                && bindBodyParts == other.bindBodyParts
+                && visibleWhileInvisible == other.visibleWhileInvisible
+                && scale == other.scale
+                && scrollSpeed == other.scrollSpeed
+                && mode == other.mode
+                && model.equals(other.model)
+                && texture.equals(other.texture)
+                && offset.equals(other.offset)
+                && bodyParts.equals(other.bodyParts)
+                && animations.equals(other.animations);
+        }
+    }
 
     private record Base(
         Mode mode,
@@ -132,10 +150,10 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
         List<EquipmentSlot> hiddenSlots,
         RenderMode renderType,
         List<BodyPart> bodyParts,
-        float red,
-        float green,
-        float blue,
-        float alpha,
+        Expression red,
+        Expression green,
+        Expression blue,
+        Expression alpha,
         boolean showFirstPerson,
         float scale
     ) {}
@@ -154,10 +172,10 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
         EquipmentSlot.CODEC.listOf().optionalFieldOf("hidden_slots", List.of()).forGetter(Base::hiddenSlots),
         RenderMode.CODEC.optionalFieldOf("render_type", RenderMode.TRANSLUCENT).forGetter(Base::renderType),
         BodyPart.LIST_CODEC.optionalFieldOf("body_parts", List.of()).forGetter(Base::bodyParts),
-        Codec.FLOAT.optionalFieldOf("red", 1.0F).forGetter(Base::red),
-        Codec.FLOAT.optionalFieldOf("green", 1.0F).forGetter(Base::green),
-        Codec.FLOAT.optionalFieldOf("blue", 1.0F).forGetter(Base::blue),
-        Codec.FLOAT.optionalFieldOf("alpha", 1.0F).forGetter(Base::alpha),
+        LoggedOptionalField.of("red", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Base::red),
+        LoggedOptionalField.of("green", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Base::green),
+        LoggedOptionalField.of("blue", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Base::blue),
+        LoggedOptionalField.of("alpha", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Base::alpha),
         Codec.BOOL.optionalFieldOf("show_first_person", false).forGetter(Base::showFirstPerson),
         Codec.FLOAT.optionalFieldOf("scale", 1.0F).forGetter(Base::scale)
     ).apply(instance, Base::new));
@@ -291,34 +309,48 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
             }
             ResourceLocation slim = cfg.slim();
             out.add(new ResolvedLayer(wide, slim != null ? slim : wide, cfg.renderType(), cfg.bodyParts(),
-                cfg.red(), cfg.green(), cfg.blue(), cfg.alpha(), cfg.showFirstPerson(), cfg.scale(), cfg.scrollSpeed(),
+                channel(cfg.red(), entity), channel(cfg.green(), entity), channel(cfg.blue(), entity),
+                channel(cfg.alpha(), entity), cfg.showFirstPerson(), cfg.scale(), cfg.scrollSpeed(),
                 cfg.visibleWhileInvisible().orElse(false)));
         });
         return out;
     }
 
-    public static List<GeometryRender> collectGeometry(@Nullable net.minecraft.world.entity.Entity entity) {
+    public static List<GeometryRender> collectGeometry(@Nullable Entity entity) {
         if (!PowerLookup.hasActive(entity, CANONICAL)) return List.of();
         List<GeometryRender> out = new ArrayList<>();
-        PowerLookup.forEach(entity, CANONICAL, Config.class, cfg -> {
+        List<ResourceLocation> ids = new ArrayList<>();
+        PowerLookup.forEachEntry(entity, CANONICAL, Config.class, (id, cfg) -> {
             if (cfg.mode() != Mode.GEOMETRY || cfg.model().isEmpty() || cfg.texture().isEmpty()) {
                 return;
             }
             if (entity instanceof LivingEntity living && hiddenByEquipment(living, cfg.hiddenSlots())) {
                 return;
             }
-            out.add(toRender(cfg));
+            int at = out.size();
+            while (at > 0 && isBelow(cfg.renderAsOverlay(), id, out.get(at - 1).renderAsOverlay(), ids.get(at - 1))) at--;
+            ids.add(at, id);
+            out.add(at, toRender(cfg, entity));
         });
         return out;
     }
 
-    private static GeometryRender toRender(Config cfg) {
+    private static boolean isBelow(boolean overlay, ResourceLocation id, boolean otherOverlay, ResourceLocation otherId) {
+        return overlay == otherOverlay ? id.compareTo(otherId) < 0 : otherOverlay;
+    }
+
+    private static float channel(Expression value, @Nullable Entity entity) {
+        return Mth.clamp((float) value.eval(entity), 0.0F, 1.0F);
+    }
+
+    private static GeometryRender toRender(Config cfg, @Nullable Entity entity) {
         return new GeometryRender(cfg.model().get(), cfg.texture().get(), cfg.renderType(), cfg.bodyParts(),
-            cfg.red(), cfg.green(), cfg.blue(), cfg.alpha(), cfg.showFirstPerson(), cfg.scale(), cfg.renderAsOverlay(),
+            channel(cfg.red(), entity), channel(cfg.green(), entity), channel(cfg.blue(), entity),
+            channel(cfg.alpha(), entity), cfg.showFirstPerson(), cfg.scale(), cfg.renderAsOverlay(),
             cfg.animations(), cfg.scrollSpeed(), cfg.bindBodyParts(), cfg.offset(), cfg.visibleWhileInvisible().orElse(true));
     }
 
-    public static List<ResourceLocation> geometryPowerIds(@Nullable net.minecraft.world.entity.Entity entity) {
+    public static List<ResourceLocation> geometryPowerIds(@Nullable Entity entity) {
         if (entity == null) return List.of();
         PowerContainer container = PowerContainer.of(entity);
         if (container == null || container.isEmpty()) return List.of();
@@ -327,7 +359,7 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
         for (int i = 0; i < powers.size(); i++) {
             ResourceLocation powerId = powers.get(i);
             if (container.isSuppressed(powerId)) continue;
-            if (geometryOf(powerId) == null) continue;
+            if (geometryConfig(powerId) == null) continue;
             if (found == null) found = new java.util.ArrayList<>(2);
             found.add(powerId);
         }
@@ -335,11 +367,16 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
     }
 
     @Nullable
-    public static GeometryRender geometryOf(@Nullable ResourceLocation powerId) {
+    public static GeometryRender geometryOf(@Nullable ResourceLocation powerId, @Nullable Entity entity) {
+        Config cfg = geometryConfig(powerId);
+        return cfg == null ? null : toRender(cfg, entity);
+    }
+
+    @Nullable
+    private static Config geometryConfig(@Nullable ResourceLocation powerId) {
         if (powerId == null) return null;
         Power power = ApoliPowers.get(powerId);
         if (power == null || !(power.config() instanceof Config cfg)) return null;
-        if (cfg.mode() != Mode.GEOMETRY || cfg.model().isEmpty() || cfg.texture().isEmpty()) return null;
-        return toRender(cfg);
+        return cfg.mode() != Mode.GEOMETRY || cfg.model().isEmpty() || cfg.texture().isEmpty() ? null : cfg;
     }
 }

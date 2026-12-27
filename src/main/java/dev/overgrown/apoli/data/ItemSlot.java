@@ -15,6 +15,8 @@ public record ItemSlot(String name, int index) {
     public static final int CURSOR = 499;
     public static final int CRAFTING = 500;
     public static final int CRAFTING_SLOTS = 4;
+    public static final int BACKPACK = 1000;
+    public static final int BACKPACK_SLOTS = 1000;
 
     public static final Codec<ItemSlot> CODEC = Codec.STRING.comapFlatMap(
         ItemSlot::parse,
@@ -43,6 +45,7 @@ public record ItemSlot(String name, int index) {
             case "inventory" -> parseInt(tail, 0, 26, n -> new ItemSlot(s, n + 9));
             case "container" -> parseInt(tail, 0, 53, n -> new ItemSlot(s, n));
             case "enderchest" -> parseInt(tail, 0, 26, n -> new ItemSlot(s, n + 200));
+            case "backpack" -> parseInt(tail, 0, BACKPACK_SLOTS - 1, n -> new ItemSlot(s, n + BACKPACK));
             case "horse" -> switch (tail) {
                 case "saddle" -> DataResult.success(new ItemSlot(s, 400));
                 case "armor"  -> DataResult.success(new ItemSlot(s, 401));
@@ -81,6 +84,14 @@ public record ItemSlot(String name, int index) {
             return 36 + (index - FEET);
         }
         return index;
+    }
+
+    public boolean isBackpack() {
+        return index >= BACKPACK && index < BACKPACK + BACKPACK_SLOTS;
+    }
+
+    public int backpackIndex() {
+        return index - BACKPACK;
     }
 
     public boolean isEnderChest() {

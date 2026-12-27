@@ -1,41 +1,51 @@
 package dev.overgrown.apoli.action.builtin.block;
 
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.action.ActionType;
 import dev.overgrown.apoli.action.builtin.entity.PlaySoundAction;
-import dev.overgrown.apoli.codec.IdCodecs;
+import dev.overgrown.apoli.alias.AliasingMapCodec;
+import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.SoundSpec;
 import dev.overgrown.apoli.sound.Sounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.Entity;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class PlaySoundBlockAction implements ActionType<BlockCtx, PlaySoundBlockAction.Cfg> {
-    public record Cfg(ResourceLocation sound, PlaySoundAction.Category category, float volume, float pitch,
+    public record Cfg(List<SoundSpec> sounds, PlaySoundAction.Category category, Expression volume, Expression pitch,
                       Optional<Expression> index) {}
 
     @Override
     public MapCodec<Cfg> codec() {
-        return RecordCodecBuilder.mapCodec(i -> i.group(
-            IdCodecs.ID.fieldOf("sound").forGetter(Cfg::sound),
-            PlaySoundAction.Category.CODEC.optionalFieldOf("category", PlaySoundAction.Category.BLOCK).forGetter(Cfg::category),
-            Codec.FLOAT.optionalFieldOf("volume", 1.0f).forGetter(Cfg::volume),
-            Codec.FLOAT.optionalFieldOf("pitch", 1.0f).forGetter(Cfg::pitch),
-            Expression.INT_OR_EXPR.optionalFieldOf("index").forGetter(Cfg::index)
-        ).apply(i, Cfg::new));
+        return AliasingMapCodec.wrap(RecordCodecBuilder.<Cfg>mapCodec(i -> i.group(
+            SoundSpec.LIST_OR_SINGLE.fieldOf("sound").forGetter(Cfg::sounds),
+            LoggedOptionalField.of("category", PlaySoundAction.Category.CODEC, PlaySoundAction.Category.BLOCK).forGetter(Cfg::category),
+            LoggedOptionalField.of("volume", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Cfg::volume),
+            LoggedOptionalField.of("pitch", Expression.FLOAT_OR_EXPR, Expression.constant(1.0)).forGetter(Cfg::pitch),
+            LoggedOptionalField.of("index", Expression.INT_OR_EXPR).forGetter(Cfg::index)
+        ).apply(i, Cfg::new)), Map.of("sounds", "sound"));
     }
 
     @Override
     public void run(Cfg cfg, BlockCtx ctx) {
-        int index = cfg.index.isPresent() ? cfg.index.get().evalInt(ctx.actor()) : -1;
-        SoundEvent event = index >= 0 ? Sounds.variant(cfg.sound, index) : Sounds.event(cfg.sound);
+        Entity actor = ctx.actor();
         BlockPos pos = ctx.pos();
-        ctx.level().playSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, event,
-            cfg.category.vanilla(), cfg.volume, cfg.pitch);
+        List<SoundSpec> sounds = cfg.sounds;
+        for (int i = 0; i < sounds.size(); i++) {
+            SoundSpec spec = sounds.get(i);
+            ResourceLocation sound = spec.sound();
+            int index = spec.indexOr(cfg.index, actor);
+            SoundEvent event = index >= 0 ? Sounds.variant(sound, index) : Sounds.event(sound);
+            ctx.level().playSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, event,
+                spec.category().orElse(cfg.category).vanilla(), spec.volumeOr(cfg.volume, actor), spec.pitchOr(cfg.pitch, actor));
+        }
     }
 }

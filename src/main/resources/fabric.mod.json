@@ -19,13 +19,25 @@
       "dev.overgrown.apoli.Apoli"
     ],
     "client": [
-      "dev.overgrown.apoli.client.ApoliClient"
+      "dev.overgrown.apoli.client.ApoliClient",
+      "dev.overgrown.apoli.brewing.ApoliBrewing::register",
+      "dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects::register"
+    ],
+    "server": [
+      "dev.overgrown.apoli.brewing.ApoliBrewing::register",
+      "dev.overgrown.apoli.enchantment.ApoliEnchantmentEffects::register"
     ],
     "modmenu": [
       "dev.overgrown.apoli.compat.modmenu.ApoliModMenu"
     ],
     "appleskin": [
       "dev.overgrown.apoli.compat.appleskin.AppleSkinCompat"
+    ],
+    "jade": [
+      "dev.overgrown.apoli.compat.jade.ApoliJadePlugin"
+    ],
+    "lambdynlights:initializer": [
+      "dev.overgrown.apoli.compat.lambdynlights.ApoliDynamicLights"
     ]
   },
   "custom": {
@@ -61,7 +73,9 @@
     "apoli-polytone.mixins.json",
     "apoli-spellengine.mixins.json",
     "apoli-pointblank.mixins.json",
-    "apoli-exposure.mixins.json"
+    "apoli-exposure.mixins.json",
+    "apoli-dummy.mixins.json",
+    "apoli-backpacks.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",

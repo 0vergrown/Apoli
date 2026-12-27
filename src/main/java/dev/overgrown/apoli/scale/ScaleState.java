@@ -5,6 +5,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public final class ScaleState {
@@ -36,6 +37,10 @@ public final class ScaleState {
     private float appliedHeight = Float.NaN;
     private float appliedEye = Float.NaN;
     private float[] pushed;
+
+    private float stretchX = 1.0F;
+    private float stretchZ = 1.0F;
+    private long steeredAt = Long.MIN_VALUE;
 
     public ScaleState(Entity owner) {
         this.owner = owner;
@@ -226,6 +231,35 @@ public final class ScaleState {
         appliedHeight = Float.NaN;
         appliedEye = Float.NaN;
         pushed = null;
+    }
+
+    public float stretchX() {
+        return stretchX;
+    }
+
+    public float stretchZ() {
+        return stretchZ;
+    }
+
+    public boolean stretched() {
+        return stretchX != 1.0F || stretchZ != 1.0F;
+    }
+
+    void stretch(float x, float z) {
+        stretchX = x;
+        stretchZ = z;
+    }
+
+    void steered(long gameTime) {
+        steeredAt = gameTime;
+    }
+
+    boolean steeredSince(long gameTime) {
+        return steeredAt >= gameTime;
+    }
+
+    public AABB stretch(AABB box) {
+        return box.inflate(box.getXsize() * 0.5 * (stretchX - 1.0F), 0.0, box.getZsize() * 0.5 * (stretchZ - 1.0F));
     }
 
     public static float clamp(float raw) {

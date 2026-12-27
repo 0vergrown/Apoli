@@ -8,19 +8,13 @@ import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.EntityAction;
 import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.EntityCondition;
-import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.TextComponent;
 import dev.overgrown.apoli.entity.LabelManager;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
-import dev.overgrown.apoli.power.PowerContainer;
-import dev.overgrown.apoli.power.PowerType;
-import dev.overgrown.apoli.strings.StrFill;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public final class ModifyLabelRenderPower extends PowerType<ModifyLabelRenderPower.Config> {
+public final class ModifyLabelRenderPower extends LabelPower<ModifyLabelRenderPower.Config> {
     public static final ResourceLocation CANONICAL = Apoli.id("modify_label_render");
 
     public enum LabelMode implements StringRepresentable {
@@ -63,7 +57,7 @@ public final class ModifyLabelRenderPower extends PowerType<ModifyLabelRenderPow
         Optional<EntityAction> afterParseAction,
         boolean overrideChatName,
         boolean overrideTabName
-    ) {}
+    ) implements LabelPower.Settings {}
 
     @Override
     public MapCodec<Config> configCodec() {
@@ -82,61 +76,16 @@ public final class ModifyLabelRenderPower extends PowerType<ModifyLabelRenderPow
     }
 
     @Override
-    public void tick(ResourceLocation powerId, Config cfg, PowerContainer holder) {
-        LivingEntity owner = holder.owner();
-        if (owner == null || !(owner.level() instanceof ServerLevel level)) return;
-        int rate = Math.max(1, cfg.tickRate);
-
-        if (owner.tickCount % rate != Math.floorMod(powerId.hashCode() + owner.getId(), rate)) return;
-
-        Power power = ApoliPowers.get(powerId);
-        boolean active = power != null
-            && (power.condition().isEmpty() || power.condition().get().test(new EntityCtx(owner, level)));
-
-        boolean changed;
-        if (!active) {
-            changed = LabelManager.setText(owner, powerId, null);
-        } else {
-            EntityCtx ctx = new EntityCtx(owner, level);
-            cfg.beforeParseAction.ifPresent(a -> a.run(ctx));
-            Component resolved = resolve(cfg, owner);
-            changed = LabelManager.setText(owner, powerId, resolved);
-            if (changed) {
-                cfg.afterParseAction.ifPresent(a -> a.run(ctx));
-            }
-        }
-
-        if (changed) {
-            boolean namesChanged = recomputeNameOverrides(owner);
-            LabelManager.broadcast(owner);
-            if (namesChanged && owner instanceof ServerPlayer player) {
-                refreshTabName(player);
-            }
-        }
+    protected Component content(Config cfg, LivingEntity owner) {
+        return cfg.text.isEmpty() ? Component.empty() : resolve(cfg.text.get(), owner);
     }
 
     @Override
-    public void onRemoved(ResourceLocation powerId, Config cfg, PowerContainer holder, ResourceLocation source) {
-        LivingEntity owner = holder.owner();
-        if (owner == null || owner.level().isClientSide() || holder.hasPower(powerId)) return;
-        if (LabelManager.setText(owner, powerId, null)) {
-            boolean namesChanged = recomputeNameOverrides(owner);
-            LabelManager.broadcast(owner);
-            if (namesChanged && owner instanceof ServerPlayer player) {
-                refreshTabName(player);
-            }
-        }
-    }
-
-    private static Component resolve(Config cfg, LivingEntity owner) {
-        if (cfg.text.isEmpty()) return Component.empty();
-        Component text = StrFill.component(cfg.text.get(), owner);
-        try {
-            return ComponentUtils.updateForEntity(
-                owner.createCommandSourceStack().withPermission(2).withSuppressedOutput(),
-                text, owner, 0);
-        } catch (Exception e) {
-            return text;
+    protected void changed(LivingEntity owner) {
+        boolean namesChanged = recomputeNameOverrides(owner);
+        super.changed(owner);
+        if (namesChanged && owner instanceof ServerPlayer player) {
+            refreshTabName(player);
         }
     }
 

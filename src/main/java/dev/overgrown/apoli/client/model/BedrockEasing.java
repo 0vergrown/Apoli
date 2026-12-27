@@ -62,7 +62,7 @@ public enum BedrockEasing {
     public float ease(float t, float arg) {
         return switch (this) {
             case LINEAR, NONE, CATMULLROM -> t;
-            case STEP -> t > 0.0F ? 1.0F : 0.0F;
+            case STEP -> step(t, arg);
             case IN_SINE -> sine(t);
             case OUT_SINE -> out(sine(1.0F - t));
             case IN_OUT_SINE -> inOut(t, arg);
@@ -120,6 +120,12 @@ public enum BedrockEasing {
 
     private static float out(float value) {
         return 1.0F - value;
+    }
+
+    private static float step(float t, float arg) {
+        if (Float.isNaN(arg) || arg < 2.0F) return t > 0.0F ? 1.0F : 0.0F;
+        int steps = (int) arg;
+        return Math.min(steps - 1, (int) (t * steps)) / (float) steps;
     }
 
     private static float sine(float t) {

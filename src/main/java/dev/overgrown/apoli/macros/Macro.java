@@ -21,7 +21,7 @@ public record Macro(ResourceLocation id, ResourceLocation scope, List<String> pa
 
     public static <T> DataResult<Macro> parse(ResourceLocation id, ResourceLocation scope, Dynamic<T> definition) {
         return DEFINITION.parse(definition).flatMap(body ->
-            Placeholders.parameters("macro " + id, body.value(), body.parameters())
+            Placeholders.parameters("macro " + id, List.of(body.value()), body.parameters())
                 .map(parameters -> new Macro(id, scope, parameters, body.value())));
     }
 }

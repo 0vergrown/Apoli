@@ -33,39 +33,40 @@ public final class TextureOverlays {
         int color = FastColor.ARGB32.colorFromFloat(alpha, layer.red(), layer.green(), layer.blue());
         VertexConsumer consumer = buffers.getBuffer(
             OverlayRenderTypes.forMode(layer.mode(), bound, ageInTicks, layer.scrollSpeed()));
-        boolean scaled = layer.scale() != 1.0F;
-        if (scaled) {
-            pose.pushPose();
-            pose.scale(layer.scale(), layer.scale(), layer.scale());
-        }
+        PartInflation inflation = layer.scale() == 1.0F ? null : PartInflation.get();
         List<ModelPart> parts = layer.wholeModel() ? null : partsOf(model, layer.bodyParts(), subject);
         ModelPartNames.Named named = parts != null && !(model instanceof HumanoidModel<?>) && !(model instanceof ExtraModelParts)
             ? ModelPartNames.named(model) : null;
         EntityModelFeaturesCompat.holdPose();
         try {
             if (parts == null) {
+                boolean whole = inflation != null && !inflation.inflate(model, layer.scale());
+                if (whole) {
+                    pose.pushPose();
+                    pose.scale(layer.scale(), layer.scale(), layer.scale());
+                }
                 model.renderToBuffer(pose, consumer, light, OverlayTexture.NO_OVERLAY, color);
+                if (whole) pose.popPose();
             } else {
                 for (int i = 0; i < parts.size(); i++) {
                     ModelPart part = parts.get(i);
                     if (parts.indexOf(part) != i) continue;
                     ModelPart[] chain = named == null ? null : named.chain(part);
-                    if (chain == null || chain.length == 0) {
-                        part.render(pose, consumer, light, OverlayTexture.NO_OVERLAY, color);
-                        continue;
+                    boolean chained = chain != null && chain.length > 0;
+                    if (chained) {
+                        pose.pushPose();
+                        for (int c = 0; c < chain.length; c++) chain[c].translateAndRotate(pose);
                     }
-                    pose.pushPose();
-                    for (int c = 0; c < chain.length; c++) chain[c].translateAndRotate(pose);
+                    if (inflation != null) inflation.inflate(part, layer.scale());
                     part.render(pose, consumer, light, OverlayTexture.NO_OVERLAY, color);
-                    pose.popPose();
+                    if (inflation != null) inflation.restore();
+                    if (chained) pose.popPose();
                 }
                 parts.clear();
             }
         } finally {
+            if (inflation != null) inflation.restore();
             EntityModelFeaturesCompat.releasePose();
-        }
-        if (scaled) {
-            pose.popPose();
         }
     }
 
@@ -104,20 +105,18 @@ public final class TextureOverlays {
         int color = FastColor.ARGB32.colorFromFloat(alpha, layer.red(), layer.green(), layer.blue());
         VertexConsumer consumer = buffers.getBuffer(
             OverlayRenderTypes.forMode(layer.mode(), bound, ageInTicks, layer.scrollSpeed()));
-        boolean scaled = layer.scale() != 1.0F;
-        if (scaled) {
-            pose.pushPose();
-            pose.scale(layer.scale(), layer.scale(), layer.scale());
-        }
+        PartInflation inflation = layer.scale() == 1.0F ? null : PartInflation.get();
         EntityModelFeaturesCompat.holdPose();
         try {
+            if (inflation != null) {
+                inflation.inflate(arm, layer.scale());
+                inflation.inflate(sleeve, layer.scale());
+            }
             arm.render(pose, consumer, light, OverlayTexture.NO_OVERLAY, color);
             sleeve.render(pose, consumer, light, OverlayTexture.NO_OVERLAY, color);
         } finally {
+            if (inflation != null) inflation.restore();
             EntityModelFeaturesCompat.releasePose();
-        }
-        if (scaled) {
-            pose.popPose();
         }
     }
 

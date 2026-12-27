@@ -27,11 +27,11 @@ public final class Placeholders {
 
     private Placeholders() {}
 
-    public static DataResult<List<String>> parameters(String owner, Dynamic<?> template,
+    public static DataResult<List<String>> parameters(String owner, List<Dynamic<?>> templates,
                                                       Optional<List<String>> declared) {
         Set<String> found = new LinkedHashSet<>();
         if (declared.isEmpty()) {
-            scan(template, null, found);
+            for (Dynamic<?> template : templates) scan(template, null, found);
             return DataResult.success(List.copyOf(found));
         }
         List<String> names = List.copyOf(new LinkedHashSet<>(declared.get()));
@@ -41,13 +41,20 @@ public final class Placeholders {
                     + "\", and a parameter name cannot be empty or contain [ or ]");
             }
         }
-        scan(template, names, found);
+        for (Dynamic<?> template : templates) scan(template, names, found);
         for (String name : names) {
             if (!found.contains(name)) {
                 return DataResult.error(() -> owner + " declares parameter [" + name + "] but never uses it");
             }
         }
         return DataResult.success(names);
+    }
+
+    public static List<String> used(Dynamic<?> template, List<String> names) {
+        if (names.isEmpty()) return names;
+        Set<String> found = new LinkedHashSet<>();
+        scan(template, names, found);
+        return found.size() == names.size() ? names : List.copyOf(found);
     }
 
     public static <T> T substitute(DynamicOps<T> ops, T input, List<String> parameters,

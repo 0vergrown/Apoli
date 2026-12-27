@@ -113,6 +113,10 @@ public record SkillCost(List<SkillPoints> points, List<ItemCost> items, boolean 
         return reshaped;
     }
 
+    public SkillCost withPoints(int amount) {
+        return new SkillCost(amount > 0 ? List.of(SkillPoints.own(amount)) : List.of(), items, hidden);
+    }
+
     public boolean isFree() {
         return points.isEmpty() && items.isEmpty();
     }

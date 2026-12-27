@@ -258,7 +258,6 @@ public class MinionEntity extends Mob implements OwnableEntity, Temporary {
         super.readAdditionalSaveData(tag);
         this.setPersistenceRequired();
         this.setCanPickUpLoot(false);
-        this.setCustomNameVisible(false);
         if (tag.hasUUID("Owner")) this.setOwnerUUID(tag.getUUID("Owner"));
         if (tag.contains("Texture")) {
             ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("Texture"));

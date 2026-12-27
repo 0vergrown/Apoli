@@ -12,7 +12,6 @@ import dev.overgrown.apoli.client.render.AnimationPlayback;
 import dev.overgrown.apoli.client.render.AnimationPlayer;
 import dev.overgrown.apoli.client.render.GeometryRenderer;
 import dev.overgrown.apoli.entity.CustomProjectileEntity;
-import dev.overgrown.apoli.power.builtin.CustomModelRenderPower.GeometryRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Vec3i;
@@ -142,16 +141,30 @@ public final class CustomProjectileVisual extends AbstractEntityVisual<CustomPro
         private final ProjectilePlan.Layer layer;
         private final InstanceTree tree;
         private final Link root;
+        private ProjectilePlan.Tint tint;
 
         private LayerInstances(ProjectilePlan.Layer layer, InstanceTree tree) {
             this.layer = layer;
             this.tree = tree;
             this.root = Link.of(layer.skeleton, tree);
-            GeometryRender render = layer.render;
-            tree.traverse(instance -> instance.color(render.red(), render.green(), render.blue(), render.alpha()));
+            this.tint = layer.tint;
+            color(this.tint, 1.0F);
+        }
+
+        private void color(ProjectilePlan.Tint tint, float partialTick) {
+            float red = Mth.lerp(partialTick, tint.oldRed(), tint.red());
+            float green = Mth.lerp(partialTick, tint.oldGreen(), tint.green());
+            float blue = Mth.lerp(partialTick, tint.oldBlue(), tint.blue());
+            float alpha = Mth.lerp(partialTick, tint.oldAlpha(), tint.alpha());
+            this.tree.traverse(instance -> instance.color(red, green, blue, alpha));
         }
 
         private void draw(CustomProjectileEntity entity, float partialTick, int light, boolean relight, Matrix4f base) {
+            ProjectilePlan.Tint current = this.layer.tint;
+            if (current != this.tint || current.moving()) {
+                this.tint = current;
+                color(current, partialTick);
+            }
             CustomModel pose = this.layer.pose;
             GeometryRenderer.resetAll(pose);
             ProjectilePlan.AnimationClock clock = this.layer.clock;
@@ -159,7 +172,7 @@ public final class CustomProjectileVisual extends AbstractEntityVisual<CustomPro
                 float time = clock.animation().timeFor(
                     AnimationPlayback.elapsedSince(clock.startTick(), entity.tickCount, partialTick, clock.entry().speed()),
                     clock.entry().loop().orElse(null));
-                if (time >= 0.0F) AnimationPlayer.apply(pose, clock.animation(), time);
+                if (time >= 0.0F) AnimationPlayer.apply(pose, clock.animation(), time, entity);
             }
             GeometryRenderer.applyVisibility(pose, this.layer.render.bodyParts());
             this.root.sync();

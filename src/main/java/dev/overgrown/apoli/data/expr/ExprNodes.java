@@ -48,7 +48,7 @@ public final class ExprNodes {
         }
     }
 
-    public enum Op { ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, NE, LT, LE, GT, GE }
+    public enum Op { ADD, SUB, MUL, DIV, IDIV, MOD, POW, EQ, NE, LT, LE, GT, GE, SHL, SHR }
 
     public record Bin(Op op, ExprNode l, ExprNode r) implements ExprNode {
         @Override
@@ -69,6 +69,8 @@ public final class ExprNodes {
                 case LE -> a <= b ? 1.0 : 0.0;
                 case GT -> a > b ? 1.0 : 0.0;
                 case GE -> a >= b ? 1.0 : 0.0;
+                case SHL -> int32(a) << int32(b);
+                case SHR -> int32(a) >>> int32(b);
             };
         }
 
@@ -380,6 +382,10 @@ public final class ExprNodes {
         public double eval(@Nullable Entity entity, @Nullable PowerContainer container, @Nullable Level level, double value) {
             return ExprMemo.read(slot, child, entity, container, level, value);
         }
+    }
+
+    public static int int32(double v) {
+        return v >= -0x1p63 && v < 0x1p63 ? (int) (long) v : 0;
     }
 
     private static boolean allConstant(ExprNode[] args) {

@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.ApoliNetwork;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.FunctionalKey;
 import dev.overgrown.apoli.data.HudRender;
@@ -216,7 +217,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
                 String keyName = fk.key().key();
                 boolean down = down(held, uuid, keyName, now);
                 boolean edge = edges != null && edges.contains(keyName);
-                if (fk.key().continuous() ? down : edge) fk.action().ifPresent(a -> a.run(ctx));
+                if (fk.key().continuous() ? down : edge) run(fk.action(), id, ctx);
             }
 
             if (cfg.atomKeys.isEmpty()) continue;
@@ -224,7 +225,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
 
             if (st.holdLeft > 0) {
                 if (!down(held, uuid, cfg.atomKeys.get(st.progress - 1), now)) {
-                    breakRun(cfg, st, ctx);
+                    breakRun(id, cfg, st, ctx);
                     continue;
                 }
                 st.idle = 0;
@@ -241,7 +242,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
 
             if (st.progress > 0 && st.progress < cfg.atomKeys.size()) {
                 int gap = cfg.atomGap[st.progress];
-                if (gap > 0 && st.sinceAdvance > gap) breakRun(cfg, st, ctx);
+                if (gap > 0 && st.sinceAdvance > gap) breakRun(id, cfg, st, ctx);
             }
 
             if (edges == null) {
@@ -260,7 +261,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
             st.idle = 0;
             for (int e = 0; e < edges.size(); e++) {
                 if (st.holdLeft > 0) break;
-                if (feed(edges.get(e), cfg, st, ctx)) {
+                if (feed(edges.get(e), id, cfg, st, ctx)) {
                     st.pending = true;
                     st.completedNow = true;
                     break;
@@ -281,12 +282,16 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         st.pending = false;
     }
 
-    private static void breakRun(Config cfg, SeqState st, EntityCtx ctx) {
+    private static void run(Optional<EntityAction> action, ResourceLocation powerId, EntityCtx ctx) {
+        if (action.isPresent()) PowerCause.run(ctx.entity(), powerId, () -> action.get().run(ctx));
+    }
+
+    private static void breakRun(ResourceLocation powerId, Config cfg, SeqState st, EntityCtx ctx) {
         st.progress = 0;
         st.holdLeft = 0;
         st.idle = 0;
         st.sinceAdvance = 0;
-        cfg.failAction.ifPresent(a -> a.run(ctx));
+        run(cfg.failAction, powerId, ctx);
     }
 
     private void arbitrate(ServerPlayer player, PlayerState ps, EntityCtx ctx) {
@@ -351,7 +356,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         st.sinceAdvance = 0;
         int ticks = Math.max(PowerResources.cooldownTicks(cfg.cooldown, PowerContainer.of(player)), 0);
         st.cooldown = ticks;
-        cfg.successAction.ifPresent(a -> a.run(ctx));
+        run(cfg.successAction, powerId, ctx);
         ApoliNetwork.sendActivated(player, new PowerActivatedS2C(powerId, ticks));
     }
 
@@ -379,7 +384,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         return false;
     }
 
-    private boolean feed(String key, Config cfg, SeqState state, EntityCtx ctx) {
+    private boolean feed(String key, ResourceLocation powerId, Config cfg, SeqState state, EntityCtx ctx) {
         List<String> seq = cfg.atomKeys;
         int m = seq.size();
         int before = state.progress;
@@ -388,7 +393,7 @@ public final class ActionOnKeySequencePower extends PowerType<ActionOnKeySequenc
         if (seq.get(q).equals(key)) q++;
 
         if (q < before) {
-            cfg.failAction.ifPresent(a -> a.run(ctx));
+            run(cfg.failAction, powerId, ctx);
         }
         if (q != before) state.sinceAdvance = 0;
 

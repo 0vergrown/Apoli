@@ -42,6 +42,12 @@ public final class ModCompat {
 
     public static final boolean ENTITY_MODEL_FEATURES = FabricLoader.getInstance().isModLoaded("entity_model_features");
 
+    public static final boolean GECKOLIB = FabricLoader.getInstance().isModLoaded("geckolib");
+
+    public static final boolean TARGET_DUMMY = FabricLoader.getInstance().isModLoaded("dummmmmmy");
+
+    public static final boolean SOPHISTICATED_BACKPACKS = FabricLoader.getInstance().isModLoaded("sophisticatedbackpacks");
+
     public static final boolean BETTER_COMBAT = FabricLoader.getInstance().isModLoaded("bettercombat");
 
     public static final boolean WALKERS = FabricLoader.getInstance().isModLoaded("walkers");

@@ -5,7 +5,9 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.overgrown.apoli.condition.BiEntityCondition;
 import dev.overgrown.apoli.condition.EntityCondition;
+import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.condition.context.EntityCtx;
 import dev.overgrown.apoli.data.Expression;
 import dev.overgrown.apoli.data.TextureRef;
@@ -13,6 +15,8 @@ import dev.overgrown.apoli.power.PowerType;
 import dev.overgrown.apoli.codec.IdCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -43,17 +47,24 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
         Optional<Integer> regionWidth,
         Optional<Integer> regionHeight,
         Anchor anchor,
-        Optional<EntityCondition> condition
+        Optional<EntityCondition> condition,
+        Optional<BiEntityCondition> bientityCondition
     ) {
         public boolean shouldRender(EntityCtx ctx) {
             return condition.isEmpty() || condition.get().test(ctx);
+        }
+
+        public boolean shouldRender(Entity viewer, @Nullable Entity member) {
+            if (bientityCondition.isEmpty()) return true;
+            return member != null && bientityCondition.get().test(new BiEntityCtx(viewer, member, viewer.level()));
         }
 
         Entry withPlacement(Placement placement) {
             return new Entry(texture, strength, red, green, blue, drawMode, drawPhase, hideWithHud,
                 visibleInThirdPerson, guiScaleLock, placement.x(), placement.y(), placement.width(), placement.height(),
                 placement.u(), placement.v(), placement.textureWidth(), placement.textureHeight(),
-                placement.regionWidth(), placement.regionHeight(), placement.anchor(), placement.condition());
+                placement.regionWidth(), placement.regionHeight(), placement.anchor(), placement.condition(),
+                placement.bientityCondition());
         }
     }
 
@@ -137,7 +148,8 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
         Optional<Integer> regionWidth,
         Optional<Integer> regionHeight,
         Anchor anchor,
-        Optional<EntityCondition> condition
+        Optional<EntityCondition> condition,
+        Optional<BiEntityCondition> bientityCondition
     ) {}
 
     private static final MapCodec<Entry> APPEARANCE = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -155,7 +167,7 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
         new Entry(texture, strength, red, green, blue, drawMode, drawPhase, hideWithHud, thirdPerson, guiScaleLock,
             Expression.constant(0), Expression.constant(0), Optional.empty(), Optional.empty(),
             Expression.constant(0), Expression.constant(0), Optional.empty(), Optional.empty(),
-            Optional.empty(), Optional.empty(), Anchor.TOP_LEFT, Optional.empty())));
+            Optional.empty(), Optional.empty(), Anchor.TOP_LEFT, Optional.empty(), Optional.empty())));
 
     private static MapCodec<Placement> placement(boolean withCondition) {
         return RecordCodecBuilder.mapCodec(i -> i.group(
@@ -172,7 +184,8 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
             Anchor.CODEC.optionalFieldOf("anchor", Anchor.TOP_LEFT).forGetter(Placement::anchor),
             (withCondition
                 ? dev.overgrown.apoli.codec.LoggedOptionalField.strict("condition", EntityCondition.CODEC)
-                : MapCodec.unit(Optional.<EntityCondition>empty())).forGetter(Placement::condition)
+                : MapCodec.unit(Optional.<EntityCondition>empty())).forGetter(Placement::condition),
+            dev.overgrown.apoli.codec.LoggedOptionalField.strict("bientity_condition", BiEntityCondition.CODEC).forGetter(Placement::bientityCondition)
         ).apply(i, Placement::new));
     }
 
@@ -182,7 +195,7 @@ public final class OverlayPower extends PowerType<OverlayPower.Config> {
             pair -> pair.getFirst().withPlacement(pair.getSecond()),
             entry -> Pair.of(entry, new Placement(entry.x(), entry.y(), entry.width(), entry.height(),
                 entry.u(), entry.v(), entry.textureWidth(), entry.textureHeight(), entry.regionWidth(),
-                entry.regionHeight(), entry.anchor(), entry.condition())));
+                entry.regionHeight(), entry.anchor(), entry.condition(), entry.bientityCondition())));
     }
 
     private static final MapCodec<Entry> ENTRY_MAP_CODEC = entryCodec(false);

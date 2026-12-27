@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.action.EntityAction;
+import dev.overgrown.apoli.attribution.PowerCause;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.condition.context.EntityCtx;
@@ -117,9 +118,11 @@ public final class TogglePower extends PowerType<TogglePower.Config> {
             return;
         }
         depth[0]++;
+        boolean attributed = PowerCause.push(impl.rawOwner(), powerId);
         try {
             action.get().run(ctx);
         } finally {
+            if (attributed) PowerCause.pop();
             depth[0]--;
         }
     }
