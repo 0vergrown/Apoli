@@ -70,6 +70,17 @@ public final class NbtPathValue {
         return result;
     }
 
+    @Nullable
+    public static Tag first(@Nullable Tag root, NbtPathArgument.NbtPath path) {
+        if (root == null) return null;
+        try {
+            List<Tag> found = path.get(root);
+            return found.isEmpty() ? null : found.get(0);
+        } catch (CommandSyntaxException e) {
+            return null;
+        }
+    }
+
     public static double valueOf(Tag tag) {
         if (tag instanceof NumericTag numeric) return numeric.getAsDouble();
         if (tag instanceof StringTag string) return string.getAsString().length();

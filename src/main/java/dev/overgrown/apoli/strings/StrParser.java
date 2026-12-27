@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.expr.ExprParseException;
+import dev.overgrown.apoli.data.expr.ExprParser;
+import dev.overgrown.apoli.data.expr.ExprVars;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -103,6 +106,10 @@ public final class StrParser {
         }
         parts.add(new int[]{start, b});
         if (hasLowOperator(a, b)) {
+            if (hasNbtRead(a, b)) {
+                StrNode split = logic(a, b);
+                return split != null ? split : number(a, b);
+            }
             try {
                 return number(a, b);
             } catch (ParseException e) {
@@ -183,6 +190,19 @@ public final class StrParser {
         return false;
     }
 
+    private boolean hasNbtRead(int a, int b) {
+        for (int i = a; i + 1 < b; i++) {
+            if (isNbtRead(i)) return true;
+        }
+        return false;
+    }
+
+    private boolean isNbtRead(int i) {
+        Tok tok = toks.get(i);
+        return tok.kind() == K.WORD && (tok.text().equals("nbt") || tok.text().equals("data"))
+            && i + 1 < toks.size() && toks.get(i + 1).kind() == K.LB;
+    }
+
     private static boolean endsValue(K kind) {
         return kind == K.STR || kind == K.NUM || kind == K.WORD || kind == K.RP || kind == K.RB;
     }
@@ -207,6 +227,16 @@ public final class StrParser {
         if (first.kind() == K.LP && matching(a) == b - 1) {
             StrNode inner = span(a + 1, b - 1);
             return inner instanceof StrNodes.Num ? number(a, b) : inner;
+        }
+        if (isNbtRead(a) && b - a >= 3 && matching(a + 1) == b - 1) {
+            String inner = src.substring(toks.get(a + 1).end(), toks.get(b - 1).start());
+            try {
+                ExprVars.NbtRead read = ExprVars.nbtRead(ExprParser.splitArguments(inner), first.text(), first.start());
+                usesPeer |= read.needsPeer();
+                return new StrNodes.Nbt(read);
+            } catch (ExprParseException e) {
+                throw new ParseException(e.getMessage());
+            }
         }
         if (first.kind() == K.WORD && b - a >= 3 && toks.get(a + 1).kind() == K.LP && matching(a + 1) == b - 1) {
             StrFunctions.Def def = StrFunctions.get(first.text());
