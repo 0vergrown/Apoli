@@ -90,7 +90,7 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
         ResourceLocation parent = ApoliPowers.parentOf(powerId);
         if (entity == null || parent == null || !cfg.startValue().isConstant()) return "";
         PowerContainer holder = PowerContainer.of(entity);
-        return holder != null && holder.hasPower(parent) ? trim(cfg.startValue().eval(entity), cfg.maxLength()) : "";
+        return holder != null && holder.hasPower(parent) && !holder.hasPower(powerId) ? trim(cfg.startValue().eval(entity), cfg.maxLength()) : "";
     }
 
     public static @Nullable String textOf(@Nullable Entity entity, String source) {
@@ -113,7 +113,11 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
     }
 
     public static @Nullable Object read(@Nullable PowerContainer holder, ResourceLocation powerId) {
-        if (!(holder instanceof PowerContainerImpl impl) || !holder.hasPower(powerId) || config(powerId) == null) return null;
+        if (holder == null || !holder.hasPower(powerId) || config(powerId) == null) return null;
+        if (!(holder instanceof PowerContainerImpl impl)) {
+            Entity owner = holder.rawOwner();
+            return owner != null && owner.level().isClientSide ? read(owner, powerId) : null;
+        }
         Object value = decode(impl.getAuxNbt(powerId), impl.rawOwner() == null ? null : impl.rawOwner().registryAccess());
         return value == null ? "" : value;
     }

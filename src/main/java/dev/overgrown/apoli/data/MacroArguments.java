@@ -97,7 +97,7 @@ public record MacroArguments(Optional<ResourceLocation> storage, String path, Op
             String key = entry.getKey();
             OptionalDouble value = container == null ? OptionalDouble.empty() : PowerResources.read(container, powerId);
             if (value.isEmpty()) {
-                Object text = StringResourcePower.valueOf(holder, powerId);
+                Object text = holder == null ? null : StringResourcePower.valueOf(holder, powerId);
                 if (text != null) {
                     out.putString(key, Strs.plain(text));
                     continue;
