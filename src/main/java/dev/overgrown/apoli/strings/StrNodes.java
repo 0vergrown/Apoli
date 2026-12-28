@@ -2,6 +2,12 @@ package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.NbtPathValue;
+import dev.overgrown.apoli.data.expr.ExprVars;
+import dev.overgrown.apoli.power.ApoliPowers;
+import dev.overgrown.apoli.power.PowerContainer;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -36,9 +42,41 @@ public final class StrNodes {
     public record Ref(ResourceLocation id, Expression number) implements StrNode {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
-            if (entity == null) return 0.0;
-            Object text = StringResourcePower.read(entity, id);
-            return text != null ? text : number.eval(entity);
+            Object text = StringResourcePower.valueOf(entity, id);
+            if (text != null) return text;
+            return entity == null ? (Object) 0.0 : number.eval(entity);
+        }
+    }
+
+    public record WholeId(ResourceLocation id, @Nullable StrNode otherwise) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            Object text = StringResourcePower.valueOf(entity, id);
+            if (text != null) return text;
+            if (otherwise != null && ApoliPowers.get(id) == null) return otherwise.eval(entity, level);
+            return ExprVars.readResource(entity == null ? null : PowerContainer.of(entity), id);
+        }
+    }
+
+    public record TextOrNumber(ResourceLocation[] ids, StrNode text, StrNode number) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            for (ResourceLocation id : ids) {
+                if (StringResourcePower.config(id) != null) return text.eval(entity, level);
+            }
+            return number.eval(entity, level);
+        }
+    }
+
+    public record Nbt(ExprVars.NbtRead read) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            Tag root = read.root().get(entity, read.needsContainer() && entity != null ? PowerContainer.of(entity) : null, level, 0);
+            if (read.aggregator() != NbtPathValue.FIRST) return NbtPathValue.read(root, read.path(), read.aggregator());
+            Tag tag = NbtPathValue.first(root, read.path());
+            if (tag == null) return "";
+            if (tag instanceof NumericTag number) return number.getAsDouble();
+            return Strs.cap(tag.getAsString());
         }
     }
 
@@ -66,9 +104,9 @@ public final class StrNodes {
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
             Object l = left.eval(entity, level);
             Object r = right.eval(entity, level);
-            if (equality && !(l instanceof Double && r instanceof Double)) {
-                return Strs.bool(Strs.plain(l).equals(Strs.plain(r)) == (op == Comparison.EQUAL));
-            }
+            if (left instanceof Nbt || left instanceof Ref) l = Strs.alignTo(l, r);
+            if (right instanceof Nbt || right instanceof Ref) r = Strs.alignTo(r, l);
+            if (equality) return Strs.bool(Strs.same(l, r) == (op == Comparison.EQUAL));
             return Strs.bool(op.compare(Strs.number(l), Strs.number(r)));
         }
     }
