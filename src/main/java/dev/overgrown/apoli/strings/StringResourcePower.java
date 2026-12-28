@@ -82,6 +82,24 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
         return power != null && power.config() instanceof Cfg cfg ? cfg : null;
     }
 
+    public static @Nullable Object valueOf(@Nullable Entity entity, ResourceLocation powerId) {
+        Object held = entity == null ? null : read(entity, powerId);
+        if (held != null) return held;
+        Cfg cfg = config(powerId);
+        if (cfg == null) return null;
+        ResourceLocation parent = ApoliPowers.parentOf(powerId);
+        if (entity == null || parent == null || !cfg.startValue().isConstant()) return "";
+        PowerContainer holder = PowerContainer.of(entity);
+        return holder != null && holder.hasPower(parent) && !holder.hasPower(powerId) ? trim(cfg.startValue().eval(entity), cfg.maxLength()) : "";
+    }
+
+    public static @Nullable String textOf(@Nullable Entity entity, String source) {
+        if (source.indexOf(':') <= 0) return null;
+        ResourceLocation id = ResourceLocation.tryParse(source.trim());
+        Object value = id == null ? null : valueOf(entity, id);
+        return value == null ? null : Strs.plain(value);
+    }
+
     public static @Nullable Object read(Entity entity, ResourceLocation powerId) {
         if (entity.level().isClientSide) {
             return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT ? dev.overgrown.apoli.strings.client.ClientStringResources.read(entity, powerId) : null;
@@ -95,7 +113,11 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
     }
 
     public static @Nullable Object read(@Nullable PowerContainer holder, ResourceLocation powerId) {
-        if (!(holder instanceof PowerContainerImpl impl) || !holder.hasPower(powerId) || config(powerId) == null) return null;
+        if (holder == null || !holder.hasPower(powerId) || config(powerId) == null) return null;
+        if (!(holder instanceof PowerContainerImpl impl)) {
+            Entity owner = holder.rawOwner();
+            return owner != null && owner.level().isClientSide ? read(owner, powerId) : null;
+        }
         Object value = decode(impl.getAuxNbt(powerId), impl.rawOwner() == null ? null : impl.rawOwner().registryAccess());
         return value == null ? "" : value;
     }

@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.data.expr;
 
 import dev.overgrown.apoli.power.PowerContainer;
+import dev.overgrown.apoli.strings.StringResourcePower;
+import dev.overgrown.apoli.strings.Strs;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -77,6 +80,20 @@ public final class ExprNodes {
         @Override
         public boolean isConstant() {
             return l.isConstant() && r.isConstant();
+        }
+    }
+
+    public record IdCompare(boolean equal, ResourceLocation leftId, ResourceLocation rightId, ExprNode l, ExprNode r) implements ExprNode {
+        @Override
+        public double eval(@Nullable Entity entity, @Nullable PowerContainer container, @Nullable Level level, double value) {
+            boolean leftText = entity != null && StringResourcePower.config(leftId) != null;
+            boolean rightText = entity != null && StringResourcePower.config(rightId) != null;
+            if (!leftText && !rightText) {
+                return (l.eval(entity, container, level, value) == r.eval(entity, container, level, value)) == equal ? 1.0 : 0.0;
+            }
+            Object left = leftText ? StringResourcePower.valueOf(entity, leftId) : (Object) l.eval(entity, container, level, value);
+            Object right = rightText ? StringResourcePower.valueOf(entity, rightId) : (Object) r.eval(entity, container, level, value);
+            return Strs.same(Strs.alignTo(left, right), Strs.alignTo(right, left)) == equal ? 1.0 : 0.0;
         }
     }
 

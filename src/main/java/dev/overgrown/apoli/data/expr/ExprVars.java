@@ -13,6 +13,8 @@ import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.NightVisionPower;
+import dev.overgrown.apoli.strings.StringResourcePower;
+import dev.overgrown.apoli.strings.Strs;
 import dev.overgrown.apoli.util.KnownMotion;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -139,7 +141,9 @@ public final class ExprVars {
     public static double readResource(@Nullable PowerContainer container, ResourceLocation id) {
         if (container == null) return 0;
         OptionalDouble value = PowerResources.read(container, id);
-        return value.isPresent() ? value.getAsDouble() : container.getAuxDoubleOr(id, 0);
+        if (value.isPresent()) return value.getAsDouble();
+        Object text = StringResourcePower.read(container, id);
+        return text != null ? Strs.number(text) : container.getAuxDoubleOr(id, 0);
     }
 
     public static double readResourceAt(@Nullable PowerContainer container, ResourceLocation id, int slot) {
@@ -307,7 +311,23 @@ public final class ExprVars {
     private static final int NBT_BLOCK = 4;
     private static final int NBT_STORAGE = 5;
 
+    @FunctionalInterface
+    public interface NbtRoot {
+        @Nullable net.minecraft.nbt.Tag get(@Nullable Entity entity, @Nullable PowerContainer container,
+                                            @Nullable Level level, double value);
+    }
+
+    public record NbtRead(NbtRoot root, net.minecraft.commands.arguments.NbtPathArgument.NbtPath path, int aggregator,
+                          boolean needsContainer, boolean needsPeer) {}
+
     private static ResolvedVar nbt(java.util.List<String> args, String name, int at) throws ExprParseException {
+        NbtRead read = nbtRead(args, name, at);
+        return new ResolvedVar((entity, container, level, value) ->
+            NbtPathValue.read(read.root().get(entity, container, level, value), read.path(), read.aggregator()),
+            read.needsContainer(), read.needsPeer());
+    }
+
+    public static NbtRead nbtRead(java.util.List<String> args, String name, int at) throws ExprParseException {
         if (args.isEmpty() || args.get(0).isEmpty()) {
             throw new ExprParseException(name + "[source, path] expects an NBT path", at);
         }
@@ -400,10 +420,9 @@ public final class ExprVars {
         ExprNode x = blockX;
         ExprNode y = blockY;
         ExprNode z = blockZ;
-        int finalAggregator = aggregator;
-        return new ResolvedVar((entity, container, level, value) -> {
+        return new NbtRead((entity, container, level, value) -> {
             Level world = levelOf(entity, level);
-            net.minecraft.nbt.Tag root = switch (finalSource) {
+            return switch (finalSource) {
                 case NBT_TARGET -> NbtSources.ofEntity(peerOr(ExprPeer.TARGET, entity));
                 case NBT_ACTOR -> NbtSources.ofEntity(peerOr(ExprPeer.ACTOR, entity));
                 case NBT_SLOT -> NbtSources.ofStack(SlotStacks.get(entity, finalSlot), world);
@@ -414,8 +433,7 @@ public final class ExprVars {
                 case NBT_STORAGE -> NbtSources.ofStorage(world, finalStorage);
                 default -> NbtSources.ofEntity(entity);
             };
-            return NbtPathValue.read(root, path, finalAggregator);
-        }, needsContainer, needsPeer);
+        }, path, aggregator, needsContainer, needsPeer);
     }
 
     private static @Nullable Entity peerOr(int slot, @Nullable Entity fallback) {

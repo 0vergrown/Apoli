@@ -1,6 +1,9 @@
 package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.expr.ExprParseException;
+import dev.overgrown.apoli.data.expr.ExprParser;
+import dev.overgrown.apoli.data.expr.ExprVars;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -64,6 +67,25 @@ public final class StrParser {
     }
 
     public static Result expression(String src) throws ParseException {
+        ResourceLocation id = unusualId(src.trim());
+        if (id == null) return parse(src);
+        try {
+            Result parsed = parse(src);
+            return new Result(new StrNodes.WholeId(id, parsed.root()), parsed.usesPeer());
+        } catch (ParseException e) {
+            return new Result(new StrNodes.WholeId(id, null), false);
+        }
+    }
+
+    private static ResourceLocation unusualId(String text) {
+        int colon = text.indexOf(':');
+        if (colon <= 0 || colon == text.length() - 1) return null;
+        boolean plain = !Character.isDigit(text.charAt(0));
+        for (int i = 0; i < colon && plain; i++) plain = text.charAt(i) != '-' && text.charAt(i) != '.';
+        return plain ? null : ResourceLocation.tryParse(text);
+    }
+
+    private static Result parse(String src) throws ParseException {
         StrParser parser = new StrParser(src);
         if (parser.toks.isEmpty()) throw new ParseException("empty expression");
         StrNode root = parser.span(0, parser.toks.size());
@@ -103,8 +125,15 @@ public final class StrParser {
         }
         parts.add(new int[]{start, b});
         if (hasLowOperator(a, b)) {
+            if (hasNbtRead(a, b)) {
+                StrNode split = logic(a, b);
+                return split != null ? split : number(a, b);
+            }
             try {
-                return number(a, b);
+                StrNode number = number(a, b);
+                ResourceLocation[] ids = ids(a, b);
+                StrNode text = ids.length == 0 ? null : textSplit(a, b);
+                return text == null ? number : new StrNodes.TextOrNumber(ids, text, number);
             } catch (ParseException e) {
                 StrNode split = logic(a, b);
                 if (split == null) throw e;
@@ -121,12 +150,33 @@ public final class StrParser {
         return allNumbers ? number(a, b) : new StrNodes.Concat(nodes);
     }
 
+    private ResourceLocation[] ids(int a, int b) {
+        List<ResourceLocation> ids = new ArrayList<>(2);
+        for (int i = a; i < b; i++) {
+            Tok tok = toks.get(i);
+            ResourceLocation id = tok.kind() == K.WORD && tok.text().indexOf(':') > 0 ? ResourceLocation.tryParse(tok.text()) : null;
+            if (id != null && !ids.contains(id)) ids.add(id);
+        }
+        return ids.toArray(new ResourceLocation[0]);
+    }
+
+    private StrNode textSplit(int a, int b) {
+        try {
+            return logic(a, b);
+        } catch (ParseException e) {
+            return null;
+        }
+    }
+
     private StrNode logic(int a, int b) throws ParseException {
         int or = findPair(a, b, '|');
-        if (or >= 0) return new StrNodes.Logic(span(a, or), false, span(or + 2, b));
+        if (or >= 0) return new StrNodes.Logic(span(a, or), false, span(or + pairWidth(or, b), b));
         int and = findPair(a, b, '&');
-        if (and >= 0) return new StrNodes.Logic(span(a, and), true, span(and + 2, b));
+        if (and >= 0) return new StrNodes.Logic(span(a, and), true, span(and + pairWidth(and, b), b));
         int depth = 0;
+        int at = -1;
+        int after = -1;
+        String symbol = null;
         for (int i = a; i < b; i++) {
             Tok tok = toks.get(i);
             if (tok.kind() == K.LP || tok.kind() == K.LB) depth++;
@@ -140,10 +190,13 @@ public final class StrParser {
                     op.append(toks.get(end).text());
                     end++;
                 }
-                return StrNodes.Compare.of(span(a, i), op.toString(), span(end, b));
+                at = i;
+                after = end;
+                symbol = op.toString();
+                i = end - 1;
             }
         }
-        return null;
+        return at < 0 ? null : StrNodes.Compare.of(span(a, at), symbol, span(after, b));
     }
 
     private boolean isShift(int i, int b) {
@@ -162,14 +215,18 @@ public final class StrParser {
 
     private int findPair(int a, int b, char c) {
         int depth = 0;
-        for (int i = a; i + 1 < b; i++) {
+        for (int i = a; i < b; i++) {
             Tok tok = toks.get(i);
             if (tok.kind() == K.LP || tok.kind() == K.LB) depth++;
             else if (tok.kind() == K.RP || tok.kind() == K.RB) depth--;
-            else if (depth == 0 && tok.kind() == K.OP && tok.text().charAt(0) == c
-                && toks.get(i + 1).kind() == K.OP && toks.get(i + 1).text().charAt(0) == c) return i;
+            else if (depth == 0 && tok.kind() == K.OP && tok.text().charAt(0) == c) return i;
         }
         return -1;
+    }
+
+    private int pairWidth(int i, int b) {
+        Tok next = i + 1 < b ? toks.get(i + 1) : null;
+        return next != null && next.kind() == K.OP && next.text().equals(toks.get(i).text()) && next.start() == toks.get(i).end() ? 2 : 1;
     }
 
     private boolean hasLowOperator(int a, int b) {
@@ -181,6 +238,19 @@ public final class StrParser {
             else if (depth == 0 && tok.kind() == K.OP && ("&|?".indexOf(tok.text().charAt(0)) >= 0 || isCompare(i, b))) return true;
         }
         return false;
+    }
+
+    private boolean hasNbtRead(int a, int b) {
+        for (int i = a; i + 1 < b; i++) {
+            if (isNbtRead(i)) return true;
+        }
+        return false;
+    }
+
+    private boolean isNbtRead(int i) {
+        Tok tok = toks.get(i);
+        return tok.kind() == K.WORD && (tok.text().equals("nbt") || tok.text().equals("data"))
+            && i + 1 < toks.size() && toks.get(i + 1).kind() == K.LB;
     }
 
     private static boolean endsValue(K kind) {
@@ -208,10 +278,30 @@ public final class StrParser {
             StrNode inner = span(a + 1, b - 1);
             return inner instanceof StrNodes.Num ? number(a, b) : inner;
         }
+        if (isNbtRead(a) && b - a >= 3 && matching(a + 1) == b - 1) {
+            String inner = src.substring(toks.get(a + 1).end(), toks.get(b - 1).start());
+            try {
+                ExprVars.NbtRead read = ExprVars.nbtRead(ExprParser.splitArguments(inner), first.text(), first.start());
+                usesPeer |= read.needsPeer();
+                return new StrNodes.Nbt(read);
+            } catch (ExprParseException e) {
+                throw new ParseException(e.getMessage());
+            }
+        }
         if (first.kind() == K.WORD && b - a >= 3 && toks.get(a + 1).kind() == K.LP && matching(a + 1) == b - 1) {
             StrFunctions.Def def = StrFunctions.get(first.text());
             if (def != null) {
-                List<StrNode> args = def.takesName() ? name(def, a + 2, b - 1) : arguments(a + 2, b - 1);
+                List<StrNode> args;
+                try {
+                    args = def.takesName() ? name(def, a + 2, b - 1) : arguments(a + 2, b - 1);
+                } catch (ParseException e) {
+                    if (!def.numericTwin()) throw e;
+                    try {
+                        return number(a, b);
+                    } catch (ParseException ignored) {
+                        throw e;
+                    }
+                }
                 if (args.size() < def.minArgs() || args.size() > def.maxArgs()) {
                     throw new ParseException(def.name() + "(...) takes " + arity(def) + " argument(s), got " + args.size());
                 }
