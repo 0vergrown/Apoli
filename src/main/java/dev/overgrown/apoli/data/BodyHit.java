@@ -9,7 +9,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -17,7 +16,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 public final class BodyHit {
 
@@ -30,9 +28,6 @@ public final class BodyHit {
     private static final String[] METHODS = {"projectile", "melee", "position", "damage type tag", "random"};
 
     private static final double GRAZE = 16.0;
-    private static final double GRAZE_BLOCKS = 0.0625;
-
-    public static final TagKey<EntityType<?>> HUMANOID = TagKey.create(Registries.ENTITY_TYPE, Apoli.id("humanoid"));
 
     private record Route(TagKey<DamageType> tag, BodyPart part) {}
 
@@ -120,10 +115,6 @@ public final class BodyHit {
         return hit;
     }
 
-    public static boolean isHumanoid(LivingEntity entity) {
-        return entity instanceof Player || entity.getType().is(HUMANOID);
-    }
-
     private static BodyHit compute(LivingEntity target, DamageSource source) {
         RandomSource random = target.getRandom();
         for (Route route : ROUTES) {
@@ -180,12 +171,10 @@ public final class BodyHit {
 
     private static BodyHit cast(LivingEntity target, double ox, double oy, double oz,
                                 double dx, double dy, double dz, int method) {
-        if (!isHumanoid(target)) {
-            return castBox(target, ox, oy, oz, dx, dy, dz, method);
-        }
-        HumanoidPose pose = HumanoidPose.of(target);
-        BodyFrame frame = BodyFrame.of(target);
-        float[] poses = pose.poses();
+        EntityLimbs shape = EntityLimbs.of(target);
+        EntityLimbs limbs = shape.posed(target);
+        BodyFrame frame = BodyFrame.of(target, shape);
+        float[] poses = limbs.poses();
         double[] scratch = new double[3];
 
         frame.worldToModel(ox - target.getX(), oy - target.getY(), oz - target.getZ(), scratch);
@@ -198,132 +187,88 @@ public final class BodyHit {
         double modelDZ = scratch[2];
 
         int hitLimb = -1;
+        int hitSlot = -1;
         double hitT = Double.POSITIVE_INFINITY;
         double hitX = 0.0;
         double hitY = 0.0;
         double hitZ = 0.0;
         int nearLimb = HumanoidPose.BODY;
+        int nearSlot = HumanoidPose.BODY;
         double nearDistance = Double.POSITIVE_INFINITY;
         double nearX = 0.0;
         double nearY = 0.0;
         double nearZ = 0.0;
 
         for (int limb = 0; limb < HumanoidPose.PART_COUNT; limb++) {
-            int at = limb * PoseMath.STRIDE;
-            PoseMath.parentToLocal(poses, at, modelX, modelY, modelZ, scratch);
-            double localX = scratch[0];
-            double localY = scratch[1];
-            double localZ = scratch[2];
-            PoseMath.directionToLocal(poses, at, modelDX, modelDY, modelDZ, scratch);
-            double localDX = scratch[0];
-            double localDY = scratch[1];
-            double localDZ = scratch[2];
+            int first = limbs.firstSlot(limb);
+            int last = first + limbs.slotCount(limb);
+            for (int slot = first; slot < last; slot++) {
+                int at = slot * PoseMath.STRIDE;
+                PoseMath.parentToLocal(poses, at, modelX, modelY, modelZ, scratch);
+                double localX = scratch[0];
+                double localY = scratch[1];
+                double localZ = scratch[2];
+                PoseMath.directionToLocal(poses, at, modelDX, modelDY, modelDZ, scratch);
+                double localDX = scratch[0];
+                double localDY = scratch[1];
+                double localDZ = scratch[2];
 
-            double t = slab(limb, localX, localY, localZ, localDX, localDY, localDZ);
-            if (t >= 0.0 && t < hitT) {
-                hitT = t;
-                hitLimb = limb;
-                hitX = localX + localDX * t;
-                hitY = localY + localDY * t;
-                hitZ = localZ + localDZ * t;
-            }
+                double t = slab(limbs, slot, localX, localY, localZ, localDX, localDY, localDZ);
+                if (t >= 0.0 && t < hitT) {
+                    hitT = t;
+                    hitLimb = limb;
+                    hitSlot = slot;
+                    hitX = localX + localDX * t;
+                    hitY = localY + localDY * t;
+                    hitZ = localZ + localDZ * t;
+                }
 
-            double centreX = (HumanoidPose.boxMin(limb, 0) + HumanoidPose.boxMax(limb, 0)) * 0.5;
-            double centreY = (HumanoidPose.boxMin(limb, 1) + HumanoidPose.boxMax(limb, 1)) * 0.5;
-            double centreZ = (HumanoidPose.boxMin(limb, 2) + HumanoidPose.boxMax(limb, 2)) * 0.5;
-            double lengthSqr = localDX * localDX + localDY * localDY + localDZ * localDZ;
-            double along = lengthSqr < 1.0E-12 ? 0.0 : Mth.clamp(
-                ((centreX - localX) * localDX + (centreY - localY) * localDY + (centreZ - localZ) * localDZ) / lengthSqr,
-                0.0, 1.0);
-            double closestX = localX + localDX * along;
-            double closestY = localY + localDY * along;
-            double closestZ = localZ + localDZ * along;
-            double clampedX = clamp(limb, 0, closestX);
-            double clampedY = clamp(limb, 1, closestY);
-            double clampedZ = clamp(limb, 2, closestZ);
-            double distance = sqr(closestX - clampedX) + sqr(closestY - clampedY) + sqr(closestZ - clampedZ);
-            if (distance < nearDistance) {
-                nearDistance = distance;
-                nearLimb = limb;
-                nearX = clampedX;
-                nearY = clampedY;
-                nearZ = clampedZ;
+                double centreX = (limbs.min(slot, 0) + limbs.max(slot, 0)) * 0.5;
+                double centreY = (limbs.min(slot, 1) + limbs.max(slot, 1)) * 0.5;
+                double centreZ = (limbs.min(slot, 2) + limbs.max(slot, 2)) * 0.5;
+                double lengthSqr = localDX * localDX + localDY * localDY + localDZ * localDZ;
+                double along = lengthSqr < 1.0E-12 ? 0.0 : Mth.clamp(
+                    ((centreX - localX) * localDX + (centreY - localY) * localDY + (centreZ - localZ) * localDZ) / lengthSqr,
+                    0.0, 1.0);
+                double closestX = localX + localDX * along;
+                double closestY = localY + localDY * along;
+                double closestZ = localZ + localDZ * along;
+                double clampedX = clamp(limbs, slot, 0, closestX);
+                double clampedY = clamp(limbs, slot, 1, closestY);
+                double clampedZ = clamp(limbs, slot, 2, closestZ);
+                double distance = sqr(closestX - clampedX) + sqr(closestY - clampedY) + sqr(closestZ - clampedZ);
+                if (distance < nearDistance) {
+                    nearDistance = distance;
+                    nearLimb = limb;
+                    nearSlot = slot;
+                    nearX = clampedX;
+                    nearY = clampedY;
+                    nearZ = clampedZ;
+                }
             }
         }
 
         int limb = hitLimb >= 0 ? hitLimb : nearLimb;
-        double localX = hitLimb >= 0 ? clamp(limb, 0, hitX) : nearX;
-        double localY = hitLimb >= 0 ? clamp(limb, 1, hitY) : nearY;
-        double localZ = hitLimb >= 0 ? clamp(limb, 2, hitZ) : nearZ;
+        int slot = hitLimb >= 0 ? hitSlot : nearSlot;
+        double localX = hitLimb >= 0 ? clamp(limbs, slot, 0, hitX) : nearX;
+        double localY = hitLimb >= 0 ? clamp(limbs, slot, 1, hitY) : nearY;
+        double localZ = hitLimb >= 0 ? clamp(limbs, slot, 2, hitZ) : nearZ;
+        boolean precise = hitLimb >= 0 || nearDistance <= GRAZE
+            || !limbs.isHuman() && touches(target.getBoundingBox(), ox, oy, oz, dx, dy, dz);
 
-        PoseMath.localToParent(poses, limb * PoseMath.STRIDE, localX, localY, localZ, scratch);
+        PoseMath.localToParent(poses, slot * PoseMath.STRIDE, localX, localY, localZ, scratch);
         frame.modelToWorld(scratch[0], scratch[1], scratch[2], scratch);
-        return normalised(target, limb, localX, localY, localZ,
-            target.getX() + scratch[0], target.getY() + scratch[1], target.getZ() + scratch[2], method,
-            hitLimb >= 0 || nearDistance <= GRAZE);
+        double worldX = target.getX() + scratch[0];
+        double worldY = target.getY() + scratch[1];
+        double worldZ = target.getZ() + scratch[2];
+        limb = limbs.limbAt(slot, limb, localY, localZ);
+        limbs.humanPoint(slot, limb, localX, localY, localZ, scratch);
+        return normalised(target, limb, scratch[0], scratch[1], scratch[2], worldX, worldY, worldZ, method, precise);
     }
 
-    private static BodyHit castBox(LivingEntity target, double ox, double oy, double oz,
-                                   double dx, double dy, double dz, int method) {
-        AABB box = target.getBoundingBox();
+    private static boolean touches(AABB box, double ox, double oy, double oz, double dx, double dy, double dz) {
         Vec3 from = new Vec3(ox, oy, oz);
-        Optional<Vec3> clip = box.clip(from, from.add(dx, dy, dz));
-        double px;
-        double py;
-        double pz;
-        boolean touched = true;
-        if (clip.isPresent()) {
-            px = clip.get().x;
-            py = clip.get().y;
-            pz = clip.get().z;
-        } else if (box.contains(from)) {
-            px = ox;
-            py = oy;
-            pz = oz;
-        } else {
-            Vec3 centre = box.getCenter();
-            double lengthSqr = dx * dx + dy * dy + dz * dz;
-            double along = lengthSqr < 1.0E-12 ? 0.0 : Mth.clamp(
-                ((centre.x - ox) * dx + (centre.y - oy) * dy + (centre.z - oz) * dz) / lengthSqr, 0.0, 1.0);
-            double rayX = ox + dx * along;
-            double rayY = oy + dy * along;
-            double rayZ = oz + dz * along;
-            px = Mth.clamp(rayX, box.minX, box.maxX);
-            py = Mth.clamp(rayY, box.minY, box.maxY);
-            pz = Mth.clamp(rayZ, box.minZ, box.maxZ);
-            touched = sqr(rayX - px) + sqr(rayY - py) + sqr(rayZ - pz) <= GRAZE_BLOCKS;
-        }
-
-        double[] normal = new double[3];
-        normalise(target, px, py, pz, normal);
-        double modelX = normal[0] * 5.0;
-        double modelY = normal[1] <= 0.5 ? 24.0 - normal[1] * 24.0
-            : normal[1] <= 0.88 ? 12.0 - (normal[1] - 0.5) / 0.38 * 12.0
-            : -(normal[1] - 0.88) / 0.12 * 8.0;
-        double modelZ = normal[2] * 2.0;
-
-        float[] rest = HumanoidPose.REST.poses();
-        double[] scratch = new double[3];
-        int bestLimb = HumanoidPose.BODY;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        double bestX = 0.0;
-        double bestY = 0.0;
-        double bestZ = 0.0;
-        for (int limb = 0; limb < HumanoidPose.PART_COUNT; limb++) {
-            PoseMath.parentToLocal(rest, limb * PoseMath.STRIDE, modelX, modelY, modelZ, scratch);
-            double clampedX = clamp(limb, 0, scratch[0]);
-            double clampedY = clamp(limb, 1, scratch[1]);
-            double clampedZ = clamp(limb, 2, scratch[2]);
-            double distance = sqr(scratch[0] - clampedX) + sqr(scratch[1] - clampedY) + sqr(scratch[2] - clampedZ);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestLimb = limb;
-                bestX = clampedX;
-                bestY = clampedY;
-                bestZ = clampedZ;
-            }
-        }
-        return new BodyHit(bestLimb, bestX, bestY, bestZ, normal[0], normal[1], normal[2], method, touched);
+        return box.contains(from) || box.clip(from, from.add(dx, dy, dz)).isPresent();
     }
 
     private static BodyHit tagged(LivingEntity target, BodyPart part, int method, RandomSource random) {
@@ -331,21 +276,16 @@ public final class BodyHit {
         float[] local = new float[3];
         part.centreInto(limb, local);
         double[] scratch = new double[3];
-        if (isHumanoid(target)) {
-            HumanoidPose pose = HumanoidPose.of(target);
-            PoseMath.localToParent(pose.poses(), limb * PoseMath.STRIDE, local[0], local[1], local[2], scratch);
-            BodyFrame.of(target).modelToWorld(scratch[0], scratch[1], scratch[2], scratch);
-            return normalised(target, limb, local[0], local[1], local[2],
-                target.getX() + scratch[0], target.getY() + scratch[1], target.getZ() + scratch[2], method, false);
+        EntityLimbs shape = EntityLimbs.of(target);
+        EntityLimbs limbs = shape.posed(target);
+        if (limbs.isHuman()) {
+            PoseMath.localToParent(limbs.poses(), limb * PoseMath.STRIDE, local[0], local[1], local[2], scratch);
+        } else {
+            limbs.limbPoint(limb, local[0], local[1], local[2], scratch);
         }
-        PoseMath.localToParent(HumanoidPose.REST.poses(), limb * PoseMath.STRIDE, local[0], local[1], local[2], scratch);
-        double modelY = scratch[1];
-        double normalY = modelY >= 12.0 ? (24.0 - modelY) / 24.0
-            : modelY >= 0.0 ? 0.5 + (12.0 - modelY) / 12.0 * 0.38
-            : 0.88 - modelY / 8.0 * 0.12;
-        return new BodyHit(limb, local[0], local[1], local[2],
-            Mth.clamp(scratch[0] / 5.0, -1.0, 1.0), Mth.clamp(normalY, 0.0, 1.0),
-            Mth.clamp(scratch[2] / 2.0, -1.0, 1.0), method, false);
+        BodyFrame.of(target, shape).modelToWorld(scratch[0], scratch[1], scratch[2], scratch);
+        return normalised(target, limb, local[0], local[1], local[2],
+            target.getX() + scratch[0], target.getY() + scratch[1], target.getZ() + scratch[2], method, false);
     }
 
     private static BodyHit normalised(LivingEntity target, int limb, double localX, double localY, double localZ,
@@ -375,14 +315,14 @@ public final class BodyHit {
         out[2] = Mth.clamp(-(offsetX * forwardX + offsetZ * forwardZ) / halfWidth, -1.0, 1.0);
     }
 
-    private static double slab(int limb, double ox, double oy, double oz, double dx, double dy, double dz) {
+    private static double slab(LimbBoxes limbs, int slot, double ox, double oy, double oz, double dx, double dy, double dz) {
         double enter = 0.0;
         double exit = 1.0;
         for (int axis = 0; axis < 3; axis++) {
             double origin = axis == 0 ? ox : axis == 1 ? oy : oz;
             double direction = axis == 0 ? dx : axis == 1 ? dy : dz;
-            double min = HumanoidPose.boxMin(limb, axis);
-            double max = HumanoidPose.boxMax(limb, axis);
+            double min = limbs.min(slot, axis);
+            double max = limbs.max(slot, axis);
             if (Math.abs(direction) < 1.0E-9) {
                 if (origin < min || origin > max) return -1.0;
                 continue;
@@ -401,8 +341,8 @@ public final class BodyHit {
         return enter;
     }
 
-    private static double clamp(int limb, int axis, double value) {
-        return Mth.clamp(value, HumanoidPose.boxMin(limb, axis), HumanoidPose.boxMax(limb, axis));
+    private static double clamp(LimbBoxes limbs, int slot, int axis, double value) {
+        return Mth.clamp(value, limbs.min(slot, axis), limbs.max(slot, axis));
     }
 
     private static double sqr(double value) {

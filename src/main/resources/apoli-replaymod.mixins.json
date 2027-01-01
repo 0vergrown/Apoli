@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.replay.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.overgrown.apoli.compat.TargetPresentMixinPlugin",
+  "client": [
+    "FullReplaySenderMixin",
+    "TimedReplaySenderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

@@ -10,7 +10,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -41,7 +40,7 @@ public abstract class LivingEntityRendererModelColorMixin {
 
     @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = RENDER_TO_BUFFER), index = 3)
     private int apoli$whitenModel(int overlay) {
-        return ModelColorState.whitens() ? OverlayTexture.pack(15, overlay >> 16 & 0xFFFF) : overlay;
+        return ModelColorState.whitens() ? ModelColorState.whitened(overlay) : overlay;
     }
 
     @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = RENDER_TO_BUFFER), index = 4)

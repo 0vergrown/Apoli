@@ -186,6 +186,13 @@ public final class Scales {
         refreshDimensions(entity, state);
     }
 
+    public static void advance(Entity entity, long ticks) {
+        ScaleState state = stateOf(entity);
+        if (state == null || !state.isAnimating() || ticks <= 0L) return;
+        state.advance(ticks);
+        refreshDimensions(entity, state);
+    }
+
     public static float[] ownAll(Entity entity, ScaleState state) {
         resolve(entity, state, 1.0F);
         return state.ownSlot();

@@ -140,6 +140,7 @@ public class MinionEntity extends Mob implements OwnableEntity, Temporary {
     }
 
     public void setFollowingOwner(boolean follow) {
+        if (follow == this.isFollowingOwner()) return;
         this.entityData.set(FOLLOW, follow);
         this.setNoGravity(follow);
     }

@@ -1,18 +1,13 @@
 package dev.overgrown.apoli.client.render;
 
-import dev.overgrown.apoli.client.render.model.ExtraModelParts;
-import dev.overgrown.apoli.mixin.custom_model.AgeableListModelPartsInvoker;
+import dev.overgrown.apoli.data.BodyParts;
 import dev.overgrown.apoli.mixin.custom_model.ModelPartChildrenAccessor;
 import dev.overgrown.apoli.mixin.modelparts.ModelPartCubesAccessor;
-import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.HierarchicalModel;
-import net.minecraft.client.model.ListModel;
 import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +16,6 @@ public final class PartInflation {
     private static final int STRIDE = 6;
     private static final ThreadLocal<PartInflation> LOCAL = ThreadLocal.withInitial(PartInflation::new);
 
-    private final List<ModelPart> extraParts = new ArrayList<>(4);
     private final Quaternionf turn = new Quaternionf();
     private final Vector3f shift = new Vector3f();
     private ModelPart[] parts = new ModelPart[32];
@@ -36,19 +30,8 @@ public final class PartInflation {
 
     public boolean inflate(EntityModel<?> model, float scale) {
         if (!(scale > 0.0F)) return false;
-        if (model instanceof HierarchicalModel<?> hierarchical) {
-            grow(hierarchical.root(), scale, false, 0.0F, 0.0F, 0.0F);
-        } else if (model instanceof AgeableListModel<?> ageable) {
-            AgeableListModelPartsInvoker invoker = (AgeableListModelPartsInvoker) ageable;
-            growAll(invoker.apoli$headParts(), scale);
-            growAll(invoker.apoli$bodyParts(), scale);
-        } else if (model instanceof ListModel<?> list) {
-            growAll(list.parts(), scale);
-        } else if (model instanceof ExtraModelParts extra) {
-            extra.collectExtraParts(extraParts);
-            growAll(extraParts, scale);
-            extraParts.clear();
-        }
+        ModelPartIndex index = ModelPartIndex.of(model);
+        for (int top : index.tops(BodyParts.WHOLE)) grow(index.part(top), scale, false, 0.0F, 0.0F, 0.0F);
         return count > 0;
     }
 
@@ -71,10 +54,6 @@ public final class PartInflation {
             parts[i] = null;
         }
         count = 0;
-    }
-
-    private void growAll(Iterable<ModelPart> top, float scale) {
-        for (ModelPart part : top) grow(part, scale, false, 0.0F, 0.0F, 0.0F);
     }
 
     private void grow(ModelPart part, float scale, boolean parentGrown, float parentX, float parentY, float parentZ) {

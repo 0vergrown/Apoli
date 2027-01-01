@@ -55,27 +55,30 @@ public final class ModelPartAnchor {
 
     public static Frame frameOf(Entity entity, BodyPart part) {
         BodyPart sided = part.sided(entity);
-        BodyFrame body = BodyFrame.of(entity);
+        EntityLimbs limbs = EntityLimbs.of(entity);
+        BodyFrame body = BodyFrame.of(entity, limbs);
         if (!sided.hasPoint()) return centre(entity, body);
-        return frameOf(sided, HumanoidPose.of(entity), body);
+        return frameOf(sided, limbs.posed(entity), body);
     }
 
     public static Frame frameOf(Entity entity, BodyPart part, ModelPartTimeline timeline, double now,
                                 float partialTick) {
         BodyPart sided = part.sided(entity);
-        BodyFrame body = BodyFrame.of(entity, partialTick);
+        EntityLimbs limbs = EntityLimbs.of(entity);
+        BodyFrame body = BodyFrame.of(entity, limbs, partialTick);
         if (!sided.hasPoint()) return centre(entity, body);
-        return frameOf(sided, HumanoidPose.of(entity, timeline, now, partialTick), body);
+        return frameOf(sided, limbs.posed(entity, timeline, now, partialTick), body);
     }
 
     private static Frame centre(Entity entity, BodyFrame body) {
         return new Frame(new Vec3(0.0, entity.getBbHeight() * 0.5, 0.0), 0.0F, 0.0F, 0.0F, body);
     }
 
-    private static Frame frameOf(BodyPart sided, HumanoidPose pose, BodyFrame body) {
+    private static Frame frameOf(BodyPart sided, EntityLimbs limbs, BodyFrame body) {
         float[] point = new float[3];
         double[] scratch = new double[3];
-        sided.pointInto(pose.poses(), scratch, point);
+        if (limbs.isHuman()) sided.pointInto(limbs.poses(), scratch, point);
+        else sided.pointInto(limbs, scratch, point);
         body.modelToWorld(point[0], point[1], point[2], scratch);
         Vec3 pivot = new Vec3(scratch[0], scratch[1], scratch[2]);
 
@@ -83,7 +86,8 @@ public final class ModelPartAnchor {
         if (limb < 0 || sided.isGroup()) {
             return new Frame(pivot, 0.0F, 0.0F, 0.0F, body);
         }
-        return new Frame(pivot, pose.xRot(limb), pose.yRot(limb), pose.zRot(limb), body);
+        float[] turn = limbs.turned(limb);
+        return new Frame(pivot, turn[PoseMath.X_ROT], turn[PoseMath.Y_ROT], turn[PoseMath.Z_ROT], body);
     }
 
     public static Vec3 offsetOf(Entity entity, BodyPart part) {

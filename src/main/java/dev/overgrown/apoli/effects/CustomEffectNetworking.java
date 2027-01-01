@@ -2,6 +2,7 @@ package dev.overgrown.apoli.effects;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.ModCompat;
 import net.fabricmc.fabric.api.networking.v1.FabricPacket;
 import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -125,7 +126,7 @@ public final class CustomEffectNetworking {
     }
 
     private static boolean send(ServerPlayer player, boolean isSinglePlayer) {
-        if (isSinglePlayer || !EffectConfig.get().enabled()) return false;
+        if (isSinglePlayer && !ModCompat.RECORDS_GAMES || !EffectConfig.get().enabled()) return false;
         SyncCustomEffectsPacket payload = CustomEffectRegistry.payload();
         ServerPlayNetworking.send(player, payload);
         if (!payload.effects().isEmpty()) INSTALLING.add(player.getUUID());

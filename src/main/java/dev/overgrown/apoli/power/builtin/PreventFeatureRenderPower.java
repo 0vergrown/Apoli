@@ -38,6 +38,11 @@ public final class PreventFeatureRenderPower extends PowerType<PreventFeatureRen
     }
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.STRING.optionalFieldOf("feature").forGetter(c -> Optional.empty()),

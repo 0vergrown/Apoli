@@ -2,6 +2,7 @@ package dev.overgrown.apoli.client.summon;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.overgrown.apoli.client.render.ModelColorState;
 import dev.overgrown.apoli.client.render.model.ExtraModelParts;
 import dev.overgrown.apoli.entity.summon.MinionEntity;
 import net.minecraft.client.model.EntityModel;
@@ -79,6 +80,7 @@ public class MinionModel extends EntityModel<MinionEntity> implements ExtraModel
 
     @Override
     public void renderToBuffer(PoseStack pose, VertexConsumer consumer, int light, int overlay, float red, float green, float blue, float alpha) {
-        this.main.render(pose, consumer, light, overlay, red, green, blue, alpha);
+        ModelColorState.drawing(overlay, red, green, blue, alpha);
+        this.main.render(pose, ModelColorState.vertices(consumer), light, overlay, red, green, blue, alpha);
     }
 }

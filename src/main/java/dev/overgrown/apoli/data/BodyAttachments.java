@@ -23,13 +23,22 @@ public final class BodyAttachments {
     public static final int HALO = 1 << 17;
     public static final int RIGHT_ITEM = 1 << 18;
     public static final int LEFT_ITEM = 1 << 19;
-    public static final int COUNT = 20;
+    public static final int ARMOR_HEAD = 1 << 20;
+    public static final int ARMOR_CHEST = 1 << 21;
+    public static final int ARMOR_LEGS = 1 << 22;
+    public static final int ARMOR_FEET = 1 << 23;
+    public static final int CLOAK = 1 << 24;
+    public static final int ELYTRA = 1 << 25;
+    public static final int HEAD_ITEM = 1 << 26;
+    public static final int COUNT = 27;
 
     public static final int WINGS = RIGHT_WING | LEFT_WING | WING_PAIR;
     public static final int EARS = RIGHT_EAR | LEFT_EAR | EAR_PAIR;
     public static final int CLAWS = RIGHT_ARM_CLAW | LEFT_ARM_CLAW | RIGHT_LEG_CLAW | LEFT_LEG_CLAW;
     public static final int DIGITIGRADE_LEGS = RIGHT_DIGITIGRADE_LEG | LEFT_DIGITIGRADE_LEG;
     public static final int ITEMS = RIGHT_ITEM | LEFT_ITEM;
+    public static final int ARMOR = ARMOR_HEAD | ARMOR_CHEST | ARMOR_LEGS | ARMOR_FEET;
+    public static final int LAYERS = ITEMS | ARMOR | CLOAK | ELYTRA | HEAD_ITEM;
 
     public static int index(int bit) {
         return Integer.numberOfTrailingZeros(bit);

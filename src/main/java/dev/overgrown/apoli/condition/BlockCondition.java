@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.condition;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.codec.DispatchedTypeCodec;
 import dev.overgrown.apoli.condition.context.BlockCtx;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ public record BlockCondition(ResourceLocation typeId, Object config, boolean inv
         return inverted != result;
     }
 
-    public static final Codec<BlockCondition> CODEC = DispatchedTypeCodec.createInvertible(
+    public static final Codec<BlockCondition> CODEC = Questions.marking(DispatchedTypeCodec.createInvertible(
         "block_condition",
         id -> {
             ResourceLocation canonical = ConditionTypes.BLOCK.resolveId(id);
@@ -33,5 +34,5 @@ public record BlockCondition(ResourceLocation typeId, Object config, boolean inv
         BlockCondition::typeId,
         BlockCondition::config,
         BlockCondition::inverted
-    );
+    ), condition -> ConditionTypes.BLOCK.knownBy(condition.typeId()));
 }

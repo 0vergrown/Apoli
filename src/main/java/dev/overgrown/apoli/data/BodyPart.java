@@ -27,6 +27,8 @@ public final class BodyPart {
     public static final int LEFT_LEG = 1 << 10;
     public static final int LEFT_PANTS = 1 << 11;
     public static final int ALL_MODELS = (1 << 12) - 1;
+    static final int LIMB_MODELS = HEAD | BODY | RIGHT_ARM | LEFT_ARM | RIGHT_LEG | LEFT_LEG;
+    private static final int SKIN_LAYERS = JACKET | RIGHT_SLEEVE | LEFT_SLEEVE | RIGHT_PANTS | LEFT_PANTS;
 
     public static final int LIMB_HEAD = 1 << HumanoidPose.HEAD;
     public static final int LIMB_BODY = 1 << HumanoidPose.BODY;
@@ -75,6 +77,8 @@ public final class BodyPart {
     private final String bindKey;
     private BodyPart rightHanded;
     private BodyPart leftHanded;
+    @Nullable
+    private BodyPart limb;
     private int attachments;
 
     BodyPart(String name, String key, int models, int limbs, boolean group, boolean everything, boolean custom,
@@ -105,12 +109,24 @@ public final class BodyPart {
         this.leftHanded = leftHanded;
     }
 
+    void endOf(BodyPart limb) {
+        this.limb = limb;
+    }
+
     void attach(int attachments) {
         this.attachments = attachments;
     }
 
     public int attachments() {
         return attachments;
+    }
+
+    public boolean isLayer() {
+        return (attachments & BodyAttachments.LAYERS) != 0;
+    }
+
+    public boolean isSkinLayer() {
+        return models != 0 && (models & ~SKIN_LAYERS) == 0;
     }
 
     public String name() {
@@ -160,6 +176,10 @@ public final class BodyPart {
         return leftHanded ? this.leftHanded : this.rightHanded;
     }
 
+    public BodyPart limb() {
+        return limb != null ? limb : this;
+    }
+
     public boolean contains(int limb, double x, double y, double z) {
         for (int i = 0; i < regions.length; i++) {
             if (regions[i].contains(limb, x, y, z)) return true;
@@ -201,6 +221,30 @@ public final class BodyPart {
                 return false;
             }
         }
+    }
+
+    public boolean pointInto(LimbSpace space, double[] scratch, float[] out) {
+        if (pointKind == POINT_NONE) return false;
+        if (pointKind == POINT_FIXED) {
+            out[0] = pointAX;
+            out[1] = pointAY;
+            out[2] = pointAZ;
+            return true;
+        }
+        space.limbPoint(pointLimbA, pointAX, pointAY, pointAZ, scratch);
+        double x = scratch[0];
+        double y = scratch[1];
+        double z = scratch[2];
+        if (pointKind == POINT_MIDPOINT) {
+            space.limbPoint(pointLimbB, pointBX, pointBY, pointBZ, scratch);
+            x = (x + scratch[0]) * 0.5;
+            y = (y + scratch[1]) * 0.5;
+            z = (z + scratch[2]) * 0.5;
+        }
+        out[0] = (float) x;
+        out[1] = (float) y;
+        out[2] = (float) z;
+        return true;
     }
 
     public int pickLimb(RandomSource random) {

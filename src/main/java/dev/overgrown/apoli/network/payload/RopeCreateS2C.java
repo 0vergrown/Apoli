@@ -2,6 +2,7 @@ package dev.overgrown.apoli.network.payload;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.rope.RopeAnchor;
+import dev.overgrown.apoli.rope.RopeLook;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -9,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.UUID;
 
 public record RopeCreateS2C(int id, RopeAnchor from, RopeAnchor to, double length, float maxLength,
-                            ResourceLocation texture, @Nullable UUID owner, boolean controllable) {
+                            RopeLook look, @Nullable UUID owner, boolean controllable) {
     public static final ResourceLocation CHANNEL = Apoli.id("rope_create");
 
     public void write(FriendlyByteBuf buf) {
@@ -18,7 +19,7 @@ public record RopeCreateS2C(int id, RopeAnchor from, RopeAnchor to, double lengt
         to.write(buf);
         buf.writeDouble(length);
         buf.writeFloat(maxLength);
-        buf.writeResourceLocation(texture);
+        look.write(buf);
         buf.writeBoolean(owner != null);
         if (owner != null) buf.writeUUID(owner);
         buf.writeBoolean(controllable);
@@ -30,9 +31,9 @@ public record RopeCreateS2C(int id, RopeAnchor from, RopeAnchor to, double lengt
         RopeAnchor to = RopeAnchor.read(buf);
         double length = buf.readDouble();
         float maxLength = buf.readFloat();
-        ResourceLocation texture = buf.readResourceLocation();
+        RopeLook look = RopeLook.read(buf);
         UUID owner = buf.readBoolean() ? buf.readUUID() : null;
         boolean controllable = buf.readBoolean();
-        return new RopeCreateS2C(id, from, to, length, maxLength, texture, owner, controllable);
+        return new RopeCreateS2C(id, from, to, length, maxLength, look, owner, controllable);
     }
 }

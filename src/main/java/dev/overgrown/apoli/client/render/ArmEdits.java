@@ -31,7 +31,7 @@ public final class ArmEdits {
             if (weight <= 0.0F || !slot.rendersIn(firstPerson)) continue;
             ModelPartTransformation transformation = slot.transformation();
             if (!PoseMath.isSpatial(transformation.type())) continue;
-            BodyPart part = transformation.bodyPart().sided(entity);
+            BodyPart part = transformation.bodyPart(entity);
             if (part.models() == 0) continue;
             int limbs = part.limbs();
             boolean right = (limbs & BodyPart.LIMB_RIGHT_ARM) != 0;

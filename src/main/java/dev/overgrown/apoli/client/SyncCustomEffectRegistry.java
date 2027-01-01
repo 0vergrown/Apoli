@@ -13,16 +13,19 @@ public final class SyncCustomEffectRegistry {
     public static void sync(Minecraft client, FriendlyByteBuf buf, PacketSender sender) {
         CustomEffectNetworking.SyncCustomEffectsPacket packet = new CustomEffectNetworking.SyncCustomEffectsPacket(buf);
         client.execute(() -> {
-            boolean success;
-            try {
-                CustomEffectRegistry.install(packet.toEffects());
-                CustomEffectRegistry.matchServerIds(packet.effects());
-                success = true;
-            } catch (RuntimeException e) {
-                Apoli.LOGGER.error("[Apoli] Could not apply the server's custom effects", e);
-                success = false;
-            }
+            boolean success = client.hasSingleplayerServer() || apply(packet);
             sender.sendPacket(new CustomEffectNetworking.CustomEffectResponsePacket(success));
         });
+    }
+
+    private static boolean apply(CustomEffectNetworking.SyncCustomEffectsPacket packet) {
+        try {
+            CustomEffectRegistry.install(packet.toEffects());
+            CustomEffectRegistry.matchServerIds(packet.effects());
+            return true;
+        } catch (RuntimeException e) {
+            Apoli.LOGGER.error("[Apoli] Could not apply the server's custom effects", e);
+            return false;
+        }
     }
 }

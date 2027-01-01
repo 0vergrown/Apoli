@@ -27,6 +27,11 @@ public final class ClimbingPower extends PowerType<ClimbingPower.Config> {
     public record Config(boolean allowHolding, Optional<EntityCondition> holdCondition) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.BOOL.optionalFieldOf("allow_holding", true).forGetter(Config::allowHolding),

@@ -69,13 +69,18 @@ public final class ApoliClient implements ClientModInitializer {
         PowerContainerAttachment.setClientLookup(dev.overgrown.apoli.client.ClientPowerState::containerFor);
         dev.overgrown.apoli.power.builtin.EntitySetPower.setClientView(dev.overgrown.apoli.client.ClientEntitySets.VIEW);
 
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, level) ->
+            dev.overgrown.apoli.client.ClientScales.onLoad(entity));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             dev.overgrown.apoli.client.ClientPowerState.removeEntity(entity.getId());
             dev.overgrown.apoli.client.ClientLabelState.removeEntity(entity.getId());
+            dev.overgrown.apoli.client.ClientScales.forget(entity.getId());
+            dev.overgrown.apoli.client.ClientAnswers.forget(entity.getId());
         });
 
+        dev.overgrown.apoli.answer.Question.setClientLookup(dev.overgrown.apoli.client.ClientAnswers::find);
         dev.overgrown.apoli.power.PowerResources.setClientCooldownLookup((owner, powerId) ->
-            owner == Minecraft.getInstance().player
+            dev.overgrown.apoli.compat.replay.Replays.isOwn(owner)
                 ? dev.overgrown.apoli.client.ClientPowerState.getCooldown(powerId)
                 : 0);
 
@@ -296,7 +301,7 @@ public final class ApoliClient implements ClientModInitializer {
             });
 
         dev.overgrown.apoli.power.builtin.InventoryPower.setClientLookup((holder, powerId) ->
-            holder == net.minecraft.client.Minecraft.getInstance().player
+            dev.overgrown.apoli.compat.replay.Replays.isOwn(holder)
                 ? dev.overgrown.apoli.client.ClientPowerState.powerInventory(powerId)
                 : null);
 
@@ -304,12 +309,14 @@ public final class ApoliClient implements ClientModInitializer {
             (client, handler, buf, sender) -> {
                 dev.overgrown.apoli.network.payload.ScaleSyncS2C payload =
                     dev.overgrown.apoli.network.payload.ScaleSyncS2C.read(buf);
-                client.execute(() -> {
-                    if (client.level == null) return;
-                    net.minecraft.world.entity.Entity entity = client.level.getEntity(payload.entityId());
-                    if (entity == null) return;
-                    dev.overgrown.apoli.scale.ScaleSync.decode(entity, payload.data());
-                });
+                client.execute(() -> dev.overgrown.apoli.client.ClientScales.receive(payload));
+            });
+
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.HolderAnswersS2C.CHANNEL,
+            (client, handler, buf, sender) -> {
+                dev.overgrown.apoli.network.payload.HolderAnswersS2C payload =
+                    dev.overgrown.apoli.network.payload.HolderAnswersS2C.read(buf);
+                client.execute(() -> dev.overgrown.apoli.client.ClientAnswers.apply(payload));
             });
 
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.TickRateS2C.CHANNEL,
@@ -523,6 +530,7 @@ public final class ApoliClient implements ClientModInitializer {
             PhasingRenderState.clientTick(mc);
             RopeClientManager.tick();
             dev.overgrown.apoli.client.TextOverlayRenderer.tick();
+            dev.overgrown.apoli.compat.replay.ReplayProgress.tick(mc);
             dev.overgrown.apoli.client.disguise.ClientDisguiseManager.tick(mc);
             dev.overgrown.apoli.client.possession.ClientPossession.tick(mc);
             if (dev.overgrown.apoli.compat.ModCompat.FIGURA) {
@@ -569,6 +577,9 @@ public final class ApoliClient implements ClientModInitializer {
         dev.overgrown.apoli.client.render.ClientRenderFlags.clear();
         dev.overgrown.apoli.client.TextOverlayRenderer.clear();
         dev.overgrown.apoli.client.ClientLabelState.clear();
+        dev.overgrown.apoli.client.ClientScales.clear();
+        dev.overgrown.apoli.client.ClientAnswers.clear();
+        dev.overgrown.apoli.client.ClientTickRates.clear();
         dev.overgrown.apoli.client.DamageNumberPowers.clear();
         dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
         RopeClientManager.clear();

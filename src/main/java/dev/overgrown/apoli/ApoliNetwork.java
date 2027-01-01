@@ -112,6 +112,20 @@ public final class ApoliNetwork {
             && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.BackpackStateS2C.CHANNEL);
     }
 
+    public static void broadcastHolderAnswers(Entity holder,
+                                              dev.overgrown.apoli.network.payload.HolderAnswersS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(holder)) sendHolderAnswers(viewer, payload);
+        if (holder instanceof ServerPlayer self) sendHolderAnswers(self, payload);
+    }
+
+    public static void sendHolderAnswers(ServerPlayer recipient,
+                                         dev.overgrown.apoli.network.payload.HolderAnswersS2C payload) {
+        if (connected(recipient)
+            && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.HolderAnswersS2C.CHANNEL)) {
+            send(recipient, dev.overgrown.apoli.network.payload.HolderAnswersS2C.CHANNEL, payload::write);
+        }
+    }
+
     public static void broadcastMountOffset(Entity passenger,
                                             dev.overgrown.apoli.network.payload.MountOffsetS2C payload) {
         for (ServerPlayer viewer : PlayerLookup.tracking(passenger)) sendMountOffset(viewer, payload);

@@ -24,11 +24,12 @@ import static dev.overgrown.apoli.rope.RopeConstants.*;
 public final class RopeClientManager {
     private RopeClientManager() {}
 
+    private static final int SETTLING_TICKS = 40;
     private static final Map<Integer, VerletRopeState> ROPES = new HashMap<>();
 
     public static void attach(RopeCreateS2C p, ClientLevel level) {
         ROPES.put(p.id(), new VerletRopeState(p.id(), p.from(), p.to(), p.length(), p.maxLength(),
-            p.texture(), p.owner(), p.controllable(), level));
+            p.look(), p.owner(), p.controllable(), level));
     }
 
     public static void detach(int id) {
@@ -84,7 +85,7 @@ public final class RopeClientManager {
 
     private static void resegment(VerletRopeState rope) {
         if (rope.targetLength == rope.length) return;
-        rope.length = Mth.lerp(0.33, rope.length, rope.targetLength);
+        rope.length = rope.look.slack().isPresent() ? rope.targetLength : Mth.lerp(0.33, rope.length, rope.targetLength);
 
         int desiredSegments = Math.max(2, (int) Math.ceil(rope.length / GOAL_ROPE_SEGMENT_LENGTH));
         desiredSegments = Math.min(desiredSegments, (int) Math.ceil(rope.maxLength / GOAL_ROPE_SEGMENT_LENGTH));
@@ -133,21 +134,35 @@ public final class RopeClientManager {
 
         for (VerletRopeState rope : ROPES.values()) {
             if (rope.drivenBy(client.player.getUUID())) driveLocalRope(rope, client, level);
-
-            resegment(rope);
-            Vec3 fromPos = rope.from.position(level);
-            Vec3 toPos = rope.to.position(level);
-            if (fromPos == null || toPos == null) {
-                rope.visible = false;
-                continue;
-            }
-            if (!rope.visible) {
-                rope.relay(fromPos, toPos);
-                rope.visible = true;
-            }
-
-            verletStep(rope);
-            for (int i = 0; i < 10; i++) applyConstraints(rope, fromPos, toPos);
+            simulate(rope, level);
         }
+    }
+
+    public static void settle() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        for (VerletRopeState rope : ROPES.values()) {
+            for (int i = 0; i < SETTLING_TICKS; i++) simulate(rope, level);
+        }
+    }
+
+    private static void simulate(VerletRopeState rope, ClientLevel level) {
+        Vec3 fromPos = rope.from.position(level);
+        Vec3 toPos = rope.to.position(level);
+        boolean attached = fromPos != null && toPos != null;
+        if (attached) rope.targetLength = rope.look.drawnLength(fromPos.distanceTo(toPos), rope.targetLength);
+        resegment(rope);
+        if (!attached) {
+            rope.visible = false;
+            return;
+        }
+        if (!rope.visible) {
+            rope.lay(fromPos, toPos);
+            rope.visible = true;
+        }
+
+        verletStep(rope);
+        for (int i = 0; i < 10; i++) applyConstraints(rope, fromPos, toPos);
+        if (rope.look.slack().isPresent()) rope.tighten(fromPos, toPos);
     }
 }

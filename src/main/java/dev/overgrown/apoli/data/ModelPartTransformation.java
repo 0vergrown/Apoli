@@ -31,6 +31,10 @@ public final class ModelPartTransformation {
         PIVOT_Z,
         REACH;
 
+        public boolean shifts() {
+            return this == PIVOT_X || this == PIVOT_Y || this == PIVOT_Z;
+        }
+
         private static final Map<String, Type> BY_NAME = new HashMap<>();
 
         static {
@@ -153,6 +157,11 @@ public final class ModelPartTransformation {
 
     public BodyPart bodyPart() {
         return bodyPart;
+    }
+
+    public BodyPart bodyPart(@Nullable Entity entity) {
+        BodyPart part = bodyPart.sided(entity);
+        return type == Type.REACH ? part.limb() : part;
     }
 
     public Optional<Vector> pivot() {

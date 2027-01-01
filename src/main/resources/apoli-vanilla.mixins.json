@@ -10,6 +10,7 @@
     "enchantment.RedStoneOreEnchantmentMixin",
     "enchantment.SpawnerExperienceEnchantmentMixin",
     "flag.IgnoreFluidMixin",
+    "loader.ModPackFoldersMixin",
     "loot.LootDataManagerKeyMixin",
     "power.LivingEntityModifyFallingMixin",
     "power.PlayerHarvestMixin",

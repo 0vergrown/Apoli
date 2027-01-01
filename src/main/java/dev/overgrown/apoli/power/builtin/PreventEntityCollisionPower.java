@@ -23,6 +23,11 @@ public final class PreventEntityCollisionPower extends PowerType<PreventEntityCo
     public record Config(Optional<BiEntityCondition> bientityCondition) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             dev.overgrown.apoli.codec.LoggedOptionalField.strict("bientity_condition", BiEntityCondition.CODEC).forGetter(Config::bientityCondition)

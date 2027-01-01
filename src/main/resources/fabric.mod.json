@@ -76,7 +76,9 @@
     "apoli-pointblank.mixins.json",
     "apoli-exposure.mixins.json",
     "apoli-dummy.mixins.json",
-    "apoli-backpacks.mixins.json"
+    "apoli-backpacks.mixins.json",
+    "apoli-emf.mixins.json",
+    "apoli-replaymod.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.20.1",

@@ -46,6 +46,10 @@ public interface PowerContainer {
 
     Set<ResourceLocation> allPowers();
 
+    default int powerCount() {
+        return allPowers().size();
+    }
+
     Set<ResourceLocation> allSources();
 
     boolean suppressPower(ResourceLocation power, ResourceLocation source);

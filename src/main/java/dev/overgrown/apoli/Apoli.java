@@ -611,6 +611,7 @@ public final class Apoli implements ModInitializer {
                     trackedEntity.getId(), impl.snapshot(), impl.auxSnapshot(), impl.suppressedPowers()));
                 dev.overgrown.apoli.network.payload.SyncResourceTablesS2C tables = tablePayload(trackedEntity, impl);
                 if (tables != null) ApoliNetwork.sendResourceTables(player, tables);
+                dev.overgrown.apoli.answer.HolderAnswers.syncTo(player, trackedEntity);
             }
         });
 
@@ -697,6 +698,7 @@ public final class Apoli implements ModInitializer {
                 broadcastAuxState(entity, impl);
                 impl.clearDirty();
             }
+            dev.overgrown.apoli.answer.HolderAnswers.tick(entity, impl);
             if (impl.isEmpty()) PoweredEntities.unregister(entity);
         });
         dev.overgrown.apoli.power.PowerTypeUsage.endSweep();
@@ -784,6 +786,7 @@ public final class Apoli implements ModInitializer {
             ApoliNetwork.sendEntityPowers(viewer, payload);
             if (tables != null) ApoliNetwork.sendResourceTables(viewer, tables);
         }
+        dev.overgrown.apoli.answer.HolderAnswers.syncTo(player, player);
         impl.clearDirty();
         impl.clearStructureDirty();
     }

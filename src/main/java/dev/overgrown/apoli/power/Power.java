@@ -4,6 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.overgrown.apoli.answer.Asked;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.condition.EntityCondition;
 import dev.overgrown.apoli.codec.LoggedOptionalField;
 import dev.overgrown.apoli.codec.SingleOrList;
@@ -25,11 +27,23 @@ public record Power(
     boolean hidden,
     List<String> tags,
     Optional<SkillInfo> skill,
-    Object config
+    Object config,
+    Asked asked
 ) {
+    public Power(ResourceLocation typeId, Optional<Component> name, Optional<Component> description,
+                 Optional<EntityCondition> condition, boolean hidden, List<String> tags, Optional<SkillInfo> skill,
+                 Object config) {
+        this(typeId, name, description, condition, hidden, tags, skill, config, Asked.NONE);
+    }
+
     public Power {
         typeId = PowerTypeRegistry.resolveId(typeId);
         tags = List.copyOf(tags);
+    }
+
+    private Power with(Asked questions) {
+        return questions == Asked.NONE ? this
+            : new Power(typeId, name, description, condition, hidden, tags, skill, config, questions);
     }
 
     public boolean hasTag(String tag) {
@@ -74,19 +88,19 @@ public record Power(
     );
 
     private static <C> MapCodec<Power> buildMapCodec(ResourceLocation typeId, PowerType<C> type) {
-        return RecordCodecBuilder.mapCodec(instance -> instance.group(
+        return Questions.gathering(RecordCodecBuilder.mapCodec(instance -> instance.group(
             LoggedOptionalField.of("name", TextComponent.CODEC).forGetter(Power::name),
             LoggedOptionalField.of("description", TextComponent.CODEC).forGetter(Power::description),
             LoggedOptionalField.strict("condition", EntityCondition.CODEC).forGetter(Power::condition),
             Codec.BOOL.optionalFieldOf("hidden", false).forGetter(Power::hidden),
             SingleOrList.of(Codec.STRING).optionalFieldOf("tags", List.of()).forGetter(Power::tags),
-            LoggedOptionalField.of("skill", SkillInfo.CODEC).forGetter(Power::skill),
+            LoggedOptionalField.of("skill", Questions.apart(SkillInfo.CODEC)).forGetter(Power::skill),
             type.configCodec().forGetter((Power p) -> {
                 @SuppressWarnings("unchecked")
                 C cfg = (C) p.config();
                 return cfg;
             })
         ).apply(instance, (name, desc, cond, hidden, tags, skill, cfg) ->
-            new Power(typeId, name, desc, cond, hidden, tags, skill, cfg)));
+            new Power(typeId, name, desc, cond, hidden, tags, skill, cfg))), Power::with);
     }
 }

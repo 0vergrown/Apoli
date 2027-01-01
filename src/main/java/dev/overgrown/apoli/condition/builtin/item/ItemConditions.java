@@ -2,6 +2,7 @@ package dev.overgrown.apoli.condition.builtin.item;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasingOptions;
+import dev.overgrown.apoli.answer.KnownBy;
 import dev.overgrown.apoli.compat.ModCompat;
 import dev.overgrown.apoli.compat.accessory.condition.item.AccessoryCondition;
 import dev.overgrown.apoli.condition.ConditionTypes;
@@ -82,5 +83,8 @@ public final class ItemConditions {
             ConditionTypes.ITEM.register(Apoli.id("gun"), new dev.overgrown.apoli.compat.gun.condition.GunItemCondition());
             ConditionTypes.ITEM.register(Apoli.id("gun_ammo"), new dev.overgrown.apoli.compat.gun.condition.GunAmmoCondition());
         }
+
+        ConditionTypes.ITEM.markKnownBy(KnownBy.HOLDER, "relative_item_cooldown", "send_condition");
+        ConditionTypes.ITEM.markKnownBy(KnownBy.SERVER, "script");
     }
 }

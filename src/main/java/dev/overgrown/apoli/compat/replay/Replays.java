@@ -1,0 +1,76 @@
+package dev.overgrown.apoli.compat.replay;
+
+import dev.overgrown.apoli.Apoli;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.Connection;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+@Environment(EnvType.CLIENT)
+public final class Replays {
+    private static final String REPLAY_MOD = "com.replaymod.";
+    private static final Set<ResourceLocation> FOR_THE_RECORDED_CLIENT = recordedClientOnly();
+
+    private static volatile @Nullable Class<?> replayModConnection;
+
+    private Replays() {}
+
+    private static Set<ResourceLocation> recordedClientOnly() {
+        Set<ResourceLocation> ids = new HashSet<>();
+        for (String path : new String[] {"rotation", "set_perspective", "force_key", "radial_menu_open", "gui_state",
+            "sync_keybinds", "carried_item", "show_toast", "text_display", "sync_shader", "sync_resolved_powers",
+            "block_glows", "pilot_route", "pilot_drive"}) {
+            ids.add(Apoli.id(path));
+        }
+        for (String path : new String[] {"open_choose_screen", "close_choose_screen", "open_swap_screen", "origin_roll"}) {
+            ids.add(new ResourceLocation("origins", path));
+        }
+        return Set.copyOf(ids);
+    }
+
+    public static boolean active() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && playedBack(player.connection.getConnection());
+    }
+
+    private static boolean playedBack(Connection connection) {
+        Class<?> type = connection.getClass();
+        if (type == Connection.class) return false;
+        if (type == replayModConnection) return true;
+        if (!type.getName().startsWith(REPLAY_MOD)) return false;
+        replayModConnection = type;
+        return true;
+    }
+
+    public static boolean ignores(Connection connection, ResourceLocation payload) {
+        return FOR_THE_RECORDED_CLIENT.contains(payload) && playedBack(connection);
+    }
+
+    public static boolean isOwn(Entity entity) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (entity == player) return true;
+        if (player == null || !(entity instanceof AbstractClientPlayer) || !active()) return false;
+        UUID own = player.getGameProfile().getId();
+        return own != null && own.equals(entity.getUUID());
+    }
+
+    public static boolean drawsHandsOf(Entity entity) {
+        Minecraft mc = Minecraft.getInstance();
+        return entity == mc.player || entity == mc.getCameraEntity() && active();
+    }
+
+    public static AbstractClientPlayer behindCamera(AbstractClientPlayer drawn) {
+        Minecraft mc = Minecraft.getInstance();
+        if (drawn != mc.player || mc.getCameraEntity() == drawn) return drawn;
+        return mc.getCameraEntity() instanceof AbstractClientPlayer watched && active() ? watched : drawn;
+    }
+}

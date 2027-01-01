@@ -84,6 +84,17 @@ public final class StringResourcePower extends PowerType<StringResourcePower.Cfg
         return read(PowerContainer.of(entity), powerId);
     }
 
+    public static boolean isHeld(@Nullable PowerContainer holder, ResourceLocation powerId) {
+        return holder != null && config(powerId) != null && holder.hasPower(powerId);
+    }
+
+    public static double number(PowerContainer holder, ResourceLocation powerId) {
+        if (config(powerId) == null) return 0;
+        Entity owner = holder.rawOwner();
+        Object text = owner == null ? read(holder, powerId) : read(owner, powerId);
+        return text == null ? 0 : Strs.number(text);
+    }
+
     private static void store(PowerContainerImpl impl, ResourceLocation powerId, CompoundTag tag) {
         if (impl.rawOwner() instanceof ServerPlayer) impl.setAuxNbt(powerId, tag);
         else impl.storeAuxNbt(powerId, tag);

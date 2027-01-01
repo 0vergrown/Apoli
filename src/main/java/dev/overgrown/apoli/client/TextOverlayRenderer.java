@@ -83,6 +83,10 @@ public final class TextOverlayRenderer {
         ENTRIES.clear();
     }
 
+    public static void relayout() {
+        for (int i = 0; i < ENTRIES.size(); i++) ENTRIES.get(i).line = null;
+    }
+
     public static void tick() {
         guiTicks++;
         if (ENTRIES.isEmpty()) return;

@@ -36,7 +36,7 @@ public final class SkinRenderCompat {
         if (part != null && part.skipDraw) return color & 0x00FFFFFF;
 
         float[] whole = ModelColorState.whole(ClientDisguiseManager.powerSource(entity));
-        float[] partColor = part == null || !ModelColorState.isActive() ? null : ModelColorState.colorFor(part);
+        float[] partColor = ModelColorState.colorFor(part);
         if (whole == ModelColorPower.IDENTITY && partColor == null) return color;
 
         float r = whole[0], g = whole[1], b = whole[2], a = whole[3];
@@ -56,7 +56,7 @@ public final class SkinRenderCompat {
     public static int overlay(int overlay, @Nullable LivingEntity entity, @Nullable ModelPart part) {
         if (entity == null) return overlay;
         if (ModelColorState.whole(ClientDisguiseManager.powerSource(entity))[4] < 1.0F) {
-            float[] partColor = part == null || !ModelColorState.isActive() ? null : ModelColorState.colorFor(part);
+            float[] partColor = ModelColorState.colorFor(part);
             if (partColor == null || partColor[4] < 1.0F) return overlay;
         }
         return OverlayTexture.pack(15, overlay >> 16 & 0xFFFF);

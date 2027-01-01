@@ -4,6 +4,7 @@ public final class PoseMath {
     private PoseMath() {}
 
     public static final int STRIDE = 9;
+    public static final int MATRICES = 27;
     public static final int X = 0;
     public static final int Y = 1;
     public static final int Z = 2;
@@ -263,6 +264,69 @@ public final class PoseMath {
         out[0] /= safeScale(pose[at + X_SCALE]);
         out[1] /= safeScale(pose[at + Y_SCALE]);
         out[2] /= safeScale(pose[at + Z_SCALE]);
+    }
+
+    public static void compose(float[] parent, int p, float[] child, int c, float[] out, int o, double[] matrices) {
+        localToParent(parent, p, child[c + X], child[c + Y], child[c + Z], matrices);
+        float x = (float) matrices[0];
+        float y = (float) matrices[1];
+        float z = (float) matrices[2];
+        rotation(parent[p + X_ROT], parent[p + Y_ROT], parent[p + Z_ROT], matrices, 0);
+        rotation(child[c + X_ROT], child[c + Y_ROT], child[c + Z_ROT], matrices, 9);
+        multiply(matrices, false);
+        out[o + X_SCALE] = parent[p + X_SCALE] * child[c + X_SCALE];
+        out[o + Y_SCALE] = parent[p + Y_SCALE] * child[c + Y_SCALE];
+        out[o + Z_SCALE] = parent[p + Z_SCALE] * child[c + Z_SCALE];
+        out[o + X] = x;
+        out[o + Y] = y;
+        out[o + Z] = z;
+        euler(matrices, 18, out, o);
+    }
+
+    public static void relate(float[] parent, int p, float[] pose, int at, float[] out, int o, double[] matrices) {
+        parentToLocal(parent, p, pose[at + X], pose[at + Y], pose[at + Z], matrices);
+        float x = (float) matrices[0];
+        float y = (float) matrices[1];
+        float z = (float) matrices[2];
+        rotation(parent[p + X_ROT], parent[p + Y_ROT], parent[p + Z_ROT], matrices, 0);
+        rotation(pose[at + X_ROT], pose[at + Y_ROT], pose[at + Z_ROT], matrices, 9);
+        multiply(matrices, true);
+        out[o + X_SCALE] = (float) (pose[at + X_SCALE] / safeScale(parent[p + X_SCALE]));
+        out[o + Y_SCALE] = (float) (pose[at + Y_SCALE] / safeScale(parent[p + Y_SCALE]));
+        out[o + Z_SCALE] = (float) (pose[at + Z_SCALE] / safeScale(parent[p + Z_SCALE]));
+        out[o + X] = x;
+        out[o + Y] = y;
+        out[o + Z] = z;
+        euler(matrices, 18, out, o);
+    }
+
+    public static void turnSince(float[] rest, int r, float[] pose, int at, float[] out, int o, double[] matrices) {
+        rotation(pose[at + X_ROT], pose[at + Y_ROT], pose[at + Z_ROT], matrices, 0);
+        rotation(rest[r + X_ROT], rest[r + Y_ROT], rest[r + Z_ROT], matrices, 9);
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                double sum = 0.0;
+                for (int k = 0; k < 3; k++) sum += matrices[row * 3 + k] * matrices[9 + column * 3 + k];
+                matrices[18 + row * 3 + column] = sum;
+            }
+        }
+        euler(matrices, 18, out, o);
+    }
+
+    private static void multiply(double[] matrices, boolean undoFirst) {
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                double sum = 0.0;
+                for (int k = 0; k < 3; k++) {
+                    sum += matrices[undoFirst ? k * 3 + row : row * 3 + k] * matrices[9 + k * 3 + column];
+                }
+                matrices[18 + row * 3 + column] = sum;
+            }
+        }
+    }
+
+    public static void reset(float[] pose, int at) {
+        for (int i = 0; i < STRIDE; i++) pose[at + i] = i < X_SCALE ? 0.0F : 1.0F;
     }
 
     private static double safeScale(float scale) {

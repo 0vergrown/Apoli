@@ -45,6 +45,11 @@ public final class WingsPower extends PowerType<WingsPower.Config> {
     ) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(instance -> instance.group(
             WINGS_TYPE_CODEC.fieldOf("wings_type").forGetter(Config::wingsType),

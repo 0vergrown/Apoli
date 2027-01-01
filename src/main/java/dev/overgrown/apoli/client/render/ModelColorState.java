@@ -1,118 +1,171 @@
 package dev.overgrown.apoli.client.render;
 
+import dev.overgrown.apoli.access.TintedModelPart;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.overgrown.apoli.client.ClientPowerState;
 import dev.overgrown.apoli.client.disguise.ClientDisguiseManager;
 import dev.overgrown.apoli.power.builtin.ModelColorPower;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
+@Environment(EnvType.CLIENT)
 public final class ModelColorState {
     private ModelColorState() {}
 
     private static final int MAX_DEPTH = 8;
     private static final ClientPowerState.TypeHolders HOLDERS = ClientPowerState.holders(ModelColorPower.CANONICAL);
-    private static final ThreadLocal<Frames> FRAMES = ThreadLocal.withInitial(Frames::new);
-    private static final ThreadLocal<List<ModelColorPower.PartColor>> SCRATCH =
-        ThreadLocal.withInitial(() -> new ArrayList<>(4));
-    private static volatile boolean active;
+    private static final Frame[] FRAMES = new Frame[MAX_DEPTH];
+    private static final List<ModelColorPower.PartColor> SCRATCH = new ArrayList<>(4);
+    private static int depth;
+    private static boolean nested;
+    private static int baseOverlay = OverlayTexture.NO_OVERLAY;
+    private static final float[] BASE = {1F, 1F, 1F, 1F};
 
     public static void begin(Entity rendered, EntityModel<?> model) {
-        Frame frame = FRAMES.get().push();
+        Frame frame = push();
         Entity source = ClientDisguiseManager.powerSource(rendered);
         frame.rendered = rendered;
-        if (frame.resolve(source) && !frame.partColors.isEmpty() && model instanceof HumanoidModel<?> humanoid) {
-            frame.map.fill(source, humanoid, frame.partColors, null, null);
+        if (frame.resolve(source) && !frame.partColors.isEmpty()) {
+            if (model instanceof HumanoidModel<?> humanoid) {
+                frame.tints.fill(source, humanoid, frame.partColors, null, null);
+            } else {
+                frame.tints.fill(source, ModelPartIndex.of(model), frame.partColors);
+            }
         }
-        active = frame.map.map() != null;
+        nested = frame.tints.nested();
+        baseOverlay = OverlayTexture.NO_OVERLAY;
+        Arrays.fill(BASE, 1F);
     }
 
     public static void beginHand(Entity player, HumanoidModel<?> model, ModelPart arm, ModelPart sleeve) {
-        Frame frame = FRAMES.get().push();
+        Frame frame = push();
         frame.rendered = player;
         if (frame.resolve(player)) {
-            if (!frame.partColors.isEmpty()) frame.map.fill(player, model, frame.partColors, arm, sleeve);
+            if (!frame.partColors.isEmpty()) frame.tints.fill(player, model, frame.partColors, arm, sleeve);
             if (frame.tinted) {
-                frame.map.multiply(arm, frame.whole);
-                frame.map.multiply(sleeve, frame.whole);
+                frame.tints.multiply(arm, frame.whole);
+                frame.tints.multiply(sleeve, frame.whole);
             }
         }
-        active = frame.map.map() != null;
+        nested = false;
     }
 
     public static void end() {
-        Frame top = FRAMES.get().pop();
-        active = top != null && top.map.map() != null;
+        if (depth == 0) return;
+        FRAMES[--depth].tints.clear();
+        Frame top = top();
+        if (top != null) top.tints.resume();
+        nested = top != null && top.tints.nested();
     }
 
-    public static boolean isActive() {
-        return active;
+    public static void reset() {
+        while (depth > 0) end();
+    }
+
+    private static Frame push() {
+        if (depth == MAX_DEPTH) reset();
+        Frame outer = top();
+        if (outer != null) outer.tints.suspend();
+        Frame frame = FRAMES[depth];
+        if (frame == null) {
+            frame = new Frame();
+            FRAMES[depth] = frame;
+        }
+        depth++;
+        return frame;
     }
 
     @Nullable
-    public static float[] colorFor(ModelPart part) {
-        Frame top = FRAMES.get().top();
-        if (top == null) return null;
-        Map<ModelPart, float[]> map = top.map.map();
-        return map == null ? null : map.get(part);
+    private static Frame top() {
+        return depth == 0 ? null : FRAMES[depth - 1];
+    }
+
+    public static void drawing(int overlay, float red, float green, float blue, float alpha) {
+        if (!nested) return;
+        baseOverlay = overlay;
+        BASE[0] = red;
+        BASE[1] = green;
+        BASE[2] = blue;
+        BASE[3] = alpha;
+    }
+
+    public static VertexConsumer vertices(VertexConsumer consumer) {
+        return nested && !(consumer instanceof PlainVertices) ? new PlainVertices(consumer) : consumer;
+    }
+
+    @Nullable
+    public static float[] colorFor(@Nullable ModelPart part) {
+        return part == null ? null : ((TintedModelPart) (Object) part).apoli$tint();
     }
 
     public static float alphaFor(@Nullable ModelPart part) {
-        if (!active) return 1f;
         float[] color = colorFor(part);
         return color == null ? 1f : color[3];
     }
 
+    public static int overlay(float[] tint, int overlay) {
+        int from = tint[PartTints.FROM_BASE] != 0F ? baseOverlay : overlay;
+        return tint[4] < 1f ? from : whitened(from);
+    }
+
+    public static float channel(float[] tint, int channel, float value) {
+        return (tint[PartTints.FROM_BASE] != 0F ? BASE[channel] : value) * tint[channel];
+    }
+
+    public static int whitened(int overlay) {
+        return OverlayTexture.pack(15, overlay >> 16 & 0xFFFF);
+    }
+
     @Nullable
     public static float[] tint() {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         return top == null || !top.tinted ? null : top.whole;
     }
 
     public static boolean whitens() {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         return top != null && top.tinted && top.whole[4] >= 1f;
     }
 
     public static boolean whitening(Entity rendered) {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         return top != null && top.rendered == rendered && top.whitening;
     }
 
     public static float minAlpha(Entity rendered) {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         if (top != null && top.rendered == rendered) return top.minAlpha;
         Entity source = ClientDisguiseManager.powerSource(rendered);
         return held(source) ? ModelColorPower.minAlpha(source) : 1f;
     }
 
     public static float[] whole(@Nullable Entity source) {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         if (top != null && top.source == source) return top.tinted ? top.whole : ModelColorPower.IDENTITY;
         return held(source) ? ModelColorPower.colorFor(source) : ModelColorPower.IDENTITY;
     }
 
     public static List<ModelColorPower.PartColor> partColors(@Nullable Entity source) {
-        Frame top = FRAMES.get().top();
+        Frame top = top();
         if (top != null && top.source == source) return top.partColors;
-        List<ModelColorPower.PartColor> scratch = SCRATCH.get();
-        scratch.clear();
-        if (held(source)) ModelColorPower.collectPartColors(source, scratch);
-        return scratch;
+        SCRATCH.clear();
+        if (held(source)) ModelColorPower.collectPartColors(source, SCRATCH);
+        return SCRATCH;
     }
 
     public static void attach(ModelPart part, float[] colours, int at) {
-        Frame top = FRAMES.get().top();
-        if (top == null) return;
-        top.map.attach(part, colours, at);
-        active = true;
+        Frame top = top();
+        if (top != null) top.tints.attach(part, colours, at);
     }
 
     private static boolean held(@Nullable Entity source) {
@@ -122,7 +175,7 @@ public final class ModelColorState {
     private static final class Frame {
         private final float[] whole = new float[5];
         private final List<ModelColorPower.PartColor> partColors = new ArrayList<>(4);
-        private final PartColorMap map = new PartColorMap();
+        private final PartTints tints = new PartTints();
         @Nullable
         private Entity rendered;
         @Nullable
@@ -137,48 +190,22 @@ public final class ModelColorState {
             this.whitening = false;
             this.minAlpha = 1f;
             this.partColors.clear();
-            this.map.reset();
+            this.tints.clear();
             if (!held(source) || !ModelColorPower.resolve(source, this.whole, this.partColors)) return false;
             this.tinted = this.whole[0] != 1f || this.whole[1] != 1f || this.whole[2] != 1f
                 || this.whole[3] != 1f || this.whole[4] != 0f;
             float min = this.whole[3];
             boolean whitening = this.whole[4] >= 1f;
             for (int i = 0; i < this.partColors.size(); i++) {
-                ModelColorPower.Tint tint = this.partColors.get(i).tint();
+                ModelColorPower.PartColor partColor = this.partColors.get(i);
+                if (partColor.part().isLayer()) continue;
+                ModelColorPower.Tint tint = partColor.tint();
                 min = Math.min(min, tint.alpha(source));
                 if (!whitening && tint.whitens(tint.red(source), tint.green(source), tint.blue(source))) whitening = true;
             }
             this.minAlpha = min;
             this.whitening = whitening;
             return true;
-        }
-    }
-
-    private static final class Frames {
-        private Frame[] frames = new Frame[2];
-        private int depth;
-
-        private Frame push() {
-            if (this.depth >= MAX_DEPTH) this.depth = 0;
-            if (this.depth == this.frames.length) this.frames = Arrays.copyOf(this.frames, this.depth * 2);
-            Frame frame = this.frames[this.depth];
-            if (frame == null) {
-                frame = new Frame();
-                this.frames[this.depth] = frame;
-            }
-            this.depth++;
-            return frame;
-        }
-
-        @Nullable
-        private Frame pop() {
-            if (this.depth > 0) this.depth--;
-            return top();
-        }
-
-        @Nullable
-        private Frame top() {
-            return this.depth == 0 ? null : this.frames[this.depth - 1];
         }
     }
 }

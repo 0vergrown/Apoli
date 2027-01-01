@@ -44,6 +44,10 @@ public abstract class PowerType<C> {
         return false;
     }
 
+    public boolean shownToOthers() {
+        return false;
+    }
+
     public @Nullable HudRender hudRender(C cfg) {
         return cfg instanceof HudRendered rendered ? rendered.hudRender() : null;
     }

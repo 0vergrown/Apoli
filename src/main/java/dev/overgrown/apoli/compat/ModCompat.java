@@ -67,6 +67,8 @@ public final class ModCompat {
 
     public static final boolean EXPOSURE = FabricLoader.getInstance().isModLoaded("exposure");
 
+    public static final boolean RECORDS_GAMES = FabricLoader.getInstance().isModLoaded("replaymod");
+
     public static boolean anyGunMod() {
         return POINT_BLANK;
     }

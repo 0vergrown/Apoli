@@ -38,6 +38,11 @@ public final class ScalePower extends PowerType<ScalePower.Config> {
     }
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             ScaleTypeCodec.LIST_OR_SINGLE.optionalFieldOf("scale_types", List.of(ScaleTypes.BASE)).forGetter(Config::types),

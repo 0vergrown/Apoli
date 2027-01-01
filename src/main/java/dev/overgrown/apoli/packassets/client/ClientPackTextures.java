@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.packassets.client;
 
+import dev.overgrown.apoli.compat.replay.Replays;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.packassets.PackTextures;
@@ -107,6 +108,11 @@ public final class ClientPackTextures {
                 INCOMING.put(t.id(), new Incoming(t));
                 missing.add(t.id());
             }
+        }
+        if (!missing.isEmpty() && Replays.active()) {
+            Apoli.LOGGER.warn("[Apoli] {} data pack texture(s) used in this replay are not on this computer. Joining the recorded world or server once downloads them.",
+                missing.size());
+            return;
         }
         for (int from = 0; from < missing.size(); from += TextureNetwork.REQUEST_BATCH) {
             FriendlyByteBuf buf = PacketByteBufs.create();

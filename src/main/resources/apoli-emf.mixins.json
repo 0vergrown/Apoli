@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.entitymodelfeatures.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.overgrown.apoli.compat.TargetPresentMixinPlugin",
+  "client": [
+    "EMFModelPartMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
