@@ -148,6 +148,11 @@ public final class ReplaceTexturePower extends PowerType<ReplaceTexturePower.Con
     }
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return CODEC;
     }

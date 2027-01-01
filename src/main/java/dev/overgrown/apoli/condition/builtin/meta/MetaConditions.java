@@ -60,6 +60,7 @@ public final class MetaConditions {
         reg.register(RANDOM_CHANCE, new RandomChanceMeta<>(
             dev.overgrown.apoli.condition.context.EntityCtx::entity,
             dev.overgrown.apoli.condition.context.EntityCtx::level), randomChanceAliases());
+        reg.markCombining(ALL_OF, ANY_OF);
         reg.register(CONSTANT, new ConstantMeta<>());
         reg.register(NOTHING, new NothingMetaCondition<>());
         registerUniversal(reg);

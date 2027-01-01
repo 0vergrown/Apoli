@@ -21,6 +21,11 @@ public final class ElytraFlightPower extends PowerType<ElytraFlightPower.Config>
     public record Config(boolean renderElytra, Optional<ResourceLocation> textureLocation) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.BOOL.fieldOf("render_elytra").forGetter(Config::renderElytra),

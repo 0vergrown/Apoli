@@ -175,7 +175,7 @@ public final class AnimationPlayer {
                 }
                 continue;
             }
-            ModelPartLookup.resolveInto(model, bone.part, parts);
+            ModelPartLookup.ownPartsInto(model, bone.part, parts);
             for (int j = 0; j < parts.size(); j++) {
                 offset(parts.get(j), pose, values, i);
             }

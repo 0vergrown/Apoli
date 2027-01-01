@@ -85,6 +85,12 @@ config="${mod_id}-dummy.mixins.json"
 config="${mod_id}-backpacks.mixins.json"
 
 [[mixins]]
+config="${mod_id}-emf.mixins.json"
+
+[[mixins]]
+config="${mod_id}-replaymod.mixins.json"
+
+[[mixins]]
 config="${mod_id}-pointblank.mixins.json"
 
 [[mixins]]

@@ -2,6 +2,9 @@ package dev.overgrown.apoli.strings;
 
 import dev.overgrown.apoli.data.Comparison;
 import dev.overgrown.apoli.data.Expression;
+import dev.overgrown.apoli.data.expr.ExprNbt;
+import dev.overgrown.apoli.data.expr.ExprPeer;
+import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -33,12 +36,25 @@ public final class StrNodes {
         }
     }
 
-    public record Ref(ResourceLocation id, Expression number) implements StrNode {
+    public static final int SELF = -1;
+
+    public record Ref(ResourceLocation id, int holder, Expression number) implements StrNode {
         @Override
         public Object eval(@Nullable Entity entity, @Nullable Level level) {
-            if (entity == null) return 0.0;
-            Object text = StringResourcePower.read(entity, id);
-            return text != null ? text : number.eval(entity);
+            if (StringResourcePower.config(id) == null) return entity == null ? 0.0 : number.eval(entity);
+            Entity bound = holder == SELF ? null : ExprPeer.frame()[holder];
+            Entity held = bound != null ? bound : entity;
+            Object text = held == null ? null : StringResourcePower.read(held, id);
+            return text == null ? "" : text;
+        }
+    }
+
+    public record Nbt(ExprNbt.Query query) implements StrNode {
+        @Override
+        public Object eval(@Nullable Entity entity, @Nullable Level level) {
+            PowerContainer container = query.needsContainer() && entity != null ? PowerContainer.of(entity) : null;
+            Object value = query.textOrNumber(entity, container, level);
+            return value instanceof String text ? Strs.cap(text) : value;
         }
     }
 

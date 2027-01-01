@@ -2,18 +2,22 @@ package dev.overgrown.apoli.client.rope;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.overgrown.apoli.client.particle.RenderedPoses;
+import dev.overgrown.apoli.data.ModelPartAnchor;
+import dev.overgrown.apoli.rope.RopeAnchor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-
-import static dev.overgrown.apoli.rope.RopeConstants.ROPE_WIDTH;
 
 public final class RopeRenderer {
     private RopeRenderer() {}
@@ -46,15 +50,17 @@ public final class RopeRenderer {
         poseStack.pushPose();
         poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
 
-        VertexConsumer vc = consumers.getBuffer(RenderType.text(rope.texture));
+        VertexConsumer vc = consumers.getBuffer(RenderType.text(rope.look.texture()));
 
-        for (int i = 0; i < rope.points.size() - 1; i++) {
-            RopePoint p0 = rope.points.get(i);
-            RopePoint p1 = rope.points.get(i + 1);
+        int last = rope.points.size() - 1;
+        Vec3 fromShift = shift(rope.from, rope.points.get(0), level, tickDelta);
+        Vec3 toShift = shift(rope.to, rope.points.get(last), level, tickDelta);
+        float halfWidth = rope.look.width() * 0.5f;
 
-            Vec3 a = p0.prevPos.lerp(p0.pos, tickDelta);
-            Vec3 b = p1.prevPos.lerp(p1.pos, tickDelta);
-            int light = LevelRenderer.getLightColor(level, BlockPos.containing(a.add(b).scale(0.5)));
+        for (int i = 0; i < last; i++) {
+            Vec3 a = pointAt(rope, i, last, fromShift, toShift, tickDelta);
+            Vec3 b = pointAt(rope, i + 1, last, fromShift, toShift, tickDelta);
+            int light = rope.look.emissive() ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(level, BlockPos.containing(a.add(b).scale(0.5)));
 
             Vec3 dir = b.subtract(a);
             if (dir.lengthSqr() < 1e-6) continue;
@@ -62,7 +68,7 @@ public final class RopeRenderer {
             Vec3 view = cameraPos.subtract(a).normalize();
             Vec3 right = dir.cross(view);
             if (right.lengthSqr() < 1e-6) continue;
-            right = right.normalize().scale(ROPE_WIDTH);
+            right = right.normalize().scale(halfWidth);
 
             Vec3 a1 = a.add(right);
             Vec3 a2 = a.subtract(right);
@@ -76,6 +82,22 @@ public final class RopeRenderer {
         }
 
         poseStack.popPose();
+    }
+
+    private static Vec3 pointAt(VerletRopeState rope, int index, int last, Vec3 fromShift, Vec3 toShift, float tickDelta) {
+        RopePoint point = rope.points.get(index);
+        Vec3 at = point.prevPos.lerp(point.pos, tickDelta);
+        if (fromShift == Vec3.ZERO && toShift == Vec3.ZERO) return at;
+        return at.add(fromShift.lerp(toShift, index / (double) last));
+    }
+
+    private static Vec3 shift(RopeAnchor anchor, RopePoint end, Level level, float tickDelta) {
+        if (!(anchor instanceof RopeAnchor.OfEntity attached) || attached.part() == null) return Vec3.ZERO;
+        Entity entity = attached.entity(level);
+        if (entity == null) return Vec3.ZERO;
+        Vec3 base = entity.getPosition(tickDelta);
+        ModelPartAnchor.Frame frame = RenderedPoses.frameOf(entity, attached.part(), base, tickDelta);
+        return frame == null ? Vec3.ZERO : base.add(frame.pivot()).subtract(end.prevPos.lerp(end.pos, tickDelta));
     }
 
     private static void vertex(PoseStack poseStack, VertexConsumer vc, Vec3 pos, float u, float v, int light) {

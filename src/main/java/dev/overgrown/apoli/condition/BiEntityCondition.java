@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.condition;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.codec.DispatchedTypeCodec;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.expr.ExprPeer;
@@ -44,7 +45,7 @@ public record BiEntityCondition(ResourceLocation typeId, Object config, boolean 
         }
     }
 
-    public static final Codec<BiEntityCondition> CODEC = DispatchedTypeCodec.createInvertible(
+    public static final Codec<BiEntityCondition> CODEC = Questions.marking(DispatchedTypeCodec.createInvertible(
         "bi_entity_condition",
         id -> {
             ResourceLocation canonical = ConditionTypes.BI_ENTITY.resolveId(id);
@@ -55,5 +56,5 @@ public record BiEntityCondition(ResourceLocation typeId, Object config, boolean 
         BiEntityCondition::typeId,
         BiEntityCondition::config,
         BiEntityCondition::inverted
-    );
+    ), condition -> ConditionTypes.BI_ENTITY.knownBy(condition.typeId()));
 }

@@ -3,6 +3,7 @@ package dev.overgrown.apoli.client.render;
 import dev.overgrown.apoli.client.disguise.ClientDisguiseManager;
 import dev.overgrown.apoli.compat.ModCompat;
 import dev.overgrown.apoli.compat.geckolib.GeckoLibCompat;
+import dev.overgrown.apoli.compat.replay.ReplayProgress;
 import dev.overgrown.apoli.data.ModelAnimation;
 import dev.overgrown.apoli.network.payload.TriggerAnimationS2C;
 import dev.overgrown.apoli.power.ApoliPowers;
@@ -23,6 +24,7 @@ public final class AnimationTriggers {
     private AnimationTriggers() {}
 
     public static void receive(TriggerAnimationS2C payload) {
+        ReplayProgress.changes(payload.entityId());
         ClientLevel level = Minecraft.getInstance().level;
         Entity entity = level == null ? null : level.getEntity(payload.entityId());
         if (entity == null) return;

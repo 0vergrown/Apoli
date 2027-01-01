@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.packassets.client;
 
+import dev.overgrown.apoli.compat.replay.Replays;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.packassets.AssetNetwork;
 import dev.overgrown.apoli.packassets.PackAssets;
@@ -81,7 +82,7 @@ public final class ClientPackAssets {
             INCOMING.clear();
             waitingForList = -1;
         });
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> waitingForList = 0);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn event) -> waitingForList = Replays.active() ? -1 : 0);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
             if (waitingForList >= 0 && ++waitingForList > LIST_TIMEOUT_TICKS) {
                 waitingForList = -1;
@@ -299,11 +300,7 @@ public final class ClientPackAssets {
         List<String> missing = new ArrayList<>();
         Set<String> requestedHashes = new HashSet<>();
         for (AssetNetwork.Listed f : pending) {
-            Path file = cacheFile(f.hash());
-            try {
-                if (Files.isRegularFile(file) && Files.size(file) == f.size()) continue;
-            } catch (IOException ignored) {
-            }
+            if (cached(f)) continue;
             if (requestedHashes.add(f.hash())) {
                 INCOMING.put(f.path(), new Incoming(f));
                 missing.add(f.path());
@@ -313,11 +310,38 @@ public final class ClientPackAssets {
             finish();
             return;
         }
+        if (Replays.active()) {
+            applyCached(missing.size());
+            return;
+        }
         Apoli.LOGGER.info("[Apoli] Downloading {} data pack asset file(s) from the server.", missing.size());
         for (int from = 0; from < missing.size(); from += AssetNetwork.REQUEST_BATCH) {
             PacketDistributor.sendToServer(new AssetNetwork.Request(generation, from == 0,
                 List.copyOf(missing.subList(from, Math.min(missing.size(), from + AssetNetwork.REQUEST_BATCH)))));
         }
+    }
+
+    private static boolean cached(AssetNetwork.Listed f) {
+        Path file = cacheFile(f.hash());
+        try {
+            return Files.isRegularFile(file) && Files.size(file) == f.size();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void applyCached(int missing) {
+        Apoli.LOGGER.warn("[Apoli] {} data pack asset file(s) used in this replay are not on this computer, so some models and textures can be missing. Joining the recorded world or server once downloads them.",
+            missing);
+        List<AssetNetwork.Listed> list = new ArrayList<>();
+        Map<ResourceLocation, Path> files = new HashMap<>();
+        for (AssetNetwork.Listed f : pending) {
+            ResourceLocation id = id(f.path());
+            if (id == null || !cached(f)) continue;
+            list.add(f);
+            files.put(id, cacheFile(f.hash()));
+        }
+        if (!files.isEmpty()) apply(files, listHash(list), overridesOthers(files), null);
     }
 
     public static void onChunk(AssetNetwork.Chunk chunk) {

@@ -22,6 +22,11 @@ public final class ModifyModelPartsPower extends PowerType<ModifyModelPartsPower
                          List<Perspective> perspectives, int perspectiveMask) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(instance -> instance.group(
             ModelPartTransformation.CODEC.listOf().fieldOf("transformations").forGetter(Config::transformations),

@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.client.particle;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.replay.ReplayProgress;
 import dev.overgrown.apoli.network.payload.RayParticlesS2C;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -15,7 +16,7 @@ public final class RayParticleClient {
 
     public static void spawn(RayParticlesS2C payload) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) return;
+        if (level == null || ReplayProgress.rushing()) return;
         double length = payload.length();
         double step = Math.max(0.1, payload.spacing());
         int points = (int) Math.min(MAX_POINTS, Math.ceil(length / step));

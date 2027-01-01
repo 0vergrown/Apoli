@@ -5,14 +5,14 @@ import dev.overgrown.apoli.condition.builtin.entity.SimpleFlagConditions;
 import dev.overgrown.apoli.data.AttackStrengthContext;
 import dev.overgrown.apoli.data.EnchantmentLevels;
 import dev.overgrown.apoli.data.ItemSlot;
-import dev.overgrown.apoli.data.NbtPathValue;
-import dev.overgrown.apoli.data.NbtSources;
 import dev.overgrown.apoli.data.SlotStacks;
 import dev.overgrown.apoli.gui.GuiTokens;
 import dev.overgrown.apoli.power.PowerContainer;
 import dev.overgrown.apoli.power.PowerResources;
 import dev.overgrown.apoli.power.builtin.GuiPower;
 import dev.overgrown.apoli.power.builtin.NightVisionPower;
+import dev.overgrown.apoli.strings.StringResourcePower;
+import dev.overgrown.apoli.util.BiomeClimate;
 import dev.overgrown.apoli.util.KnownMotion;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -139,7 +139,9 @@ public final class ExprVars {
     public static double readResource(@Nullable PowerContainer container, ResourceLocation id) {
         if (container == null) return 0;
         OptionalDouble value = PowerResources.read(container, id);
-        return value.isPresent() ? value.getAsDouble() : container.getAuxDoubleOr(id, 0);
+        if (value.isPresent()) return value.getAsDouble();
+        double stored = container.getAuxDoubleOr(id, Double.NaN);
+        return Double.isNaN(stored) ? StringResourcePower.number(container, id) : stored;
     }
 
     public static double readResourceAt(@Nullable PowerContainer container, ResourceLocation id, int slot) {
@@ -184,7 +186,8 @@ public final class ExprVars {
                 return peer != null && peer.hasPower(id) ? 1 : 0;
             }, true, true));
         ExprParser.registerIdFunction("has_resource", (id, args, name, at) ->
-            new ResolvedVar((e, c, l, v) -> PowerResources.read(c, id).isPresent() ? 1 : 0, true));
+            new ResolvedVar((e, c, l, v) ->
+                PowerResources.read(c, id).isPresent() || StringResourcePower.isHeld(c, id) ? 1 : 0, true));
         ExprParser.registerIdFunction("resource_size", (id, args, name, at) ->
             new ResolvedVar((e, c, l, v) -> PowerResources.size(c, id), true));
         ExprParser.registerIdFunction("resource_contains", (id, args, name, at) -> {
@@ -216,8 +219,8 @@ public final class ExprVars {
             onPeer(durability(args, name, at), ExprPeer.TARGET));
         ExprParser.registerBracketFunction("actor_durability", (args, name, at) ->
             onPeer(durability(args, name, at), ExprPeer.ACTOR));
-        ExprParser.registerBracketFunction("nbt", ExprVars::nbt);
-        ExprParser.registerBracketFunction("data", ExprVars::nbt);
+        ExprParser.registerBracketFunction("nbt", ExprNbt::query);
+        ExprParser.registerBracketFunction("data", ExprNbt::query);
         ExprParser.registerBracketFunction("attribute", ExprAttributes::query);
         ExprParser.registerBracketFunction("target_attribute", (args, name, at) ->
             onPeer(ExprAttributes.query(args, name, at), ExprPeer.TARGET));
@@ -300,129 +303,6 @@ public final class ExprVars {
         }, false);
     }
 
-    private static final int NBT_SELF = 0;
-    private static final int NBT_TARGET = 1;
-    private static final int NBT_ACTOR = 2;
-    private static final int NBT_SLOT = 3;
-    private static final int NBT_BLOCK = 4;
-    private static final int NBT_STORAGE = 5;
-
-    private static ResolvedVar nbt(java.util.List<String> args, String name, int at) throws ExprParseException {
-        if (args.isEmpty() || args.get(0).isEmpty()) {
-            throw new ExprParseException(name + "[source, path] expects an NBT path", at);
-        }
-        int source = NBT_SELF;
-        ItemSlot slot = null;
-        ResourceLocation storage = null;
-        ExprNode blockX = null;
-        ExprNode blockY = null;
-        ExprNode blockZ = null;
-        boolean needsPeer = false;
-        boolean needsContainer = false;
-        int index = 0;
-
-        if (args.size() > 1) {
-            String head = args.get(0);
-            switch (head) {
-                case "self", "entity", "holder" -> index = 1;
-                case "target" -> {
-                    source = NBT_TARGET;
-                    needsPeer = true;
-                    index = 1;
-                }
-                case "actor" -> {
-                    source = NBT_ACTOR;
-                    needsPeer = true;
-                    index = 1;
-                }
-                case "block" -> {
-                    if (args.size() < 5) {
-                        throw new ExprParseException(name + "[block, x, y, z, path] expects three coordinates", at);
-                    }
-                    source = NBT_BLOCK;
-                    ExprParser.Nested x = ExprParser.compileNested(args.get(1), name, at);
-                    ExprParser.Nested y = ExprParser.compileNested(args.get(2), name, at);
-                    ExprParser.Nested z = ExprParser.compileNested(args.get(3), name, at);
-                    blockX = x.node();
-                    blockY = y.node();
-                    blockZ = z.node();
-                    needsContainer = x.needsContainer() || y.needsContainer() || z.needsContainer();
-                    needsPeer = x.needsPeer() || y.needsPeer() || z.needsPeer();
-                    index = 4;
-                }
-                case "storage" -> {
-                    if (args.size() < 3) {
-                        throw new ExprParseException(name + "[storage, id, path] expects a storage id", at);
-                    }
-                    source = NBT_STORAGE;
-                    storage = ResourceLocation.tryParse(args.get(1));
-                    if (storage == null) {
-                        throw new ExprParseException("'" + args.get(1) + "' is not a valid storage id", at);
-                    }
-                    index = 2;
-                }
-                default -> {
-                    ItemSlot parsed = ItemSlot.parse(head).result().orElse(null);
-                    if (parsed != null) {
-                        slot = parsed;
-                        source = NBT_SLOT;
-                        index = 1;
-                    } else if (args.size() != 2 || NbtPathValue.aggregatorOf(args.get(1)) < 0) {
-                        throw new ExprParseException("'" + head + "' is not an NBT source "
-                            + "(self, target, actor, block, storage or an item slot)", at);
-                    }
-                }
-            }
-        }
-
-        if (index >= args.size()) {
-            throw new ExprParseException(name + "[source, path] expects an NBT path", at);
-        }
-        if (args.size() - index > 2) {
-            throw new ExprParseException(name + "[...] takes a source, a path and an aggregator, "
-                + "but got " + args.size() + " arguments", at);
-        }
-        String pathSource = args.get(index);
-        int aggregator = NbtPathValue.FIRST;
-        if (index + 1 < args.size()) {
-            aggregator = NbtPathValue.aggregatorOf(args.get(index + 1));
-            if (aggregator < 0) {
-                throw new ExprParseException("'" + args.get(index + 1)
-                    + "' is not an NBT aggregator (first, sum, max, min, count)", at);
-            }
-        }
-        net.minecraft.commands.arguments.NbtPathArgument.NbtPath path = NbtPathValue.parse(pathSource);
-        if (path == null) throw new ExprParseException("'" + pathSource + "' is not a valid NBT path", at);
-
-        int finalSource = source;
-        ItemSlot finalSlot = slot;
-        ResourceLocation finalStorage = storage;
-        ExprNode x = blockX;
-        ExprNode y = blockY;
-        ExprNode z = blockZ;
-        int finalAggregator = aggregator;
-        return new ResolvedVar((entity, container, level, value) -> {
-            Level world = levelOf(entity, level);
-            net.minecraft.nbt.Tag root = switch (finalSource) {
-                case NBT_TARGET -> NbtSources.ofEntity(peerOr(ExprPeer.TARGET, entity));
-                case NBT_ACTOR -> NbtSources.ofEntity(peerOr(ExprPeer.ACTOR, entity));
-                case NBT_SLOT -> NbtSources.ofStack(SlotStacks.get(entity, finalSlot), world);
-                case NBT_BLOCK -> NbtSources.ofBlock(world, net.minecraft.core.BlockPos.containing(
-                    x.eval(entity, container, level, value),
-                    y.eval(entity, container, level, value),
-                    z.eval(entity, container, level, value)));
-                case NBT_STORAGE -> NbtSources.ofStorage(world, finalStorage);
-                default -> NbtSources.ofEntity(entity);
-            };
-            return NbtPathValue.read(root, path, finalAggregator);
-        }, needsContainer, needsPeer);
-    }
-
-    private static @Nullable Entity peerOr(int slot, @Nullable Entity fallback) {
-        Entity bound = ExprPeer.frame()[slot];
-        return bound != null ? bound : fallback;
-    }
-
     private static @Nullable PowerContainer actorContainer(@Nullable Entity primary, @Nullable PowerContainer own) {
         Entity actor = ExprPeer.actor();
         if (actor == null || actor == primary) return own;
@@ -435,7 +315,7 @@ public final class ExprVars {
         return PowerContainer.of(peer);
     }
 
-    private static Level levelOf(@Nullable Entity entity, @Nullable Level level) {
+    static Level levelOf(@Nullable Entity entity, @Nullable Level level) {
         if (level != null) return level;
         return entity != null ? entity.level() : null;
     }
@@ -486,7 +366,10 @@ public final class ExprVars {
         register("xp_level", (e, c, l, v) -> e instanceof Player p ? p.experienceLevel : 0);
         register("xp_progress", (e, c, l, v) -> e instanceof Player p ? p.experienceProgress : 0);
 
-        register("power_count", (e, c, l, v) -> c == null ? 0 : c.allPowers().size());
+        register("power_count", (e, c, l, v) -> {
+            PowerContainer held = e == null ? c : PowerContainer.of(e);
+            return held == null ? 0 : held.powerCount();
+        });
         register("backpack_fill", (e, c, l, v) -> Backpacks.fill(e));
 
         registerIdFunctions();
@@ -511,6 +394,10 @@ public final class ExprVars {
 
         register("biome_temperature", (e, c, l, v) ->
             e != null ? e.level().getBiome(e.blockPosition()).value().getBaseTemperature() : 0);
+        ExprVar humidity = (e, c, l, v) ->
+            e != null ? BiomeClimate.humidity(e.level().getBiome(e.blockPosition()).value()) : 0;
+        register("biome_humidity", humidity);
+        register("biome_downfall", humidity);
         register("brightness", (e, c, l, v) ->
             e != null ? SimpleFlagConditions.syncedSky(e.level()).getLightLevelDependentMagicValue(e.blockPosition()) : 0);
         register("light", (e, c, l, v) ->

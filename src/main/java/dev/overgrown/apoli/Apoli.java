@@ -590,6 +590,7 @@ public final class Apoli {
                 target.getId(), impl.snapshot(), impl.auxSnapshot(), impl.suppressedPowers()));
             dev.overgrown.apoli.network.payload.SyncResourceTablesS2C tables = tablePayload(target, impl);
             if (tables != null) ApoliNetwork.sendResourceTables(viewer, tables);
+            dev.overgrown.apoli.answer.HolderAnswers.syncTo(viewer, target);
         }
         dev.overgrown.apoli.entity.disguise.DisguiseData disguise =
             dev.overgrown.apoli.entity.disguise.DisguiseManager.get(target.getUUID());
@@ -658,6 +659,7 @@ public final class Apoli {
                 if (tables != null) ApoliNetwork.sendResourceTablesToTrackersAndSelf(entity, tables);
                 impl.clearDirty();
             }
+            dev.overgrown.apoli.answer.HolderAnswers.tick(entity, impl);
             if (impl.isEmpty()) PoweredEntities.unregister(entity);
         });
 
@@ -712,6 +714,7 @@ public final class Apoli {
             player.getId(), impl.snapshot(), impl.auxSnapshot(), impl.suppressedPowers()));
         dev.overgrown.apoli.network.payload.SyncResourceTablesS2C tables = tablePayload(player, impl);
         if (tables != null) ApoliNetwork.sendResourceTablesToTrackersAndSelf(player, tables);
+        dev.overgrown.apoli.answer.HolderAnswers.syncTo(player, player);
         impl.clearDirty();
         impl.clearStructureDirty();
     }

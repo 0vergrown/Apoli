@@ -20,6 +20,11 @@ public final class EmissivePower extends PowerType<EmissivePower.Config> {
     public record Config(int luminance, boolean waterSensitive, boolean selfLit) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.intRange(0, 15).optionalFieldOf("luminance", 15).forGetter(Config::luminance),

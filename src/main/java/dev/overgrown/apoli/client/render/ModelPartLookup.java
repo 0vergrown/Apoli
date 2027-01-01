@@ -16,6 +16,14 @@ public final class ModelPartLookup {
     private static final ThreadLocal<List<ModelPart>> SCRATCH = ThreadLocal.withInitial(() -> new ArrayList<>(8));
 
     public static void resolveInto(HumanoidModel<?> model, BodyPart part, List<ModelPart> parts) {
+        ownPartsInto(model, part, parts);
+        if (!part.isCustom() || part.isLayer() || model instanceof ExtraModelParts) return;
+        ModelPartIndex index = ModelPartIndex.of(model);
+        int[] tops = index.tops(part);
+        for (int i = 0; i < tops.length; i++) parts.add(index.part(tops[i]));
+    }
+
+    public static void ownPartsInto(HumanoidModel<?> model, BodyPart part, List<ModelPart> parts) {
         if (part.isEverything()) {
             allPartsInto(model, parts);
             return;
@@ -42,10 +50,17 @@ public final class ModelPartLookup {
         }
     }
 
+    public static boolean posedLike(ModelPart part, float[] pose, int at) {
+        return part.x == pose[at + PoseMath.X] && part.y == pose[at + PoseMath.Y] && part.z == pose[at + PoseMath.Z]
+            && part.xRot == pose[at + PoseMath.X_ROT] && part.yRot == pose[at + PoseMath.Y_ROT]
+            && part.zRot == pose[at + PoseMath.Z_ROT] && part.xScale == pose[at + PoseMath.X_SCALE]
+            && part.yScale == pose[at + PoseMath.Y_SCALE] && part.zScale == pose[at + PoseMath.Z_SCALE];
+    }
+
     public static boolean affects(HumanoidModel<?> model, BodyPart part, ModelPart target) {
         List<ModelPart> parts = SCRATCH.get();
         parts.clear();
-        resolveInto(model, part, parts);
+        ownPartsInto(model, part, parts);
         boolean found = false;
         for (int i = 0; i < parts.size(); i++) {
             if (parts.get(i) == target) {

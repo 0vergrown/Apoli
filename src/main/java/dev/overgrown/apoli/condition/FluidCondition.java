@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.condition;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.codec.DispatchedTypeCodec;
 import dev.overgrown.apoli.condition.context.FluidCtx;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ public record FluidCondition(ResourceLocation typeId, Object config, boolean inv
         return inverted != result;
     }
 
-    public static final Codec<FluidCondition> CODEC = DispatchedTypeCodec.createInvertible(
+    public static final Codec<FluidCondition> CODEC = Questions.marking(DispatchedTypeCodec.createInvertible(
         "fluid_condition",
         id -> {
             ResourceLocation canonical = ConditionTypes.FLUID.resolveId(id);
@@ -33,5 +34,5 @@ public record FluidCondition(ResourceLocation typeId, Object config, boolean inv
         FluidCondition::typeId,
         FluidCondition::config,
         FluidCondition::inverted
-    );
+    ), condition -> ConditionTypes.FLUID.knownBy(condition.typeId()));
 }

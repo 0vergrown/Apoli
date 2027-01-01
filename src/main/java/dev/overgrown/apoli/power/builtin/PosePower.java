@@ -33,6 +33,11 @@ public final class PosePower extends PowerType<PosePower.Config> {
     }
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             EntityPoses.CODEC.optionalFieldOf("entity_pose").forGetter(Config::entityPose),

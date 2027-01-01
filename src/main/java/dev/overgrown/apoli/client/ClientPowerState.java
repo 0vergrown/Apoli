@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.network.payload.SyncEntityPowersS2C;
 import dev.overgrown.apoli.network.payload.SyncPowersChunkS2C;
 import dev.overgrown.apoli.network.payload.SyncPowersS2C;
@@ -47,12 +48,12 @@ public final class ClientPowerState {
         com.mojang.serialization.DynamicOps<JsonElement> ops = connection == null
             ? JsonOps.INSTANCE
             : connection.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        payload.rawPowers().forEach((id, json) -> {
+        Questions.receiving(() -> payload.rawPowers().forEach((id, json) -> {
             JsonElement element = JsonParser.parseString(json);
             Power.CODEC.parse(ops, element)
                 .resultOrPartial(error -> Apoli.LOGGER.error("[Apoli] Client failed to parse power {}: {}", id, error))
                 .ifPresent(p -> decoded.put(id, p));
-        });
+        }));
         ApoliPowers.replaceAll(decoded);
     }
 
@@ -94,6 +95,7 @@ public final class ClientPowerState {
     }
 
     public static void applyEntityPowersSync(SyncEntityPowersS2C payload) {
+        dev.overgrown.apoli.compat.replay.ReplayProgress.changes(payload.entityId());
         ENTITY_POWERS.put(payload.entityId(), Map.copyOf(payload.powersBySource()));
         holdersDirty = true;
         ENTITY_AUX.put(payload.entityId(), dev.overgrown.apoli.network.payload.AuxValues.copy(payload.auxValues()));
@@ -106,6 +108,7 @@ public final class ClientPowerState {
 
     public static void applyAuxValues(dev.overgrown.apoli.network.payload.SyncAuxValuesS2C payload) {
         if (!ENTITY_POWERS.containsKey(payload.entityId())) return;
+        dev.overgrown.apoli.compat.replay.ReplayProgress.changes(payload.entityId());
         ENTITY_AUX.put(payload.entityId(), dev.overgrown.apoli.network.payload.AuxValues.copy(payload.values()));
     }
 
@@ -182,6 +185,7 @@ public final class ClientPowerState {
     private static final CopyOnWriteIntMap<Map<ResourceLocation, double[]>> ENTITY_TABLES = new CopyOnWriteIntMap<>();
 
     public static void applyResourceTables(dev.overgrown.apoli.network.payload.SyncResourceTablesS2C payload) {
+        dev.overgrown.apoli.compat.replay.ReplayProgress.changes(payload.entityId());
         if (payload.tables().isEmpty()) ENTITY_TABLES.remove(payload.entityId());
         else ENTITY_TABLES.put(payload.entityId(), Map.copyOf(payload.tables()));
     }

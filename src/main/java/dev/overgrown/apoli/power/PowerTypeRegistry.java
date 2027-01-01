@@ -181,6 +181,11 @@ public final class PowerTypeRegistry {
         }
 
         @Override
+        public boolean shownToOthers() {
+            return inner.shownToOthers();
+        }
+
+        @Override
         public int clientTarget(ResourceLocation id, C cfg, net.minecraft.server.level.ServerPlayer player, int current) {
             return inner.clientTarget(id, cfg, player, current);
         }

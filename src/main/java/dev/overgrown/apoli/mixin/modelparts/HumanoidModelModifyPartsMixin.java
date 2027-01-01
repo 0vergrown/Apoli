@@ -10,6 +10,7 @@ import dev.overgrown.apoli.client.render.AnimationPlayback;
 import dev.overgrown.apoli.client.render.AnimationPlayer;
 import dev.overgrown.apoli.client.render.ForcedPoseShapes;
 import dev.overgrown.apoli.client.render.HandRenderPass;
+import dev.overgrown.apoli.client.render.EditedModels;
 import dev.overgrown.apoli.client.render.ModelPartAnimator;
 import dev.overgrown.apoli.client.render.ModelPartEdits;
 import dev.overgrown.apoli.data.ModelAnimation;
@@ -148,7 +149,7 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
     private void apoli$modifyPartsTail(LivingEntity entity, float f, float g, float h, float i, float j, CallbackInfo ci) {
         HumanoidModel<?> edited = (HumanoidModel<?>) (Object) this;
         boolean watchBody = !HandRenderPass.active();
-        if (watchBody) ModelPartLookup.read(edited.body, apoli$bodyBefore, 0);
+        if (watchBody) apoli$beforeBodyEdit();
         if (apoli$forcedCrouch) {
             ((HumanoidModel<?>) (Object) this).crouching = false;
             apoli$forcedCrouch = false;
@@ -161,7 +162,7 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
         }
 
         List<ModelPartTimeline.Slot> slots = ModelPartAnimator.update(entity);
-        if (!slots.isEmpty()) {
+        if (!slots.isEmpty() && !EditedModels.handles(entity, edited)) {
             HumanoidModel<?> model = (HumanoidModel<?>) (Object) this;
             boolean handPass = HandRenderPass.active();
             boolean handEdited = false;
@@ -176,9 +177,10 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
                     HandRenderPass.markEdited();
                 }
                 ModelPartTransformation transformation = slot.transformation();
-                BodyPart part = transformation.bodyPart().sided(entity);
+                BodyPart part = transformation.bodyPart(entity);
                 apoli$scratch.clear();
                 ModelPartLookup.resolveInto(model, part, apoli$scratch);
+                if (part.isCustom()) apoli$rememberExtras();
                 if (transformation.type() == ModelPartTransformation.Type.REACH) {
                     apoli$reach(model, slot, handPass);
                     continue;
@@ -192,7 +194,7 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
                 for (int p = 0; p < apoli$scratch.size(); p++) {
                     ModelPart member = apoli$scratch.get(p);
                     if (visibility) apoli$rememberVisibility(member);
-                    ModelPartEdits.apply(member, slot, apoli$originals.get(member));
+                    ModelPartEdits.apply(member, slot, apoli$originals.get(member), 0);
                     if (hidesCustom) apoli$hideCustomChildren(member);
                 }
             }
@@ -212,16 +214,23 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
             model.riding = apoli$savedRiding;
             apoli$poseOverridden = false;
         }
-        apoli$bodyEdited = watchBody && apoli$bodyMoved(edited.body);
+        if (watchBody) apoli$afterBodyEdit();
+        else apoli$bodyEdited = false;
     }
 
-    @Unique
-    private boolean apoli$bodyMoved(ModelPart body) {
-        float[] before = apoli$bodyBefore;
-        return body.x != before[PoseMath.X] || body.y != before[PoseMath.Y] || body.z != before[PoseMath.Z]
-            || body.xRot != before[PoseMath.X_ROT] || body.yRot != before[PoseMath.Y_ROT]
-            || body.zRot != before[PoseMath.Z_ROT] || body.xScale != before[PoseMath.X_SCALE]
-            || body.yScale != before[PoseMath.Y_SCALE] || body.zScale != before[PoseMath.Z_SCALE];
+    @Override
+    public void apoli$beforeBodyEdit() {
+        ModelPartLookup.read(((HumanoidModel<?>) (Object) this).body, apoli$bodyBefore, 0);
+    }
+
+    @Override
+    public void apoli$afterBodyEdit() {
+        apoli$bodyEdited = !ModelPartLookup.posedLike(((HumanoidModel<?>) (Object) this).body, apoli$bodyBefore, 0);
+    }
+
+    @Inject(method = "copyPropertiesTo(Lnet/minecraft/client/model/HumanoidModel;)V", at = @At("TAIL"))
+    private void apoli$rememberCopy(HumanoidModel<?> target, CallbackInfo ci) {
+        EditedModels.copied((HumanoidModel<?>) (Object) this, target);
     }
 
     @Override
@@ -296,6 +305,13 @@ public abstract class HumanoidModelModifyPartsMixin implements PartVisibilityUnd
             apoli$originals.put(part, ModelPartEdits.snapshot(part));
         }
         apoli$scratch.clear();
+    }
+
+    @Unique
+    private void apoli$rememberExtras() {
+        for (int p = 0; p < apoli$scratch.size(); p++) {
+            apoli$originals.computeIfAbsent(apoli$scratch.get(p), ModelPartEdits::snapshot);
+        }
     }
 
     @Unique

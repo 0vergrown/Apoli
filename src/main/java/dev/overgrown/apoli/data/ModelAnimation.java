@@ -125,8 +125,7 @@ public record ModelAnimation(List<Entry> entries, List<Controller> controllers, 
         } catch (Throwable t) {
             if (WARNED.add(entry.animation)) {
                 Apoli.LOGGER.warn("[Apoli] A condition on an 'animations' entry for '{}' threw while the model was being drawn, "
-                    + "so that entry is being skipped. Conditions that need the server — predicate, command, scoreboard, "
-                    + "advancement, stat — cannot be evaluated in a render layer.", entry.animation, t);
+                    + "so that entry is being skipped", entry.animation, t);
             }
             return false;
         }

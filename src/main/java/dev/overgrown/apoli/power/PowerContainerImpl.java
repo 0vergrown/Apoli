@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.power;
 
+import dev.overgrown.apoli.answer.HolderAnswers;
 import dev.overgrown.apoli.attribution.PowerCause;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
@@ -46,6 +47,8 @@ public final class PowerContainerImpl implements PowerContainer {
     private @Nullable Map<ResourceLocation, List<ResourceLocation>> typeIndex;
     private long @Nullable [] typeBits;
     private @Nullable Map<ResourceLocation, List<ResourceLocation>> typeBitsSource;
+    private HolderAnswers.@Nullable State answers;
+    private @Nullable Map<ResourceLocation, List<ResourceLocation>> answersSource;
     private @Nullable List<TickEntry> tickList;
     private @Nullable Set<ResourceLocation> effectiveSuppressed;
     private Set<ResourceLocation> notifiedSuppressed = Set.of();
@@ -292,6 +295,11 @@ public final class PowerContainerImpl implements PowerContainer {
     }
 
     @Override
+    public int powerCount() {
+        return bySources.size();
+    }
+
+    @Override
     public Set<ResourceLocation> allSources() {
         Set<ResourceLocation> all = new HashSet<>();
         for (Set<ResourceLocation> s : bySources.values()) all.addAll(s);
@@ -525,6 +533,17 @@ public final class PowerContainerImpl implements PowerContainer {
         if (bySources.isEmpty()) return List.of();
         List<ResourceLocation> list = typeIndex().get(canonicalTypeId);
         return list == null ? List.of() : list;
+    }
+
+    public HolderAnswers.State answers() {
+        Map<ResourceLocation, List<ResourceLocation>> index = typeIndex();
+        HolderAnswers.State state = this.answers;
+        if (state == null || this.answersSource != index) {
+            state = HolderAnswers.stateFor(bySources.keySet(), state);
+            this.answers = state;
+            this.answersSource = index;
+        }
+        return state;
     }
 
     private Map<ResourceLocation, List<ResourceLocation>> typeIndex() {

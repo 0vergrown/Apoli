@@ -81,11 +81,7 @@ public final class ClientPayloadHandlers {
     }
 
     public static void onScaleSync(dev.overgrown.apoli.network.payload.ScaleSyncS2C payload) {
-        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) return;
-        net.minecraft.world.entity.Entity entity = level.getEntity(payload.entityId());
-        if (entity == null) return;
-        dev.overgrown.apoli.scale.ScaleSync.decode(entity, payload.data());
+        ClientScales.receive(payload);
     }
 
     public static void onTickRate(dev.overgrown.apoli.network.payload.TickRateS2C payload) {

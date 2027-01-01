@@ -111,10 +111,11 @@ public final class ApoliClient {
         event.enqueueWork(() -> {
             PowerContainerAttachment.setClientLookup(ClientPowerState::containerFor);
             dev.overgrown.apoli.power.builtin.EntitySetPower.setClientView(dev.overgrown.apoli.client.ClientEntitySets.VIEW);
+            dev.overgrown.apoli.answer.Question.setClientLookup(dev.overgrown.apoli.client.ClientAnswers::find);
             dev.overgrown.apoli.power.PowerResources.setClientCooldownLookup((owner, powerId) ->
-                owner == Minecraft.getInstance().player ? ClientPowerState.getCooldown(powerId) : 0);
+                dev.overgrown.apoli.compat.replay.Replays.isOwn(owner) ? ClientPowerState.getCooldown(powerId) : 0);
             dev.overgrown.apoli.power.builtin.InventoryPower.setClientLookup((holder, powerId) ->
-                holder == Minecraft.getInstance().player ? ClientPowerState.powerInventory(powerId) : null);
+                dev.overgrown.apoli.compat.replay.Replays.isOwn(holder) ? ClientPowerState.powerInventory(powerId) : null);
             dev.overgrown.apoli.condition.builtin.entity.FpsCondition.setClientFps(() -> net.minecraft.client.Minecraft.getInstance().getFps());
             HeldKeys.setClientLookup((entity, key, grace) ->
                 entity == Minecraft.getInstance().player && KeyPressWatcher.isLocalHeld(key, grace));
@@ -204,6 +205,7 @@ public final class ApoliClient {
             PhasingRenderState.clientTick(mc);
             RopeClientManager.tick();
             TextOverlayRenderer.tick();
+            dev.overgrown.apoli.compat.replay.ReplayProgress.tick(mc);
             dev.overgrown.apoli.client.disguise.ClientDisguiseManager.tick(mc);
             dev.overgrown.apoli.client.possession.ClientPossession.tick(mc);
             if (dev.overgrown.apoli.compat.ModCompat.FLYWHEEL) {
@@ -256,6 +258,9 @@ public final class ApoliClient {
             dev.overgrown.apoli.client.render.ClientRenderFlags.clear();
             TextOverlayRenderer.clear();
             ClientLabelState.clear();
+            ClientScales.clear();
+            ClientAnswers.clear();
+            ClientTickRates.clear();
             DamageNumberPowers.clear();
             dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
             RopeClientManager.clear();
@@ -271,10 +276,17 @@ public final class ApoliClient {
         }
 
         @SubscribeEvent
+        public static void onEntityJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+            if (event.getLevel().isClientSide()) ClientScales.onLoad(event.getEntity());
+        }
+
+        @SubscribeEvent
         public static void onEntityLeaveLevel(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
             if (!event.getLevel().isClientSide()) return;
             ClientPowerState.removeEntity(event.getEntity().getId());
             ClientLabelState.removeEntity(event.getEntity().getId());
+            ClientScales.forget(event.getEntity().getId());
+            ClientAnswers.forget(event.getEntity().getId());
         }
 
         @SubscribeEvent

@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.overgrown.apoli.compat.sable.SableSubLevels;
+import dev.overgrown.apoli.data.BodyPart;
 import dev.overgrown.apoli.data.Vector;
 import dev.overgrown.apoli.dev.DevMode;
 import dev.overgrown.apoli.dev.DevParticles;
@@ -26,7 +27,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public record RopeEndpointSource(Type type, float distance, boolean entities, boolean blocks,
-                                 Optional<Vector> position) {
+                                 Optional<Vector> position, Optional<BodyPart> modelPart) {
 
     public enum Type implements StringRepresentable {
         SELF("self"), TARGET("target"), RAYCAST("raycast"), POSITION("position");
@@ -48,25 +49,30 @@ public record RopeEndpointSource(Type type, float distance, boolean entities, bo
         Codec.FLOAT.optionalFieldOf("distance", 30f).forGetter(RopeEndpointSource::distance),
         Codec.BOOL.optionalFieldOf("entities", false).forGetter(RopeEndpointSource::entities),
         Codec.BOOL.optionalFieldOf("blocks", true).forGetter(RopeEndpointSource::blocks),
-        Vector.CODEC.optionalFieldOf("position").forGetter(RopeEndpointSource::position)
+        Vector.CODEC.optionalFieldOf("position").forGetter(RopeEndpointSource::position),
+        BodyPart.CODEC.optionalFieldOf("model_part").forGetter(RopeEndpointSource::modelPart)
     ).apply(i, RopeEndpointSource::new));
 
     public static RopeEndpointSource self() {
-        return new RopeEndpointSource(Type.SELF, 30f, false, true, Optional.empty());
+        return new RopeEndpointSource(Type.SELF, 30f, false, true, Optional.empty(), Optional.empty());
     }
 
     public static RopeEndpointSource raycastBlock(float distance) {
-        return new RopeEndpointSource(Type.RAYCAST, distance, false, true, Optional.empty());
+        return new RopeEndpointSource(Type.RAYCAST, distance, false, true, Optional.empty(), Optional.empty());
     }
 
     public @Nullable RopeAnchor resolve(@Nullable Entity actor, @Nullable Entity target, Level level) {
         return switch (type) {
-            case SELF -> actor == null ? null : new RopeAnchor.OfEntity(actor.getId(), Vec3.ZERO);
-            case TARGET -> target == null ? null : new RopeAnchor.OfEntity(target.getId(), Vec3.ZERO);
+            case SELF -> on(actor);
+            case TARGET -> on(target);
             case POSITION -> position.map(v -> (RopeAnchor) new RopeAnchor.Position(new Vec3(v.x(), v.y(), v.z())))
                 .orElse(null);
             case RAYCAST -> raycast(actor, level);
         };
+    }
+
+    private @Nullable RopeAnchor on(@Nullable Entity entity) {
+        return entity == null ? null : new RopeAnchor.OfEntity(entity.getId(), Vec3.ZERO, modelPart.orElse(null));
     }
 
     private @Nullable RopeAnchor raycast(@Nullable Entity actor, Level level) {
@@ -124,7 +130,7 @@ public record RopeEndpointSource(Type type, float distance, boolean entities, bo
             }
         }
 
-        if (best != null) return new RopeAnchor.OfEntity(best.getId(), Vec3.ZERO);
+        if (best != null) return on(best);
         if (blockHitPos == null) return null;
         return blockHitSubLevel == null
             ? new RopeAnchor.Position(blockHitPos)

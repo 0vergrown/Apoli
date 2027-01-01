@@ -70,6 +70,17 @@ public final class NbtPathValue {
         return result;
     }
 
+    public static Object readTextOrNumber(@Nullable Tag root, NbtPathArgument.NbtPath path, int aggregator) {
+        if (aggregator != FIRST) return read(root, path, aggregator);
+        if (root == null || path.countMatching(root) == 0) return 0.0;
+        try {
+            Tag found = path.get(root).get(0);
+            return found instanceof StringTag text ? text.getAsString() : (Object) valueOf(found);
+        } catch (CommandSyntaxException e) {
+            return 0.0;
+        }
+    }
+
     public static double valueOf(Tag tag) {
         if (tag instanceof NumericTag numeric) return numeric.getAsDouble();
         if (tag instanceof StringTag string) return string.getAsString().length();
