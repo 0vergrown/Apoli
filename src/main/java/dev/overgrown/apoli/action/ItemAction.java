@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.action;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.codec.DispatchedTypeCodec;
 import dev.overgrown.apoli.condition.context.ItemCtx;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +19,7 @@ public record ItemAction(ResourceLocation typeId, Object config) {
         raw.run(config, ctx);
     }
 
-    public static final Codec<ItemAction> CODEC = DispatchedTypeCodec.create(
+    public static final Codec<ItemAction> CODEC = Questions.apart(DispatchedTypeCodec.create(
         "item_action",
         id -> {
             ResourceLocation canonical = ActionTypes.ITEM.resolveId(id);
@@ -28,5 +29,5 @@ public record ItemAction(ResourceLocation typeId, Object config) {
         ItemAction::new,
         ItemAction::typeId,
         ItemAction::config
-    );
+    ));
 }

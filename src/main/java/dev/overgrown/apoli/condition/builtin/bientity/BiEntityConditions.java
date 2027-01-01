@@ -2,6 +2,7 @@ package dev.overgrown.apoli.condition.builtin.bientity;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasingOptions;
+import dev.overgrown.apoli.answer.KnownBy;
 import dev.overgrown.apoli.condition.ConditionTypes;
 
 public final class BiEntityConditions {
@@ -59,5 +60,9 @@ public final class BiEntityConditions {
         ConditionTypes.BI_ENTITY.register(Apoli.id("send_condition"),
             new dev.overgrown.apoli.condition.builtin.meta.SendConditionMeta.BiEntity(),
             dev.overgrown.apoli.alias.AliasingOptions.builder().addTypeAlias("shappoli:send_condition").build());
+
+        ConditionTypes.BI_ENTITY.markKnownBy(KnownBy.SERVER, "attack_target", "attacker", "disguised", "grabbed",
+            "in_entity_set", "roped_together", "script");
+        ConditionTypes.BI_ENTITY.markKnownBy(KnownBy.HOLDER, "send_condition");
     }
 }

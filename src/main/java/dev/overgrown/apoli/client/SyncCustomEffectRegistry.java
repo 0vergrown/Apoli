@@ -1,9 +1,11 @@
 package dev.overgrown.apoli.client;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.replay.ReplayServers;
 import dev.overgrown.apoli.effects.CustomEffectNetworking;
 import dev.overgrown.apoli.effects.CustomEffectRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 
 public final class SyncCustomEffectRegistry {
     private static volatile CustomEffectNetworking.SyncCustomEffectsPayload pendingConfiguration;
@@ -30,6 +32,7 @@ public final class SyncCustomEffectRegistry {
     }
 
     private static boolean apply(CustomEffectNetworking.SyncCustomEffectsPayload payload) {
+        if (Minecraft.getInstance().hasSingleplayerServer() && !ReplayServers.running()) return true;
         try {
             CustomEffectRegistry.install(payload.toEffects());
             CustomEffectRegistry.matchServerIds(payload.effects());

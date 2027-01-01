@@ -25,6 +25,11 @@ public final class SolidHitboxPower extends PowerType<SolidHitboxPower.Config> {
     public record Config(boolean pushable, Optional<BiEntityCondition> bientityCondition) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.BOOL.optionalFieldOf("pushable", false).forGetter(Config::pushable),

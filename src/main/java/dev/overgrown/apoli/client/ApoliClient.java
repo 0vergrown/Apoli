@@ -65,15 +65,22 @@ public final class ApoliClient implements ClientModInitializer {
         PowerContainerAttachment.setClientLookup(ClientPowerState::containerFor);
         dev.overgrown.apoli.power.builtin.EntitySetPower.setClientView(dev.overgrown.apoli.client.ClientEntitySets.VIEW);
 
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            ClientScales.onLoad(entity);
+            dev.overgrown.apoli.compat.replay.ReplayJournal.arrived(entity);
+        });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) return;
             ClientPowerState.removeEntity(entity.getId());
             ClientLabelState.removeEntity(entity.getId());
+            ClientScales.forget(entity.getId());
+            ClientAnswers.forget(entity.getId());
+            dev.overgrown.apoli.compat.replay.ReplaySnapshot.entityGone(entity.getId());
         });
 
+        dev.overgrown.apoli.answer.Question.setClientLookup(dev.overgrown.apoli.client.ClientAnswers::find);
         dev.overgrown.apoli.power.PowerResources.setClientCooldownLookup((owner, powerId) ->
-            owner == net.minecraft.client.Minecraft.getInstance().player
-                ? ClientPowerState.getCooldown(powerId)
-                : 0);
+            dev.overgrown.apoli.compat.replay.Replays.isOwn(owner) ? ClientPowerState.getCooldown(powerId) : 0);
 
         dev.overgrown.apoli.condition.builtin.entity.FpsCondition.setClientFps(() -> net.minecraft.client.Minecraft.getInstance().getFps());
 
@@ -137,35 +144,23 @@ public final class ApoliClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationConnectionEvents.DISCONNECT.register((handler, client) ->
             SyncCustomEffectRegistry.onDisconnect());
 
-        ClientPlayNetworking.registerGlobalReceiver(SyncPowersS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> ClientPowerState.applyPowersSync(payload)));
-
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> ClientPowerState.applyPowersChunk(payload)));
-
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.SyncResourceTablesS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> ClientPowerState.applyResourceTables(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(SyncEntityPowersS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> ClientPowerState.applyEntityPowersSync(payload)));
-
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.SyncAuxValuesS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> ClientPowerState.applyAuxValues(payload)));
+        handle(dev.overgrown.apoli.network.payload.ReplaySnapshotS2C.TYPE, dev.overgrown.apoli.compat.replay.ReplaySnapshot::restore);
+        handle(dev.overgrown.apoli.network.payload.ReplayTickS2C.TYPE, payload ->
+            dev.overgrown.apoli.compat.replay.ReplayProgress.at(payload.tick(), payload.ahead(), false));
+        receive(SyncPowersS2C.TYPE, ClientPowerState::applyPowersSync);
+        receive(dev.overgrown.apoli.network.payload.SyncPowersChunkS2C.TYPE, ClientPowerState::applyPowersChunk);
+        receive(dev.overgrown.apoli.network.payload.SyncResourceTablesS2C.TYPE, ClientPowerState::applyResourceTables);
+        receive(SyncEntityPowersS2C.TYPE, ClientPowerState::applyEntityPowersSync);
+        receive(dev.overgrown.apoli.network.payload.SyncAuxValuesS2C.TYPE, ClientPowerState::applyAuxValues);
 
         ClientPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.DevModeS2C.TYPE, (payload, context) ->
                 context.client().execute(() -> ClientDevMode.set(payload.enabled())));
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.SyncEntitySetsS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.client.ClientEntitySets.apply(
-                    payload.powerId(), payload.members())));
-
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.client.ClientEntitySets.applyTracked(
-                    payload.owner(), payload.powerId(), payload.members())));
+        receive(dev.overgrown.apoli.network.payload.SyncEntitySetsS2C.TYPE, payload ->
+            dev.overgrown.apoli.client.ClientEntitySets.apply(payload.powerId(), payload.members()));
+        receive(dev.overgrown.apoli.network.payload.SyncTrackedEntitySetS2C.TYPE, payload ->
+            dev.overgrown.apoli.client.ClientEntitySets.applyTracked(payload.owner(), payload.powerId(), payload.members()));
 
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.mobai.PilotNetwork.RoutePayload.TYPE, (payload, context) ->
             context.client().execute(() -> dev.overgrown.apoli.mobai.client.PilotClient.receive(payload)));
@@ -175,8 +170,7 @@ public final class ApoliClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
             dev.overgrown.apoli.mobai.PlayerPilot.TYPE, net.minecraft.client.renderer.entity.NoopRenderer::new);
 
-        ClientPlayNetworking.registerGlobalReceiver(PowerActivatedS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> ClientPowerState.setCooldown(payload.power(), payload.cooldown())));
+        receive(PowerActivatedS2C.TYPE, payload -> ClientPowerState.setCooldown(payload.power(), payload.cooldown()));
 
         ClientPlayNetworking.registerGlobalReceiver(SyncKeybindsS2C.TYPE, (payload, context) ->
             context.client().execute(() -> DynamicKeyMappingManager.applyKeybinds(payload.keybinds())));
@@ -186,61 +180,41 @@ public final class ApoliClient implements ClientModInitializer {
                 context.client().execute(() -> dev.overgrown.apoli.compat.pointblank.PointBlankClient.onAmmo(payload)));
         }
 
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GameRulesS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> dev.overgrown.apoli.gamerule.DataGameRules.applyClient(payload.values())));
+        receive(dev.overgrown.apoli.network.payload.GameRulesS2C.TYPE, payload ->
+            dev.overgrown.apoli.gamerule.DataGameRules.applyClient(payload.values()));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) ->
             mc.execute(dev.overgrown.apoli.gamerule.DataGameRules::clearClient));
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.PowerInventoryS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> ClientPowerState.applyPowerInventory(payload)));
+        receive(dev.overgrown.apoli.network.payload.PowerInventoryS2C.TYPE, ClientPowerState::applyPowerInventory);
 
         ClientPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.BlockGlowsS2C.TYPE, (payload, context) ->
                 context.client().execute(() -> dev.overgrown.apoli.client.glow.ClientBlockGlows.apply(payload)));
 
         dev.overgrown.apoli.power.builtin.InventoryPower.setClientLookup((holder, powerId) ->
-            holder == net.minecraft.client.Minecraft.getInstance().player
-                ? ClientPowerState.powerInventory(powerId)
-                : null);
+            dev.overgrown.apoli.compat.replay.Replays.isOwn(holder) ? ClientPowerState.powerInventory(powerId) : null);
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.MountOffsetS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.mount.MountOffsets.putClient(
-                    payload.passengerId(),
-                    new dev.overgrown.apoli.mount.MountOffsets.Offset(
-                        payload.x(), payload.y(), payload.z(), payload.space(), payload.rotation()))));
+        receive(dev.overgrown.apoli.network.payload.MountOffsetS2C.TYPE, payload ->
+            dev.overgrown.apoli.mount.MountOffsets.putClient(payload.passengerId(),
+                new dev.overgrown.apoli.mount.MountOffsets.Offset(
+                    payload.x(), payload.y(), payload.z(), payload.space(), payload.rotation())));
 
         ClientPlayNetworking.registerGlobalReceiver(
             dev.overgrown.apoli.network.payload.DamagePowersS2C.TYPE, (payload, context) -> DamageNumberPowers.receive(payload));
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.TriggerAnimationS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.client.render.AnimationTriggers.receive(payload)));
+        receive(dev.overgrown.apoli.network.payload.TriggerAnimationS2C.TYPE,
+            dev.overgrown.apoli.client.render.AnimationTriggers::receive);
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.BackpackStateS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.compat.backpack.ClientBackpacks.receive(payload)));
+        receive(dev.overgrown.apoli.network.payload.BackpackStateS2C.TYPE,
+            dev.overgrown.apoli.compat.backpack.ClientBackpacks::receive);
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.AnchoredParticlesS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.client.particle.AnchoredParticleClient.enqueue(payload)));
+        handle(dev.overgrown.apoli.network.payload.AnchoredParticlesS2C.TYPE, dev.overgrown.apoli.client.particle.AnchoredParticleClient::enqueue);
+        handle(dev.overgrown.apoli.network.payload.RayParticlesS2C.TYPE, dev.overgrown.apoli.client.particle.RayParticleClient::spawn);
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            dev.overgrown.apoli.network.payload.RayParticlesS2C.TYPE, (payload, context) ->
-                context.client().execute(() -> dev.overgrown.apoli.client.particle.RayParticleClient.spawn(payload)));
-
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ScaleSyncS2C.TYPE,
-            (payload, context) -> context.client().execute(() -> {
-                if (context.client().level == null) return;
-                net.minecraft.world.entity.Entity entity = context.client().level.getEntity(payload.entityId());
-                if (entity == null) return;
-                dev.overgrown.apoli.scale.ScaleSync.decode(entity, payload.data());
-            }));
-
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.TickRateS2C.TYPE,
-            (payload, context) -> context.client().execute(() ->
-                dev.overgrown.apoli.client.ClientTickRates.set(payload.entityId(), payload.rate(), payload.baseRate())));
+        receive(dev.overgrown.apoli.network.payload.ScaleSyncS2C.TYPE, ClientScales::receive);
+        receive(dev.overgrown.apoli.network.payload.HolderAnswersS2C.TYPE, ClientAnswers::apply);
+        receive(dev.overgrown.apoli.network.payload.TickRateS2C.TYPE, payload ->
+            dev.overgrown.apoli.client.ClientTickRates.set(payload.entityId(), payload.rate(), payload.baseRate()));
 
         ClientPlayNetworking.registerGlobalReceiver(ApplyVelocityS2C.TYPE, (payload, context) ->
             context.client().execute(() -> {
@@ -252,10 +226,9 @@ public final class ApoliClient implements ClientModInitializer {
             }));
 
         dev.overgrown.apoli.client.disguise.ClientDisguiseManager.install();
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.DisguiseUpdateS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> payload.data().ifPresentOrElse(
-                data -> dev.overgrown.apoli.client.disguise.ClientDisguiseManager.apply(payload.entityId(), data),
-                () -> dev.overgrown.apoli.client.disguise.ClientDisguiseManager.remove(payload.entityId()))));
+        receive(dev.overgrown.apoli.network.payload.DisguiseUpdateS2C.TYPE, payload -> payload.data().ifPresentOrElse(
+            data -> dev.overgrown.apoli.client.disguise.ClientDisguiseManager.apply(payload.entityId(), data),
+            () -> dev.overgrown.apoli.client.disguise.ClientDisguiseManager.remove(payload.entityId())));
 
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ProtocolVersionPayload.TYPE, (payload, context) ->
             context.client().execute(() -> ClientProtocolState.setServerVersion(payload.version())));
@@ -264,18 +237,21 @@ public final class ApoliClient implements ClientModInitializer {
             context.client().execute(() -> TextOverlayRenderer.apply(payload)));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ShowToastS2C.TYPE, (payload, context) ->
             context.client().execute(() -> PowerToast.show(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.BedlessSleepS2C.TYPE, (payload, context) ->
+        java.util.function.Consumer<dev.overgrown.apoli.network.payload.BedlessSleepS2C> sleep = payload -> {
             dev.overgrown.apoli.entity.sleep.BedlessSleep.applyClient(
-                payload.entityId(), payload.facing(), context.client().level));
+                payload.entityId(), payload.facing(), net.minecraft.client.Minecraft.getInstance().level);
+            dev.overgrown.apoli.compat.replay.ReplaySnapshot.keep(payload);
+        };
+        dev.overgrown.apoli.compat.replay.Replays.receiver(dev.overgrown.apoli.network.payload.BedlessSleepS2C.TYPE, sleep);
+        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.BedlessSleepS2C.TYPE, (payload, context) -> sleep.accept(payload));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.StopSoundS2C.TYPE, (payload, context) ->
             dev.overgrown.apoli.client.sound.SoundStopper.apply(payload));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.RotationS2C.TYPE, (payload, context) ->
             dev.overgrown.apoli.entity.Rotations.apply(context.player(), payload.yaw(), payload.pitch(), payload.relative()));
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.LabelUpdateS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> ClientLabelState.apply(payload.entityId(), payload.texts())));
-        ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.PossessionSyncS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> dev.overgrown.apoli.client.possession.ClientPossession.apply(
-                payload.possessorId(), payload.hostId())));
+        receive(dev.overgrown.apoli.network.payload.LabelUpdateS2C.TYPE, payload ->
+            ClientLabelState.apply(payload.entityId(), payload.texts()));
+        receive(dev.overgrown.apoli.network.payload.PossessionSyncS2C.TYPE, payload ->
+            dev.overgrown.apoli.client.possession.ClientPossession.apply(payload.possessorId(), payload.hostId()));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.GuiStateS2C.TYPE, (payload, context) ->
             context.client().execute(() -> dev.overgrown.apoli.client.gui.GuiNet.applyState(payload)));
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.ForceKeyS2C.TYPE, (payload, context) ->
@@ -301,19 +277,15 @@ public final class ApoliClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(dev.overgrown.apoli.network.payload.RadialMenuOpenS2C.TYPE, (payload, context) ->
             context.client().execute(() -> context.client().setScreen(new dev.overgrown.apoli.client.radial.RadialMenuScreen(payload))));
 
-        ClientPlayNetworking.registerGlobalReceiver(RopeCreateS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> {
-                if (context.client().level != null) RopeClientManager.attach(payload, context.client().level);
-            }));
-
-        ClientPlayNetworking.registerGlobalReceiver(RopeDeleteS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> RopeClientManager.detach(payload.id())));
-
-        ClientPlayNetworking.registerGlobalReceiver(RopeVerletLengthS2C.TYPE, (payload, context) ->
-            context.client().execute(() -> {
-                VerletRopeState rope = RopeClientManager.get(payload.id());
-                if (rope != null) rope.targetLength = payload.length();
-            }));
+        receive(RopeCreateS2C.TYPE, payload -> {
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level != null) RopeClientManager.attach(payload, level);
+        });
+        receive(RopeDeleteS2C.TYPE, payload -> RopeClientManager.detach(payload.id()));
+        receive(RopeVerletLengthS2C.TYPE, payload -> {
+            VerletRopeState rope = RopeClientManager.get(payload.id());
+            if (rope != null) rope.targetLength = payload.length();
+        });
 
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
             .registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
@@ -378,6 +350,7 @@ public final class ApoliClient implements ClientModInitializer {
             PhasingRenderState.clientTick(mc);
             RopeClientManager.tick();
             TextOverlayRenderer.tick();
+            dev.overgrown.apoli.compat.replay.ReplayProgress.tick(mc);
             dev.overgrown.apoli.client.disguise.ClientDisguiseManager.tick(mc);
             dev.overgrown.apoli.client.possession.ClientPossession.tick(mc);
             if (dev.overgrown.apoli.compat.ModCompat.FLYWHEEL) {
@@ -413,15 +386,49 @@ public final class ApoliClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((gfx, tracker) -> DevHudRenderer.render(gfx, tracker.getGameTimeDeltaPartialTick(false)));
     }
 
-    public static void clearSession() {
-        DynamicKeyMappingManager.unregisterAll();
+    private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void receive(
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> type,
+            java.util.function.Consumer<T> apply) {
+        handle(type, payload -> {
+            apply.accept(payload);
+            if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) dev.overgrown.apoli.compat.replay.ReplayJournal.add(payload, apply);
+            dev.overgrown.apoli.compat.replay.ReplaySnapshot.keep(payload);
+        });
+    }
+
+    private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void handle(
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> type,
+            java.util.function.Consumer<T> apply) {
+        dev.overgrown.apoli.compat.replay.Replays.receiver(type, apply);
+        ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) -> {
+            if (dev.overgrown.apoli.compat.replay.Replays.active()) apply.accept(payload);
+            else context.client().execute(() -> apply.accept(payload));
+        });
+    }
+
+    public static void clearEntityState() {
         ClientPowerState.clear();
-        KeyReleases.clear();
-        StatusBarTextures.clear();
         dev.overgrown.apoli.client.ClientEntitySets.clear();
-        ClientDevMode.clear();
+        ClientLabelState.clear();
+        ClientScales.clear();
+        ClientAnswers.clear();
+        ClientTickRates.clear();
         dev.overgrown.apoli.mount.MountOffsets.clearClient();
         dev.overgrown.apoli.entity.sleep.BedlessSleep.clearClient();
+        dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
+        RopeClientManager.clear();
+        dev.overgrown.apoli.client.disguise.ClientDisguiseManager.clear();
+        dev.overgrown.apoli.client.possession.ClientPossession.clear();
+    }
+
+    public static void clearSession() {
+        clearEntityState();
+        dev.overgrown.apoli.compat.replay.ReplaySnapshot.clear();
+        dev.overgrown.apoli.compat.replay.Replays.setRecordedPlayer(null);
+        DynamicKeyMappingManager.unregisterAll();
+        KeyReleases.clear();
+        StatusBarTextures.clear();
+        ClientDevMode.clear();
         ShaderPowerState.clear();
         ScreenCloseKeys.clear();
         ClientResolvedPowers.clear();
@@ -434,17 +441,12 @@ public final class ApoliClient implements ClientModInitializer {
         dev.overgrown.apoli.client.glow.BlockGlowRenderer.clear();
         dev.overgrown.apoli.client.render.ClientRenderFlags.clear();
         TextOverlayRenderer.clear();
-        ClientLabelState.clear();
         DamageNumberPowers.clear();
-        dev.overgrown.apoli.compat.backpack.ClientBackpacks.clear();
-        RopeClientManager.clear();
         KeyPressWatcher.reset();
         ApoliKeyMappings.reset();
         ForcedKeys.clear();
         BlockedKeys.clear();
         CursorSpeedState.reset();
-        dev.overgrown.apoli.client.disguise.ClientDisguiseManager.clear();
-        dev.overgrown.apoli.client.possession.ClientPossession.clear();
         dev.overgrown.apoli.client.skill.ClientSkillState.clear();
         dev.overgrown.apoli.compat.figura.FiguraModelPowerManager.clear();
         ClientProtocolState.reset();

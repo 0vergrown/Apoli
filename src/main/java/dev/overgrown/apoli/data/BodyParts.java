@@ -136,15 +136,50 @@ public final class BodyParts {
         BodyAttachments.LEFT_DIGITIGRADE_LEG, "digitigrade_left_leg");
     public static final BodyPart DIGITIGRADE_LEGS = attachment("digitigrade_legs", BodyAttachments.DIGITIGRADE_LEGS);
 
-    public static final BodyPart RIGHT_ITEM = attachment("right_item", BodyAttachments.RIGHT_ITEM, "item_right",
-        "right_hand_item", "right_held_item");
-    public static final BodyPart LEFT_ITEM = attachment("left_item", BodyAttachments.LEFT_ITEM, "item_left",
-        "left_hand_item", "left_held_item");
+    public static final BodyPart RIGHT_ITEM = layer("right_item", BodyAttachments.RIGHT_ITEM, BodyPart.LIMB_RIGHT_ARM,
+        BodyPart.POINT_LIMB, HumanoidPose.RIGHT_ARM, 0, HumanoidPose.ARM_LENGTH, 0, -1, 0, 0, 0,
+        "item_right", "right_hand_item", "right_held_item");
+    public static final BodyPart LEFT_ITEM = layer("left_item", BodyAttachments.LEFT_ITEM, BodyPart.LIMB_LEFT_ARM,
+        BodyPart.POINT_LIMB, HumanoidPose.LEFT_ARM, 0, HumanoidPose.ARM_LENGTH, 0, -1, 0, 0, 0,
+        "item_left", "left_hand_item", "left_held_item");
     public static final BodyPart MAIN_HAND_ITEM = handedAttachment("main_hand_item", RIGHT_ITEM, LEFT_ITEM,
         "main_item", "item_main", "mainhand_item");
     public static final BodyPart OFF_HAND_ITEM = handedAttachment("off_hand_item", LEFT_ITEM, RIGHT_ITEM,
         "off_item", "item_off", "offhand_item");
-    public static final BodyPart ITEMS = attachment("items", BodyAttachments.ITEMS, "held_items", "held_item");
+    public static final BodyPart ITEMS = layer("items", BodyAttachments.ITEMS,
+        BodyPart.LIMB_RIGHT_ARM | BodyPart.LIMB_LEFT_ARM,
+        BodyPart.POINT_MIDPOINT, HumanoidPose.RIGHT_ARM, 0, HumanoidPose.ARM_LENGTH, 0,
+        HumanoidPose.LEFT_ARM, 0, HumanoidPose.ARM_LENGTH, 0,
+        "held_items", "held_item");
+
+    public static final BodyPart ARMOR_HEAD = layer("armor_head", BodyAttachments.ARMOR_HEAD, BodyPart.LIMB_HEAD,
+        BodyPart.POINT_LIMB, HumanoidPose.HEAD, 0, 0, 0, -1, 0, 0, 0);
+    public static final BodyPart ARMOR_CHEST = layer("armor_chest", BodyAttachments.ARMOR_CHEST, BodyPart.LIMB_BODY,
+        BodyPart.POINT_LIMB, HumanoidPose.BODY, 0, 0, 0, -1, 0, 0, 0);
+    public static final BodyPart ARMOR_LEGS = layer("armor_legs", BodyAttachments.ARMOR_LEGS,
+        BodyPart.LIMB_RIGHT_LEG | BodyPart.LIMB_LEFT_LEG,
+        BodyPart.POINT_MIDPOINT, HumanoidPose.RIGHT_LEG, 0, 0, 0, HumanoidPose.LEFT_LEG, 0, 0, 0);
+    public static final BodyPart ARMOR_FEET = layer("armor_feet", BodyAttachments.ARMOR_FEET,
+        BodyPart.LIMB_RIGHT_LEG | BodyPart.LIMB_LEFT_LEG,
+        BodyPart.POINT_MIDPOINT, HumanoidPose.RIGHT_LEG, 0, HumanoidPose.LEG_LENGTH, 0,
+        HumanoidPose.LEFT_LEG, 0, HumanoidPose.LEG_LENGTH, 0);
+    public static final BodyPart ARMOR = layer("armor", BodyAttachments.ARMOR, BodyPart.LIMB_BODY,
+        BodyPart.POINT_LIMB, HumanoidPose.BODY, 0, 0, 0, -1, 0, 0, 0);
+    public static final BodyPart CAPE = layer("cape", BodyAttachments.CLOAK, BodyPart.LIMB_BODY,
+        BodyPart.POINT_LIMB, HumanoidPose.BODY, 0, 0, 2, -1, 0, 0, 0);
+    public static final BodyPart ELYTRA = layer("elytra", BodyAttachments.ELYTRA, BodyPart.LIMB_BODY,
+        BodyPart.POINT_LIMB, HumanoidPose.BODY, 0, 0, 2, -1, 0, 0, 0);
+    public static final BodyPart HEAD_ITEM = layer("head_item", BodyAttachments.HEAD_ITEM, BodyPart.LIMB_HEAD,
+        BodyPart.POINT_LIMB, HumanoidPose.HEAD, 0, 0, 0, -1, 0, 0, 0);
+
+    static {
+        RIGHT_HAND.endOf(RIGHT_ARM);
+        LEFT_HAND.endOf(LEFT_ARM);
+        HANDS.endOf(ARMS);
+        RIGHT_FOOT.endOf(RIGHT_LEG);
+        LEFT_FOOT.endOf(LEFT_LEG);
+        FEET.endOf(LEGS);
+    }
 
     private static BodyPart limb(String name, int models, int limb, String bindKey, String... aliases) {
         return register(new BodyPart(name, ModelParts.normalize(name), models, 1 << limb, false, false, false,
@@ -178,8 +213,8 @@ public final class BodyParts {
 
     private static BodyPart handedAttachment(String name, BodyPart rightHanded, BodyPart leftHanded,
                                              String... aliases) {
-        BodyPart part = new BodyPart(name, ModelParts.normalize(name), 0, 0, false, false, true,
-            new BodyPart.Region[0], BodyPart.POINT_NONE, -1, 0, 0, 0, -1, 0, 0, 0, null);
+        BodyPart part = new BodyPart(name, ModelParts.normalize(name), 0, rightHanded.limbs() | leftHanded.limbs(),
+            false, false, true, new BodyPart.Region[0], BodyPart.POINT_NONE, -1, 0, 0, 0, -1, 0, 0, 0, null);
         part.handed(rightHanded, leftHanded);
         part.attach(rightHanded.attachments() | leftHanded.attachments());
         return register(part, aliases);
@@ -188,6 +223,15 @@ public final class BodyParts {
     private static BodyPart attachment(String name, int attachments, String... aliases) {
         BodyPart part = new BodyPart(name, ModelParts.normalize(name), 0, 0, false, false, true,
             new BodyPart.Region[0], BodyPart.POINT_NONE, -1, 0, 0, 0, -1, 0, 0, 0, null);
+        part.attach(attachments);
+        return register(part, aliases);
+    }
+
+    private static BodyPart layer(String name, int attachments, int limbs, int pointKind,
+                                  int limbA, float ax, float ay, float az, int limbB, float bx, float by, float bz,
+                                  String... aliases) {
+        BodyPart part = new BodyPart(name, ModelParts.normalize(name), 0, limbs, false, false, true,
+            new BodyPart.Region[0], pointKind, limbA, ax, ay, az, limbB, bx, by, bz, null);
         part.attach(attachments);
         return register(part, aliases);
     }
@@ -217,9 +261,10 @@ public final class BodyParts {
     public static DataResult<BodyPart> strict(String name) {
         BodyPart known = BY_KEY.get(ModelParts.normalize(name));
         if (known != null && known.attachments() == 0) return DataResult.success(known);
-        String reason = known != null
-            ? "Body part '" + name + "' is drawn by another mod and has no hitbox."
-            : "Unknown body part '" + name + "'.";
+        String reason = known == null ? "Unknown body part '" + name + "'."
+            : (known.attachments() & BodyAttachments.LAYERS) != 0
+            ? "Body part '" + name + "' is something worn or held and has no hitbox."
+            : "Body part '" + name + "' is drawn by another mod and has no hitbox.";
         return DataResult.error(() -> reason + " Expected one of: " + String.join(", ", hittableNames()));
     }
 

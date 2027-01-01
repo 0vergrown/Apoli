@@ -53,11 +53,11 @@ public final class IcarusWingParts {
                 if (slot.weight() <= 0.0F || !slot.rendersIn(handPass)) continue;
                 int bits = slot.transformation().bodyPart().attachments();
                 if ((bits & BodyAttachments.RIGHT_WING) != 0) {
-                    ModelPartEdits.apply(rightWing, slot, rightOriginal);
+                    ModelPartEdits.apply(rightWing, slot, rightOriginal, 0);
                     edited = true;
                 }
                 if ((bits & BodyAttachments.LEFT_WING) != 0) {
-                    ModelPartEdits.apply(leftWing, slot, leftOriginal);
+                    ModelPartEdits.apply(leftWing, slot, leftOriginal, 0);
                     edited = true;
                 }
             }

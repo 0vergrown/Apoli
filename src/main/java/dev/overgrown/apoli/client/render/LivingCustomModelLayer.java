@@ -45,7 +45,7 @@ public class LivingCustomModelLayer<T extends LivingEntity, M extends EntityMode
         List<GeometryRender> geometry = CustomModelRenderPower.collectGeometry(entity);
         AnimationPlayback.beginRender(entity);
         if (geometry.isEmpty()) return;
-        Map<String, ModelPart> parts = ModelPartNames.of(this.getParentModel());
+        Map<String, ModelPart> parts = ModelPartIndex.of(this.getParentModel()).named();
         for (int i = 0; i < geometry.size(); i++) {
             GeometryRender render = geometry.get(i);
             AnimationPlayback.Track track = AnimationPlayer.track(entity, render);

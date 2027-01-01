@@ -1,6 +1,8 @@
 package dev.overgrown.apoli.rope;
 
 import dev.overgrown.apoli.compat.sable.SableSubLevels;
+import dev.overgrown.apoli.data.BodyPart;
+import dev.overgrown.apoli.data.BodyParts;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -25,7 +27,8 @@ public sealed interface RopeAnchor permits RopeAnchor.Position, RopeAnchor.OfEnt
 
     static RopeAnchor read(FriendlyByteBuf buf) {
         return switch (buf.readByte()) {
-            case KIND_ENTITY -> new OfEntity(buf.readVarInt(), readVec(buf));
+            case KIND_ENTITY -> new OfEntity(buf.readVarInt(), readVec(buf),
+                buf.readBoolean() ? BodyParts.lookupOrCustom(buf.readUtf()) : null);
             case KIND_SUB_LEVEL -> new OfSubLevel(buf.readUUID(), readVec(buf));
             default -> new Position(readVec(buf));
         };
@@ -89,7 +92,7 @@ public sealed interface RopeAnchor permits RopeAnchor.Position, RopeAnchor.OfEnt
         }
     }
 
-    record OfEntity(int networkId, Vec3 offset) implements RopeAnchor {
+    record OfEntity(int networkId, Vec3 offset, @Nullable BodyPart part) implements RopeAnchor {
 
         @Override
         public Vec3 position(Level level) {
@@ -112,6 +115,8 @@ public sealed interface RopeAnchor permits RopeAnchor.Position, RopeAnchor.OfEnt
             buf.writeByte(KIND_ENTITY);
             buf.writeVarInt(networkId);
             writeVec(buf, offset);
+            buf.writeBoolean(part != null);
+            if (part != null) buf.writeUtf(part.name());
         }
     }
 }

@@ -62,6 +62,10 @@ public final class ModCompat {
 
     public static final boolean EXPOSURE = FabricLoader.getInstance().isModLoaded("exposure");
 
+    public static final boolean FLASHBACK = FabricLoader.getInstance().isModLoaded("flashback");
+
+    public static final boolean RECORDS_GAMES = FLASHBACK || FabricLoader.getInstance().isModLoaded("replaymod");
+
     public static final boolean PROMETHEUS = FabricLoader.getInstance().isModLoaded("prometheus");
 
     public static boolean anyGunMod() {

@@ -98,6 +98,11 @@ public final class ModelColorPower extends PowerType<ModelColorPower.Config> {
     ).apply(i, PartColor::new));
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Tint.MAP_CODEC.forGetter(Config::tint),
@@ -182,7 +187,7 @@ public final class ModelColorPower extends PowerType<ModelColorPower.Config> {
         parts.clear();
         collectPartColors(entity, parts);
         for (int i = 0; i < parts.size(); i++) {
-            min = Math.min(min, parts.get(i).tint().alpha(entity));
+            if (!parts.get(i).part().isLayer()) min = Math.min(min, parts.get(i).tint().alpha(entity));
         }
         parts.clear();
         return min;

@@ -6,10 +6,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Giant;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.UseAnim;
 
+import java.util.Arrays;
 import java.util.List;
 
 public final class HumanoidPose {
@@ -24,6 +30,7 @@ public final class HumanoidPose {
 
     public static final float ARM_LENGTH = 10.0F;
     public static final float LEG_LENGTH = 12.0F;
+    private static final float BABY_HEAD = 1.5F;
 
     private static final int STRIDE = PoseMath.STRIDE;
     private static final int X = PoseMath.X;
@@ -55,7 +62,7 @@ public final class HumanoidPose {
     private static final int POSE_BOW = 3;
     private static final int POSE_SPEAR = 4;
 
-    private static final ModelPartTimeline TIMELINE = new ModelPartTimeline();
+    static final ModelPartTimeline TIMELINE = new ModelPartTimeline(ModelPartTimeline.SIMULATED);
 
     public static final HumanoidPose REST = new HumanoidPose();
 
@@ -101,6 +108,12 @@ public final class HumanoidPose {
 
     public static float boxMax(int limb, int axis) {
         return BOXES[limb * 6 + 3 + axis];
+    }
+
+    public static void restPoint(int limb, float x, float y, float z, float[] out) {
+        out[0] = REST.get(limb, X) + x;
+        out[1] = REST.get(limb, Y) + y;
+        out[2] = REST.get(limb, Z) + z;
     }
 
     public static String nameOf(int limb) {
@@ -286,6 +299,16 @@ public final class HumanoidPose {
             put(RIGHT_ARM, Y, 2.0F);
         }
 
+        if (entity instanceof Zombie || entity instanceof Giant) {
+            reachOut(((Mob) entity).isAggressive(), attackTime);
+        } else if (entity instanceof AbstractSkeleton archer && archer.isAggressive()
+            && archer.getMainHandItem().is(Items.BOW)) {
+            poseArm(mainIsRight ? RIGHT_ARM : LEFT_ARM, POSE_BOW, mainIsRight);
+        }
+        if (entity.isBaby()) {
+            for (int axis = 0; axis < 3; axis++) put(HEAD, X_SCALE + axis, BABY_HEAD);
+        }
+
         bob(RIGHT_ARM, ageInTicks, 1.0F);
         bob(LEFT_ARM, ageInTicks, -1.0F);
 
@@ -296,6 +319,18 @@ public final class HumanoidPose {
         if (forced != null && EntityPoses.shapes(forced)) {
             EntityPoses.shape(forced, parts, EntityPoses.progress(entity, partialTick), ageInTicks);
         }
+    }
+
+    private void reachOut(boolean aggressive, float attackTime) {
+        float swing = Mth.sin(attackTime * (float) Math.PI);
+        float drop = Mth.sin((1.0F - (1.0F - attackTime) * (1.0F - attackTime)) * (float) Math.PI);
+        float raise = -(float) Math.PI / (aggressive ? 1.5F : 2.25F) + swing * 1.2F - drop * 0.4F;
+        put(RIGHT_ARM, X_ROT, raise);
+        put(LEFT_ARM, X_ROT, raise);
+        put(RIGHT_ARM, Y_ROT, swing * 0.6F - 0.1F);
+        put(LEFT_ARM, Y_ROT, 0.1F - swing * 0.6F);
+        put(RIGHT_ARM, Z_ROT, 0.0F);
+        put(LEFT_ARM, Z_ROT, 0.0F);
     }
 
     private void poseArm(int arm, int pose, boolean right) {
@@ -410,7 +445,7 @@ public final class HumanoidPose {
             ModelPartTransformation transformation = slot.transformation();
             BodyPart bodyPart = transformation.bodyPart();
             if (transformation.type() == ModelPartTransformation.Type.REACH) {
-                reachLimbs(bodyPart.sided(entity), slot, weight, firstPerson);
+                reachLimbs(transformation.bodyPart(entity), slot, weight, firstPerson);
                 continue;
             }
             if (bodyPart.isGroup()) {
@@ -421,7 +456,7 @@ public final class HumanoidPose {
             }
             int part = indexOf(bodyPart);
             if (part < 0) continue;
-            apply(part, transformation, slot.value(), weight);
+            apply(parts, part * STRIDE, transformation, slot.value(), weight);
         }
     }
 
@@ -466,44 +501,47 @@ public final class HumanoidPose {
 
     public static void groupPivot(BodyPart bodyPart, ModelPartTransformation transformation, float[] limbPoses,
                                   double[] scratch, float[] out) {
-        if (transformation.pivot().isPresent()) {
-            Vector explicit = transformation.pivot().get();
-            out[0] = explicit.x();
-            out[1] = explicit.y();
-            out[2] = explicit.z();
-            return;
-        }
-        if (!bodyPart.pointInto(limbPoses, scratch, out)) {
-            out[0] = 0.0F;
-            out[1] = 0.0F;
-            out[2] = 0.0F;
-        }
+        if (setPivot(transformation, out) || bodyPart.pointInto(limbPoses, scratch, out)) return;
+        Arrays.fill(out, 0, 3, 0.0F);
     }
 
-    private void apply(int part, ModelPartTransformation transformation, float value, float weight) {
+    static void groupPivot(BodyPart bodyPart, ModelPartTransformation transformation, LimbSpace limbs,
+                           double[] scratch, float[] out) {
+        if (setPivot(transformation, out) || bodyPart.pointInto(limbs, scratch, out)) return;
+        Arrays.fill(out, 0, 3, 0.0F);
+    }
+
+    private static boolean setPivot(ModelPartTransformation transformation, float[] out) {
+        if (transformation.pivot().isEmpty()) return false;
+        Vector pivot = transformation.pivot().get();
+        out[0] = pivot.x();
+        out[1] = pivot.y();
+        out[2] = pivot.z();
+        return true;
+    }
+
+    static void apply(float[] poses, int at, ModelPartTransformation transformation, float value, float weight) {
         boolean override = transformation.overrideAnimation();
         switch (transformation.type()) {
-            case PITCH -> put(part, X_ROT, override
-                ? get(part, X_ROT) + (value - get(part, X_ROT)) * weight
-                : get(part, X_ROT) + value * weight);
-            case YAW -> put(part, Y_ROT, override
-                ? get(part, Y_ROT) + (value - get(part, Y_ROT)) * weight
-                : get(part, Y_ROT) + value * weight);
-            case ROLL -> put(part, Z_ROT, override
-                ? get(part, Z_ROT) + (value - get(part, Z_ROT)) * weight
-                : get(part, Z_ROT) + value * weight);
-            case X_SCALE -> put(part, X_SCALE, 1.0F + value * weight);
-            case Y_SCALE -> put(part, Y_SCALE, 1.0F + value * weight);
-            case Z_SCALE -> put(part, Z_SCALE, 1.0F + value * weight);
-            case PIVOT_X -> add(part, X, value * weight);
-            case PIVOT_Y -> add(part, Y, value * weight);
-            case PIVOT_Z -> add(part, Z, value * weight);
+            case PITCH -> turn(poses, at + X_ROT, override, value, weight);
+            case YAW -> turn(poses, at + Y_ROT, override, value, weight);
+            case ROLL -> turn(poses, at + Z_ROT, override, value, weight);
+            case X_SCALE -> poses[at + X_SCALE] = 1.0F + value * weight;
+            case Y_SCALE -> poses[at + Y_SCALE] = 1.0F + value * weight;
+            case Z_SCALE -> poses[at + Z_SCALE] = 1.0F + value * weight;
+            case PIVOT_X -> poses[at + X] += value * weight;
+            case PIVOT_Y -> poses[at + Y] += value * weight;
+            case PIVOT_Z -> poses[at + Z] += value * weight;
             default -> {}
         }
     }
 
+    private static void turn(float[] poses, int at, boolean override, float value, float weight) {
+        poses[at] += (override ? value - poses[at] : value) * weight;
+    }
+
     public static int indexOf(BodyPart part) {
-        if (part.isGroup() || part.models() == 0) return -1;
+        if (part.isGroup() || (part.models() & BodyPart.LIMB_MODELS) == 0) return -1;
         return singleLimb(part);
     }
 

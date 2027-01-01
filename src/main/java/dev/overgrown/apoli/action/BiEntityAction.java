@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.action;
 
 import com.mojang.serialization.Codec;
+import dev.overgrown.apoli.answer.Questions;
 import dev.overgrown.apoli.codec.DispatchedTypeCodec;
 import dev.overgrown.apoli.condition.context.BiEntityCtx;
 import dev.overgrown.apoli.data.expr.ExprPeer;
@@ -31,7 +32,7 @@ public record BiEntityAction(ResourceLocation typeId, Object config) {
         }
     }
 
-    public static final Codec<BiEntityAction> CODEC = DispatchedTypeCodec.create(
+    public static final Codec<BiEntityAction> CODEC = Questions.apart(DispatchedTypeCodec.create(
         "bi_entity_action",
         id -> {
             ResourceLocation canonical = ActionTypes.BI_ENTITY.resolveId(id);
@@ -41,5 +42,5 @@ public record BiEntityAction(ResourceLocation typeId, Object config) {
         BiEntityAction::new,
         BiEntityAction::typeId,
         BiEntityAction::config
-    );
+    ));
 }

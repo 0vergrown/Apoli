@@ -2,6 +2,7 @@ package dev.overgrown.apoli.client.render;
 
 import dev.overgrown.apoli.data.ModelPartTimeline;
 import dev.overgrown.apoli.data.ModelPartTransformation;
+import dev.overgrown.apoli.data.PoseMath;
 import dev.overgrown.apoli.mixin.modelparts.ModelPartCubesAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -69,7 +70,7 @@ public final class ModelPartEdits {
         return type == ModelPartTransformation.Type.HIDDEN && slot.value() != 0f;
     }
 
-    public static void apply(ModelPart part, ModelPartTimeline.Slot slot, @Nullable float[] o) {
+    public static void apply(ModelPart part, ModelPartTimeline.Slot slot, @Nullable float[] base, int at) {
         ModelPartTransformation t = slot.transformation();
         float value = slot.value();
         float weight = slot.weight();
@@ -80,9 +81,9 @@ public final class ModelPartEdits {
             case ROLL -> part.zRot = override ? part.zRot + (value - part.zRot) * weight : part.zRot + value * weight;
             case VISIBLE -> { if (weight >= 0.5f) part.visible = value != 0f; }
             case HIDDEN -> { if (weight >= 0.5f) part.skipDraw = value != 0f; }
-            case X_SCALE -> part.xScale = (o != null ? o[6] : 1f) + value * weight;
-            case Y_SCALE -> part.yScale = (o != null ? o[7] : 1f) + value * weight;
-            case Z_SCALE -> part.zScale = (o != null ? o[8] : 1f) + value * weight;
+            case X_SCALE -> part.xScale = (base != null ? base[at + PoseMath.X_SCALE] : 1f) + value * weight;
+            case Y_SCALE -> part.yScale = (base != null ? base[at + PoseMath.Y_SCALE] : 1f) + value * weight;
+            case Z_SCALE -> part.zScale = (base != null ? base[at + PoseMath.Z_SCALE] : 1f) + value * weight;
             case PIVOT_X -> part.x += value * weight;
             case PIVOT_Y -> part.y += value * weight;
             case PIVOT_Z -> part.z += value * weight;

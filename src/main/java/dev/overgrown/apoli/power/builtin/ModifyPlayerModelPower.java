@@ -27,6 +27,11 @@ public final class ModifyPlayerModelPower extends PowerType<ModifyPlayerModelPow
     ) {}
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             IdCodecs.ID.fieldOf("model").forGetter(Config::model),

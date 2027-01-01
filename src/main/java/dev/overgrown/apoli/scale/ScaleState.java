@@ -169,6 +169,11 @@ public final class ScaleState {
         invalidate();
     }
 
+    void advance(long count) {
+        for (long i = 0L; i < count && animating > 0; i++) tick();
+        if (animating == 0) tick();
+    }
+
     public void invalidate() {
         cacheGeneration = Integer.MIN_VALUE;
         cachePartial = Float.NaN;

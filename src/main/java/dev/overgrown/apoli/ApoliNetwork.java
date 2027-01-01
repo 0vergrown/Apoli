@@ -41,6 +41,10 @@ public final class ApoliNetwork {
     public static void registerPayloads() {
         PayloadTypeRegistry.playS2C().register(ProtocolVersionPayload.TYPE, ProtocolVersionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playC2S().register(ProtocolVersionPayload.TYPE, ProtocolVersionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.ReplaySnapshotS2C.TYPE,
+            dev.overgrown.apoli.network.payload.ReplaySnapshotS2C.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(dev.overgrown.apoli.network.payload.ReplayTickS2C.TYPE,
+            dev.overgrown.apoli.network.payload.ReplayTickS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SyncPowersS2C.TYPE, SyncPowersS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SyncPowersChunkS2C.TYPE, SyncPowersChunkS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(SyncEntityPowersS2C.TYPE, SyncEntityPowersS2C.STREAM_CODEC);
@@ -136,6 +140,9 @@ public final class ApoliNetwork {
         PayloadTypeRegistry.playS2C().register(
             dev.overgrown.apoli.network.payload.PowerInventoryS2C.TYPE,
             dev.overgrown.apoli.network.payload.PowerInventoryS2C.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(
+            dev.overgrown.apoli.network.payload.HolderAnswersS2C.TYPE,
+            dev.overgrown.apoli.network.payload.HolderAnswersS2C.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(
             dev.overgrown.apoli.network.payload.MountOffsetS2C.TYPE,
             dev.overgrown.apoli.network.payload.MountOffsetS2C.STREAM_CODEC);
@@ -264,6 +271,20 @@ public final class ApoliNetwork {
                                              dev.overgrown.apoli.network.payload.TriggerAnimationS2C payload) {
         if (connected(recipient)
             && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.TriggerAnimationS2C.TYPE)) {
+            ServerPlayNetworking.send(recipient, payload);
+        }
+    }
+
+    public static void broadcastHolderAnswers(Entity holder,
+                                              dev.overgrown.apoli.network.payload.HolderAnswersS2C payload) {
+        for (ServerPlayer viewer : PlayerLookup.tracking(holder)) sendHolderAnswers(viewer, payload);
+        if (holder instanceof ServerPlayer self) sendHolderAnswers(self, payload);
+    }
+
+    public static void sendHolderAnswers(ServerPlayer recipient,
+                                         dev.overgrown.apoli.network.payload.HolderAnswersS2C payload) {
+        if (connected(recipient)
+            && ServerPlayNetworking.canSend(recipient, dev.overgrown.apoli.network.payload.HolderAnswersS2C.TYPE)) {
             ServerPlayNetworking.send(recipient, payload);
         }
     }

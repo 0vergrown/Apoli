@@ -1,5 +1,5 @@
 {
-  "required": false,
+  "required": true,
   "package": "dev.overgrown.apoli.compat.sodium.mixin",
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.overgrown.apoli.compat.sodium.mixin.SodiumCompatMixinPlugin",
@@ -8,6 +8,6 @@
     "LevelSliceBlockRenderMixin"
   ],
   "injectors": {
-    "defaultRequire": 0
+    "defaultRequire": 1
   }
 }

@@ -1,7 +1,11 @@
 package dev.overgrown.apoli.client.render;
 
+import dev.overgrown.apoli.client.CustomProjectileRenderer;
 import dev.overgrown.apoli.client.model.BedrockAnimation;
 import dev.overgrown.apoli.data.ModelAnimation;
+import dev.overgrown.apoli.entity.CustomProjectileEntity;
+import dev.overgrown.apoli.power.builtin.CustomModelRenderPower;
+import dev.overgrown.apoli.power.builtin.CustomModelRenderPower.GeometryRender;
 import dev.overgrown.apoli.power.builtin.ModifyPlayerModelPower;
 import dev.overgrown.apoli.sound.Sounds;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -32,11 +36,13 @@ public final class AnimationPlayback {
     private static WeakReference<ClientLevel> level = new WeakReference<>(null);
     private static long now;
     private static long nextSweep;
+    private static int unseen;
+    private static boolean looked;
 
     private AnimationPlayback() {}
 
     public static void beginRender(Entity entity) {
-        if (ENTITIES.isEmpty()) return;
+        if (looked || ENTITIES.isEmpty()) return;
         Tracks tracks = ENTITIES.get(entity.getId());
         if (tracks != null) tracks.renders++;
     }
@@ -83,6 +89,39 @@ public final class AnimationPlayback {
         ENTITIES.clear();
     }
 
+    public static void follow(int unseen) {
+        AnimationPlayback.unseen = unseen;
+    }
+
+    public static void forget(Entity entity) {
+        ENTITIES.remove(entity.getId());
+    }
+
+    public static void skip(Entity entity, int ticks) {
+        Tracks tracks = ENTITIES.get(entity.getId());
+        if (tracks != null) tracks.age(ticks);
+    }
+
+    public static void skip(int ticks) {
+        for (Tracks tracks : ENTITIES.values()) tracks.age(ticks);
+    }
+
+    public static void look(Entity entity) {
+        List<GeometryRender> geometry = entity instanceof CustomProjectileEntity projectile
+            ? CustomProjectileRenderer.resolveGeometry(projectile)
+            : CustomModelRenderPower.collectGeometry(entity);
+        ModelAnimation body = ModifyPlayerModelPower.firstActiveAnimations(entity);
+        if (geometry.isEmpty() && body == null && !ENTITIES.containsKey(entity.getId())) return;
+        maintain();
+        looked = true;
+        Tracks tracks = tracksOf(entity);
+        tracks.keepUp(entity);
+        tracks.renders++;
+        for (int i = 0; i < geometry.size(); i++) AnimationPlayer.track(entity, geometry.get(i));
+        if (body == null) tracks.dropAll(ModifyPlayerModelPower.CANONICAL);
+        else resolve(entity, ModifyPlayerModelPower.CANONICAL, body);
+    }
+
     private static Tracks tracksOf(Entity entity) {
         Tracks tracks = ENTITIES.get(entity.getId());
         if (tracks == null) {
@@ -96,6 +135,7 @@ public final class AnimationPlayback {
     private static void maintain() {
         ClientLevel current = Minecraft.getInstance().level;
         if (current != level.get()) {
+            looked = false;
             ENTITIES.clear();
             level = new WeakReference<>(current);
             nextSweep = 0L;
@@ -258,7 +298,7 @@ public final class AnimationPlayback {
             }
             int chosen = controller.select(entity);
             if (chosen >= 0 && chosen == this.index && controller.entries().get(chosen) == this.entry) {
-                if (this.unchosen) start(entity, this.entry, chosen, entity.tickCount, this.entry.transition());
+                if (this.unchosen) begin(entity, this.entry, chosen, this.entry.transition());
                 return true;
             }
             if (this.entry != null && finishing(entity, chosen)) {
@@ -267,10 +307,10 @@ public final class AnimationPlayback {
             }
             if (chosen >= 0) {
                 ModelAnimation.Entry next = controller.entries().get(chosen);
-                start(entity, next, chosen, entity.tickCount, fresh ? 0.0F : next.transition());
+                begin(entity, next, chosen, fresh ? 0.0F : next.transition());
                 return true;
             }
-            if (this.entry != null) start(entity, null, -1, entity.tickCount, this.entry.transition());
+            if (this.entry != null) begin(entity, null, -1, this.entry.transition());
             if (this.blend != null && age(entity, 0.0F) < this.blend.ticks()) return true;
             this.shownClip = null;
             this.shownBlend = null;
@@ -300,6 +340,13 @@ public final class AnimationPlayback {
             if (next.sequence().isEmpty() && AnimationPlayer.animation(next) == null) return;
             start(entity, next, index, trigger.tick, next.transition());
             this.triggered = true;
+        }
+
+        private void begin(Entity entity, @Nullable ModelAnimation.Entry next, int index, float transition) {
+            start(entity, next, index, entity.tickCount - unseen, transition);
+            if (unseen <= SOUND_GAP) return;
+            this.soundTime = 0.0F;
+            this.soundTick = this.startTick;
         }
 
         private void start(Entity entity, @Nullable ModelAnimation.Entry next, int index, int tick, float transition) {
@@ -477,6 +524,10 @@ public final class AnimationPlayback {
     private record Trigger(@Nullable String name, @Nullable String controller,
                            @Nullable List<ModelAnimation> only, boolean stop, int tick) {
 
+        private Trigger aged(int ticks) {
+            return new Trigger(this.name, this.controller, this.only, this.stop, this.tick - ticks);
+        }
+
         private boolean reaches(ModelAnimation animations, ModelAnimation.Controller target) {
             if (this.controller != null && !this.controller.equals(target.name())) return false;
             if (this.name != null && !target.hears(this.name)) return false;
@@ -495,6 +546,8 @@ public final class AnimationPlayback {
         private int serial;
         private int renders;
         private long used;
+        private WeakReference<Entity> owner = new WeakReference<>(null);
+        private int tick;
         private Track[] tracks = new Track[2];
         private int size;
 
@@ -524,6 +577,22 @@ public final class AnimationPlayback {
             Track track = new Track(model, animations, controller);
             this.tracks[this.size++] = track;
             return track;
+        }
+
+        private void keepUp(Entity entity) {
+            if (this.owner.get() != entity) this.owner = new WeakReference<>(entity);
+            else if (entity.tickCount < this.tick) age(this.tick - entity.tickCount);
+            this.tick = entity.tickCount;
+        }
+
+        private void age(int ticks) {
+            for (int i = 0; i < REMEMBERED; i++) {
+                if (this.triggers[i] != null) this.triggers[i] = this.triggers[i].aged(ticks);
+            }
+            for (int i = 0; i < this.size; i++) {
+                this.tracks[i].startTick -= ticks;
+                this.tracks[i].soundTick -= ticks;
+            }
         }
 
         private void dropAll(ResourceLocation model) {

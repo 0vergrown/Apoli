@@ -23,5 +23,5 @@ public final class RopeConstants {
     public static final float ROPE_DAMPING = 0.99f;
     public static final float ROPE_STIFFNESS = 0.98f;
 
-    public static final float ROPE_WIDTH = 0.1f;
+    public static final float ROPE_WIDTH = 0.2f;
 }

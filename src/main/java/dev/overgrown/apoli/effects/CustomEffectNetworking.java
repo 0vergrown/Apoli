@@ -1,6 +1,7 @@
 package dev.overgrown.apoli.effects;
 
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.ModCompat;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
@@ -54,7 +55,7 @@ public final class CustomEffectNetworking {
 
         public static final StreamCodec<FriendlyByteBuf, SyncCustomEffectsPayload> CODEC = ClientEffectData.CODEC.apply(ByteBufCodecs.list()).map(SyncCustomEffectsPayload::new, SyncCustomEffectsPayload::effects);
 
-        static SyncCustomEffectsPayload of(List<CustomMobEffect> effects) {
+        public static SyncCustomEffectsPayload of(List<CustomMobEffect> effects) {
             List<ClientEffectData> data = new ArrayList<>(effects.size());
             for (CustomMobEffect effect : effects) {
                 data.add(ClientEffectData.of(effect));
@@ -86,7 +87,7 @@ public final class CustomEffectNetworking {
     }
 
     public static void sync(@Nullable ServerPlayer player, @Nullable ServerConfigurationPacketListenerImpl config, boolean isSinglePlayer) {
-        if (isSinglePlayer || !EffectConfig.get().enabled()) {
+        if (isSinglePlayer && !ModCompat.RECORDS_GAMES || !EffectConfig.get().enabled()) {
             return;
         }
 

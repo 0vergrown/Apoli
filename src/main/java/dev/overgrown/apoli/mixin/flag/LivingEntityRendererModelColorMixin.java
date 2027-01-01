@@ -10,9 +10,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,18 +40,13 @@ public abstract class LivingEntityRendererModelColorMixin {
 
     @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = RENDER_TO_BUFFER), index = 3)
     private int apoli$whitenModel(int overlay) {
-        return ModelColorState.whitens() ? OverlayTexture.pack(15, overlay >> 16 & 0xFFFF) : overlay;
+        return ModelColorState.whitens() ? ModelColorState.whitened(overlay) : overlay;
     }
 
     @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = RENDER_TO_BUFFER), index = 4)
     private int apoli$tintModel(int color) {
         float[] tint = ModelColorState.tint();
-        if (tint == null) return color;
-        return FastColor.ARGB32.color(
-            Math.min(255, Math.round(FastColor.ARGB32.alpha(color) * tint[3])),
-            Math.min(255, Math.round(FastColor.ARGB32.red(color) * tint[0])),
-            Math.min(255, Math.round(FastColor.ARGB32.green(color) * tint[1])),
-            Math.min(255, Math.round(FastColor.ARGB32.blue(color) * tint[2])));
+        return tint == null ? color : ModelColorState.multiplied(tint, color);
     }
 
     @ModifyReturnValue(method = "getRenderType", at = @At("RETURN"))

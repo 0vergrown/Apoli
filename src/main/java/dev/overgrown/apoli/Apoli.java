@@ -145,6 +145,7 @@ public final class Apoli implements ModInitializer {
         });
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            dev.overgrown.apoli.compat.replay.ReplayServers.starting(server);
             dev.overgrown.apoli.codec.ApoliOps.setRegistries(server.registryAccess());
             powerLoader.attachServer(server);
             keybindLoader.attachServer(server);
@@ -167,12 +168,13 @@ public final class Apoli implements ModInitializer {
             if (dev.overgrown.apoli.compat.ModCompat.SPELL_ENGINE) dev.overgrown.apoli.compat.spellengine.SpellEngineCompat.onPowersReloaded(server);
         });
         ServerLifecycleEvents.START_DATA_PACK_RELOAD.register(((server, resourceManager) -> {
-            if (EffectConfig.get().enabled()) {
+            if (EffectConfig.get().enabled() && !dev.overgrown.apoli.compat.replay.ReplayServers.running()) {
                 CustomEffectRegistry.reloading = true;
                 CustomEffectRegistry.purge(server);
             }
         }));
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+            if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) return;
             dev.overgrown.apoli.skill.SkillRegistry.reportOrphanedSkills();
             dev.overgrown.apoli.power.builtin.ModifyPlayerSpawnHandler.clearCache();
             dev.overgrown.apoli.recipe.ApoliPowerRecipes.inject(server);
@@ -194,6 +196,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.station.StationStorage.flushAll(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            dev.overgrown.apoli.compat.replay.ReplayServers.stopped();
             dev.overgrown.apoli.codec.ApoliOps.setRegistries(null);
             dev.overgrown.apoli.codec.ApoliOps.setLoadingRegistries(null);
             PoweredEntities.clear();
@@ -456,6 +459,7 @@ public final class Apoli implements ModInitializer {
             dev.overgrown.apoli.item.ItemPowerHandler.onEquipmentChange(living, slot));
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) return;
             dev.overgrown.apoli.global.GlobalPowers.applyTo(entity);
             dev.overgrown.apoli.entity.sleep.BedlessSleep.onLoad(entity);
             if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
@@ -561,6 +565,7 @@ public final class Apoli implements ModInitializer {
                     trackedEntity.getId(), impl.snapshot(), impl.auxSnapshot(), impl.suppressedPowers()));
                 dev.overgrown.apoli.network.payload.SyncResourceTablesS2C tables = tablePayload(trackedEntity, impl);
                 if (tables != null) ApoliNetwork.sendResourceTables(player, tables);
+                dev.overgrown.apoli.answer.HolderAnswers.syncTo(player, trackedEntity);
             }
         });
 
@@ -611,6 +616,7 @@ public final class Apoli implements ModInitializer {
     }
 
     private static void onServerTick(MinecraftServer server) {
+        if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) return;
         DelayedActionQueue.tick();
         dev.overgrown.apoli.entity.PendingTeleports.tick(server.getTickCount());
         if (dev.overgrown.apoli.compat.ModCompat.EXPOSURE) dev.overgrown.apoli.compat.exposure.PictureRequests.tick(server);
@@ -645,6 +651,7 @@ public final class Apoli implements ModInitializer {
                 broadcastAuxState(entity, impl);
                 impl.clearDirty();
             }
+            dev.overgrown.apoli.answer.HolderAnswers.tick(entity, impl);
             if (impl.isEmpty()) PoweredEntities.unregister(entity);
         });
         dev.overgrown.apoli.power.PowerTypeUsage.endSweep();
@@ -732,6 +739,7 @@ public final class Apoli implements ModInitializer {
             ApoliNetwork.sendEntityPowers(viewer, payload);
             if (tables != null) ApoliNetwork.sendResourceTables(viewer, tables);
         }
+        dev.overgrown.apoli.answer.HolderAnswers.syncTo(player, player);
         impl.clearDirty();
         impl.clearStructureDirty();
     }

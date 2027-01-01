@@ -3,6 +3,7 @@ package dev.overgrown.apoli.client.render;
 import dev.overgrown.apoli.client.disguise.ClientDisguiseManager;
 import dev.overgrown.apoli.compat.ModCompat;
 import dev.overgrown.apoli.compat.geckolib.GeckoLibCompat;
+import dev.overgrown.apoli.compat.replay.ReplayProgress;
 import dev.overgrown.apoli.data.ModelAnimation;
 import dev.overgrown.apoli.network.payload.TriggerAnimationS2C;
 import dev.overgrown.apoli.power.ApoliPowers;
@@ -23,11 +24,20 @@ public final class AnimationTriggers {
     private AnimationTriggers() {}
 
     public static void receive(TriggerAnimationS2C payload) {
+        ReplayProgress.changes(payload.entityId());
+        play(payload, ModCompat.GECKOLIB);
+    }
+
+    public static void repeat(TriggerAnimationS2C payload) {
+        play(payload, false);
+    }
+
+    private static void play(TriggerAnimationS2C payload, boolean geckoLibToo) {
         ClientLevel level = Minecraft.getInstance().level;
         Entity entity = level == null ? null : level.getEntity(payload.entityId());
         if (entity == null) return;
         List<ModelAnimation> only = payload.power() == null ? null : collect(payload.power(), new ArrayList<>(1));
-        boolean geckoLib = ModCompat.GECKOLIB && only == null;
+        boolean geckoLib = geckoLibToo && only == null;
         ClientDisguiseManager.forEachBody(entity, body -> {
             AnimationPlayback.trigger(body, entity.tickCount, payload.trigger(), payload.controller(), only, payload.stop());
             if (geckoLib) GeckoLibCompat.play(body, payload.controller(), payload.trigger(), payload.stop());

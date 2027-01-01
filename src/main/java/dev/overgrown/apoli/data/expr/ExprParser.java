@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.DoubleBinaryOperator;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Function;
+import dev.overgrown.apoli.answer.VariableQuestions;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ExprParser {
@@ -512,7 +513,8 @@ public final class ExprParser {
         ExprVars.ResolvedVar rv = builder.build(id, args, name, at);
         needsContainer |= rv.needsContainer();
         needsPeer |= rv.needsPeer();
-        return Val.num(new ExprNodes.Var(rv.accessor()), random);
+        ExprVar accessor = random ? rv.accessor() : VariableQuestions.ofPower(name, id, src.substring(at, tokStart), rv);
+        return Val.num(new ExprNodes.Var(accessor), random);
     }
 
     private ExprNode bracketFunctionCall(String name, int at, BracketFnBuilder builder) throws ExprParseException {
@@ -524,7 +526,7 @@ public final class ExprParser {
         ExprVars.ResolvedVar rv = builder.build(args, name, at);
         needsContainer |= rv.needsContainer();
         needsPeer |= rv.needsPeer();
-        return new ExprNodes.Var(rv.accessor());
+        return new ExprNodes.Var(VariableQuestions.bracketed(name, args, src.substring(at, close + 1), rv));
     }
 
     private int matchingBracket(int open) throws ExprParseException {
@@ -553,7 +555,7 @@ public final class ExprParser {
         throw new ExprParseException("unterminated '['", open);
     }
 
-    private static List<String> splitArguments(String inner) {
+    public static List<String> splitArguments(String inner) {
         List<String> args = new ArrayList<>(4);
         int level = 0;
         char quote = 0;
@@ -627,7 +629,7 @@ public final class ExprParser {
         if (rv != null) {
             needsContainer |= rv.needsContainer();
             needsPeer |= rv.needsPeer();
-            return Val.num(new ExprNodes.Var(rv.accessor()), false);
+            return Val.num(new ExprNodes.Var(VariableQuestions.variable(name, rv)), false);
         }
         Val vector = vectorVariable(name, at);
         if (vector != null) return vector;

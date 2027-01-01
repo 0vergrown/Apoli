@@ -36,6 +36,11 @@ public final class InvisibilityPower extends PowerType<InvisibilityPower.Config>
     private static volatile boolean cachedInUse;
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.BOOL.optionalFieldOf("render_armor", false).forGetter(Config::renderArmor),

@@ -2,6 +2,7 @@ package dev.overgrown.apoli.effects;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.PowerContainerAttachment;
+import dev.overgrown.apoli.compat.replay.ReplayServers;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.PowerContainer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -99,7 +100,7 @@ public final class CustomMobEffect extends MobEffect {
     }
 
     public void syncPowers(LivingEntity entity, int amplifier) {
-        if (entity.level().isClientSide()) return;
+        if (entity.level().isClientSide() || ReplayServers.running()) return;
         Grants current = grants;
         List<ResourceLocation> wanted = current.at(amplifier);
         PowerContainer holder = null;

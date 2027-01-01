@@ -29,8 +29,8 @@ public final class AttachmentParts {
 
     public static int hiddenMask(@Nullable LivingEntity entity) {
         if (entity == null) return 0;
+        if (ModelPartAnimator.attachments(entity) == 0) return 0;
         List<ModelPartTimeline.Slot> slots = ModelPartAnimator.update(entity);
-        if (slots.isEmpty()) return 0;
         boolean handPass = HandRenderPass.active();
         int hidden = 0;
         for (int i = 0; i < slots.size(); i++) {

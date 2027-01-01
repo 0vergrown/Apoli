@@ -14,6 +14,11 @@ public final class ShakingPower extends PowerType<EmptyCfg> {
     private static final PowerTypeGate IN_USE = new PowerTypeGate(CANONICAL);
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<EmptyCfg> configCodec() {
         return MapCodec.unit(EmptyCfg.INSTANCE);
     }

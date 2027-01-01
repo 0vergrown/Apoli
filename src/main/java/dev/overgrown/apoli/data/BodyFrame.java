@@ -4,6 +4,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.Fox;
+import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,7 +20,8 @@ public final class BodyFrame {
     private final float bodyPitch;
     private final float bodyRoll;
     private final double modelScale;
-    private final double entityScale;
+    private final double across;
+    private final double up;
     private final double offsetY;
     private final double offsetZ;
     private final double yawCos;
@@ -28,13 +31,14 @@ public final class BodyFrame {
     private final double rollCos;
     private final double rollSin;
 
-    private BodyFrame(float bodyYaw, float bodyPitch, float bodyRoll, double modelScale, double entityScale,
+    private BodyFrame(float bodyYaw, float bodyPitch, float bodyRoll, double modelScale, double across, double up,
                       double offsetY, double offsetZ) {
         this.bodyYaw = bodyYaw;
         this.bodyPitch = bodyPitch;
         this.bodyRoll = bodyRoll;
         this.modelScale = modelScale;
-        this.entityScale = entityScale;
+        this.across = across == 0.0 ? 1.0 : across;
+        this.up = up == 0.0 ? 1.0 : up;
         this.offsetY = offsetY;
         this.offsetZ = offsetZ;
         double yaw = (180.0 - bodyYaw) * DEG_TO_RAD;
@@ -46,21 +50,23 @@ public final class BodyFrame {
         this.rollSin = Math.sin(bodyRoll);
     }
 
-    public static BodyFrame of(Entity entity) {
-        return of(entity, 1.0F, 0.0F);
+    public static BodyFrame of(Entity entity, EntityLimbs limbs) {
+        return of(entity, limbs, 1.0F, 0.0F);
     }
 
-    public static BodyFrame of(Entity entity, float partialTick) {
-        return of(entity, partialTick, partialTick);
+    public static BodyFrame of(Entity entity, EntityLimbs limbs, float partialTick) {
+        return of(entity, limbs, partialTick, partialTick);
     }
 
-    private static BodyFrame of(Entity entity, float partialTick, float tickOffset) {
+    private static BodyFrame of(Entity entity, EntityLimbs limbs, float partialTick, float tickOffset) {
         float bodyYaw = entity instanceof LivingEntity living
             ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
             : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
         float bodyPitch = 0.0F;
         float bodyRoll = 0.0F;
-        double offsetY = 0.0;
+        double across = limbs.across(entity, partialTick);
+        double up = limbs.up(entity, partialTick);
+        double offsetY = -limbs.sinks(entity) / Math.max(up, 1.0E-3);
         double offsetZ = 0.0;
         double modelScale = entity instanceof Player ? PLAYER_MODEL_SCALE : 1.0;
         if (entity instanceof Player player) {
@@ -84,12 +90,12 @@ public final class BodyFrame {
                 bodyPitch = EntityPoses.bodyPitch(forced) * progress * (float) DEG_TO_RAD;
                 offsetY = -EntityPoses.bodyDrop(forced) * progress * PIXEL * modelScale;
             }
+        } else if (entity instanceof Phantom) {
+            bodyPitch = entity.getXRot() * (float) DEG_TO_RAD;
+        } else if (entity instanceof Fox fox && (fox.isPouncing() || fox.isFaceplanted())) {
+            bodyPitch = -Mth.lerp(partialTick, fox.xRotO, fox.getXRot()) * (float) DEG_TO_RAD;
         }
-        return new BodyFrame(bodyYaw, bodyPitch, bodyRoll, modelScale, entityScale(entity), offsetY, offsetZ);
-    }
-
-    private static double entityScale(Entity entity) {
-        return entity instanceof LivingEntity living ? living.getScale() : 1.0;
+        return new BodyFrame(bodyYaw, bodyPitch, bodyRoll, modelScale, across, up, offsetY, offsetZ);
     }
 
     public float bodyYaw() {
@@ -102,14 +108,13 @@ public final class BodyFrame {
         double lz = z * PIXEL * modelScale + offsetZ;
         ly += offsetY;
         toWorld(lx, ly, lz, out);
-        out[0] *= entityScale;
-        out[1] *= entityScale;
-        out[2] *= entityScale;
+        out[0] *= across;
+        out[1] *= up;
+        out[2] *= across;
     }
 
     public void worldToModel(double wx, double wy, double wz, double[] out) {
-        double scale = entityScale == 0.0 ? 1.0 : entityScale;
-        fromWorld(wx / scale, wy / scale, wz / scale, out);
+        fromWorld(wx / across, wy / up, wz / across, out);
         double lx = out[0];
         double ly = out[1] - offsetY;
         double lz = out[2] - offsetZ;
@@ -119,8 +124,7 @@ public final class BodyFrame {
     }
 
     public void worldDirectionToModel(double dx, double dy, double dz, double[] out) {
-        double scale = entityScale == 0.0 ? 1.0 : entityScale;
-        fromWorld(dx / scale, dy / scale, dz / scale, out);
+        fromWorld(dx / across, dy / up, dz / across, out);
         double factor = PIXEL * modelScale;
         out[0] = -out[0] / factor;
         out[1] = -out[1] / factor;

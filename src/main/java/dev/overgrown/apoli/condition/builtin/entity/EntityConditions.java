@@ -2,6 +2,7 @@ package dev.overgrown.apoli.condition.builtin.entity;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasingOptions;
+import dev.overgrown.apoli.answer.KnownBy;
 import dev.overgrown.apoli.compat.ModCompat;
 import dev.overgrown.apoli.data.CelestialBody;
 import dev.overgrown.apoli.compat.accessory.condition.entity.AccessoryEquippedCountCondition;
@@ -222,5 +223,16 @@ public final class EntityConditions {
         ConditionTypes.ENTITY.register(Apoli.id("send_condition"),
             new dev.overgrown.apoli.condition.builtin.meta.SendConditionMeta.Entity(),
             AliasingOptions.builder().addTypeAlias("shappoli:send_condition").build());
+
+        ConditionTypes.ENTITY.markKnownBy(KnownBy.HOLDER,
+            "ability", "attack_charge", "collided_horizontally", "creative_flying", "fall_distance", "food_level",
+            "gamemode", "gui_open", "gui_slot", "has_spell", "hunger", "inventory", "key_pressed", "knocked_out",
+            "nbt", "perspective", "saturation_level", "send_condition", "slider", "spell_on_cooldown",
+            "station_state", "status_effect", "stored_power", "string", "text_box", "xp", "xp_levels", "xp_points",
+            "shape_ability_cooldown");
+        ConditionTypes.ENTITY.markKnownBy(KnownBy.SERVER,
+            "advancement", "attached_to_rope", "command", "disguised", "grabbed", "has_command_tag",
+            "has_location", "in_entity_set", "predicate", "scoreboard", "script", "stat");
+        ConditionTypes.ENTITY.markCostly("command", "nbt", "predicate", "script");
     }
 }

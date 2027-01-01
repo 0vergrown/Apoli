@@ -2,6 +2,7 @@ package dev.overgrown.apoli.client.particle;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.overgrown.apoli.compat.replay.Replays;
 import dev.overgrown.apoli.client.render.ArmEdits;
 import dev.overgrown.apoli.client.render.ModelPartAnimator;
 import dev.overgrown.apoli.data.BodyPart;
@@ -15,6 +16,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -39,8 +41,11 @@ public final class FirstPersonHandAnchor {
     @Nullable
     public static ModelPartAnchor.Frame frame(Minecraft mc, Entity entity, BodyPart part, Vec3 base,
                                              float partialTick) {
-        LocalPlayer player = mc.player;
-        if (player == null || entity != player || mc.getCameraEntity() != player) return null;
+        LocalPlayer local = mc.player;
+        if (local == null || entity != mc.getCameraEntity() || !(entity instanceof AbstractClientPlayer player)
+            || !Replays.drawsHandsOf(player)) {
+            return null;
+        }
         if (!mc.options.getCameraType().isFirstPerson() || player.isSleeping() || player.isScoping()
             || player.isSpectator()) {
             return null;
@@ -75,10 +80,12 @@ public final class FirstPersonHandAnchor {
         float side = arm == HumanoidArm.RIGHT ? 1.0F : -1.0F;
 
         PoseStack pose = new PoseStack();
-        float xBob = Mth.lerp(partialTick, player.xBobO, player.xBob);
-        float yBob = Mth.lerp(partialTick, player.yBobO, player.yBob);
-        pose.mulPose(Axis.XP.rotationDegrees((player.getViewXRot(partialTick) - xBob) * 0.1F));
-        pose.mulPose(Axis.YP.rotationDegrees((player.getViewYRot(partialTick) - yBob) * 0.1F));
+        if (player == local) {
+            float xBob = Mth.lerp(partialTick, local.xBobO, local.xBob);
+            float yBob = Mth.lerp(partialTick, local.yBobO, local.yBob);
+            pose.mulPose(Axis.XP.rotationDegrees((player.getViewXRot(partialTick) - xBob) * 0.1F));
+            pose.mulPose(Axis.YP.rotationDegrees((player.getViewYRot(partialTick) - yBob) * 0.1F));
+        }
 
         Vector4f at;
         Matrix3f linear;

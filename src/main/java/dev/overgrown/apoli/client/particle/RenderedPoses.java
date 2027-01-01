@@ -1,7 +1,11 @@
 package dev.overgrown.apoli.client.particle;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.overgrown.apoli.compat.replay.Replays;
 import dev.overgrown.apoli.client.render.LevelRenderPass;
+import dev.overgrown.apoli.client.render.ModelLimbs;
+import dev.overgrown.apoli.client.render.ModelPartAnimator;
+import dev.overgrown.apoli.client.render.ModelPartIndex;
 import dev.overgrown.apoli.client.render.ModelPartLookup;
 import dev.overgrown.apoli.data.BodyPart;
 import dev.overgrown.apoli.data.HumanoidPose;
@@ -69,8 +73,12 @@ public final class RenderedPoses {
         handRootFrame = frame;
     }
 
+    public static void ensureHands(PoseStack poseStack) {
+        if (handRootFrame != frame) beginHands(poseStack);
+    }
+
     public static void captureHand(Entity player, boolean right, PoseStack poseStack, HumanoidModel<?> model) {
-        if (handRootFrame != frame || player != Minecraft.getInstance().player) return;
+        if (handRootFrame != frame || !Replays.drawsHandsOf(player)) return;
         FirstPersonArm hand = right ? RIGHT_HAND : LEFT_HAND;
         hand.local.set(HAND_ROOT).invertAffine().mul(poseStack.last().pose());
         ModelPartLookup.limbPosesInto(model, hand.limbs);
@@ -85,7 +93,9 @@ public final class RenderedPoses {
 
     public static final class Pose {
         private final Matrix4f local = new Matrix4f();
-        private final float[] limbs = new float[HumanoidPose.PART_COUNT * PoseMath.STRIDE];
+        private final float[] limbs = new float[ModelLimbs.POSES];
+        @Nullable
+        private ModelPartIndex index;
         private double x;
         private double y;
         private double z;
@@ -99,7 +109,7 @@ public final class RenderedPoses {
             if (scale.x < 1.0e-6F || scale.y < 1.0e-6F || scale.z < 1.0e-6F) return null;
             basis.scale(1.0F / scale.x, 1.0F / scale.y, 1.0F / scale.z);
             float[] point = new float[3];
-            sided.pointInto(limbs, new double[3], point);
+            ModelLimbs.pointInto(index, limbs, sided, new double[3], point);
             Vector3f at = local.transformPosition(point[0] * PIXEL, point[1] * PIXEL, point[2] * PIXEL, new Vector3f());
             Vec3 pivot = new Vec3(x + at.x - base.x, y + at.y - base.y, z + at.z - base.z);
             int limb = HumanoidPose.singleLimb(sided);
@@ -127,6 +137,16 @@ public final class RenderedPoses {
         return pose != null && frame - pose.frame <= MAX_AGE_FRAMES ? pose : null;
     }
 
+    @Nullable
+    public static ModelPartAnchor.Frame frameOf(Entity entity, BodyPart part, Vec3 base, float partialTick) {
+        watch(entity);
+        Pose rendered = recent(entity);
+        ModelPartAnchor.Frame frame = rendered == null ? null : rendered.frame(part.sided(entity), base);
+        if (frame == null) frame = FirstPersonHandAnchor.frame(Minecraft.getInstance(), entity, part, base, partialTick);
+        if (frame != null) return frame;
+        return ModelPartAnchor.frameOf(entity, part, ModelPartAnimator.timeline(), ModelPartAnimator.now(entity), partialTick);
+    }
+
     public static void begin(Entity entity, PoseStack poseStack) {
         if (depth < MAX_DEPTH) {
             boolean wanted = !WATCHED.isEmpty() && LevelRenderPass.active() && WATCHED.containsKey(entity.getId());
@@ -141,14 +161,13 @@ public final class RenderedPoses {
                                float partialTick) {
         int index = depth - 1;
         if (index < 0 || index >= MAX_DEPTH || ROOT_ENTITIES[index] != entity) return;
-        if (!(model instanceof HumanoidModel<?> humanoid)) return;
         Pose pose = POSES.get(entity.getId());
         if (pose == null) {
             pose = new Pose();
             POSES.put(entity.getId(), pose);
         }
         pose.local.set(ROOTS[index]).invertAffine().mul(poseStack.last().pose());
-        ModelPartLookup.limbPosesInto(humanoid, pose.limbs);
+        pose.index = ModelLimbs.posesInto(model, pose.limbs);
         Vec3 offset = renderer.getRenderOffset(entity, partialTick);
         pose.x = Mth.lerp(partialTick, entity.xOld, entity.getX()) + offset.x;
         pose.y = Mth.lerp(partialTick, entity.yOld, entity.getY()) + offset.y;

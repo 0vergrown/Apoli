@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "package": "dev.overgrown.apoli.compat.replay.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.overgrown.apoli.compat.replay.mixin.FlashbackCompatMixinPlugin",
+  "mixins": [
+    "FlashbackRawCustomPayloadMixin",
+    "ReplayServerMixin",
+    "ReplayViewerSendMixin"
+  ],
+  "client": [
+    "RecorderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

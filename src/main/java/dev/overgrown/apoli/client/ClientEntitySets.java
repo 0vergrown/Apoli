@@ -3,11 +3,11 @@ package dev.overgrown.apoli.client;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.overgrown.apoli.Apoli;
+import dev.overgrown.apoli.compat.replay.Replays;
 import dev.overgrown.apoli.power.ApoliPowers;
 import dev.overgrown.apoli.power.Power;
 import dev.overgrown.apoli.power.PowerTypeRegistry;
 import dev.overgrown.apoli.power.builtin.EntitySetPower;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
@@ -74,7 +74,7 @@ public final class ClientEntitySets {
     }
 
     private static @Nullable Members lookup(Entity owner, ResourceLocation powerId) {
-        if (owner == Minecraft.getInstance().player) return own.get(powerId);
+        if (Replays.isOwn(owner)) return own.get(powerId);
         Map<ResourceLocation, Members> sets = tracked.get(owner.getUUID());
         return sets == null ? null : sets.get(powerId);
     }

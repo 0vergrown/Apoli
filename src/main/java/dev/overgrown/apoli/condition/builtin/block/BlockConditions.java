@@ -2,6 +2,7 @@ package dev.overgrown.apoli.condition.builtin.block;
 
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.alias.AliasingOptions;
+import dev.overgrown.apoli.answer.KnownBy;
 import dev.overgrown.apoli.condition.ConditionTypes;
 
 public final class BlockConditions {
@@ -41,5 +42,7 @@ public final class BlockConditions {
         ConditionTypes.BLOCK.register(Apoli.id("water_loggable"), new WaterLoggableBlockCondition());
 
         ConditionTypes.BLOCK.register(Apoli.id("script"), new ScriptBlockCondition());
+
+        ConditionTypes.BLOCK.markKnownBy(KnownBy.SERVER, "command", "nbt", "script");
     }
 }

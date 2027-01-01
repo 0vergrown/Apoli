@@ -61,6 +61,7 @@ public final class ApoliReloadListener extends SimplePreparableReloadListener<Ma
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> data, ResourceManager rm, ProfilerFiller profiler) {
+        if (dev.overgrown.apoli.compat.replay.ReplayServers.running()) return;
         MacroExpander<JsonElement> macros = MacroExpander.collect(JsonOps.INSTANCE, data);
         Map<ResourceLocation, JsonDataFiles.Source> files = sources;
         Map<ResourceLocation, Dynamic<JsonElement>> expanded = new LinkedHashMap<>(data.size());

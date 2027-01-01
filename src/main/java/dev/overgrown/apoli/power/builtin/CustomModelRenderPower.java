@@ -212,6 +212,11 @@ public final class CustomModelRenderPower extends PowerType<CustomModelRenderPow
     }
 
     @Override
+    public boolean shownToOthers() {
+        return true;
+    }
+
+    @Override
     public MapCodec<Config> configCodec() {
         return CONFIG_CODEC;
     }

@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.client.possession;
 
+import dev.overgrown.apoli.compat.replay.ReplayServers;
 import dev.overgrown.apoli.entity.possession.Possession;
 import dev.overgrown.apoli.mixin.disguise.WalkAnimationStateAccessor;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
@@ -54,7 +55,7 @@ public final class ClientPossession {
             Entity host = mc.level.getEntity(pair.getIntValue());
             if (possessor == null) {
                 if (host != null) Possession.unlinkHost(host);
-                it.remove();
+                if (!ReplayServers.running()) it.remove();
                 continue;
             }
             if (host == null) continue;

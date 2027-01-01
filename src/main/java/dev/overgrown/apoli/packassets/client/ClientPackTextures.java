@@ -1,6 +1,8 @@
 package dev.overgrown.apoli.packassets.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.overgrown.apoli.compat.replay.ReplaySnapshot;
+import dev.overgrown.apoli.compat.replay.Replays;
 import dev.overgrown.apoli.Apoli;
 import dev.overgrown.apoli.packassets.PackTextures;
 import dev.overgrown.apoli.packassets.TextureNetwork;
@@ -50,7 +52,10 @@ public final class ClientPackTextures {
     private static final Map<ResourceLocation, Incoming> INCOMING = new HashMap<>();
 
     public static void init() {
-        ClientPlayNetworking.registerGlobalReceiver(TextureNetwork.Manifest.TYPE, (manifest, context) -> onManifest(manifest));
+        ClientPlayNetworking.registerGlobalReceiver(TextureNetwork.Manifest.TYPE, (manifest, context) -> {
+            onManifest(manifest);
+            ReplaySnapshot.keep(manifest);
+        });
         ClientPlayNetworking.registerGlobalReceiver(TextureNetwork.Chunk.TYPE, (chunk, context) -> onChunk(chunk));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(ClientPackTextures::clear));
     }
@@ -99,6 +104,11 @@ public final class ClientPackTextures {
                 INCOMING.put(t.id(), new Incoming(t));
                 missing.add(t.id());
             }
+        }
+        if (!missing.isEmpty() && Replays.active()) {
+            Apoli.LOGGER.warn("[Apoli] {} data pack texture(s) used in this replay are not on this computer. Joining the recorded world or server once downloads them.",
+                missing.size());
+            return;
         }
         for (int from = 0; from < missing.size(); from += TextureNetwork.REQUEST_BATCH) {
             ClientPlayNetworking.send(new TextureNetwork.Request(generation, from == 0,

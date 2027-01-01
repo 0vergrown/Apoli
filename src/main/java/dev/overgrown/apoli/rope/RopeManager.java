@@ -5,7 +5,6 @@ import dev.overgrown.apoli.network.payload.RopeCreateS2C;
 import dev.overgrown.apoli.network.payload.RopeDeleteS2C;
 import dev.overgrown.apoli.network.payload.RopeVerletLengthS2C;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,7 +36,7 @@ public final class RopeManager {
     private static @Nullable MinecraftServer server;
 
     public static Rope create(ServerLevel level, RopeAnchor from, RopeAnchor to, @Nullable String slot,
-                              @Nullable UUID owner, RopeParams params, ResourceLocation texture) {
+                              @Nullable UUID owner, RopeParams params, RopeLook look) {
         server = level.getServer();
         if (slot != null && owner != null) removeMatching(owner, slot, null);
 
@@ -50,7 +49,7 @@ public final class RopeManager {
         double length = params.initialLength(dist);
 
         int id = nextId++;
-        Rope rope = new Rope(id, from, to, fromEntity, toEntity, slot, owner, params, texture,
+        Rope rope = new Rope(id, from, to, fromEntity, toEntity, slot, owner, params, look,
             level.dimension(), length);
 
         if (params.controllable() && owner != null) {
@@ -80,7 +79,7 @@ public final class RopeManager {
 
     private static RopeCreateS2C createPayload(Rope rope) {
         return new RopeCreateS2C(rope.id, rope.from, rope.to, rope.length, rope.params.maxLength(),
-            rope.texture, rope.owner, rope.params.controllable());
+            rope.look, rope.owner, rope.params.controllable());
     }
 
     public static void remove(int id) {

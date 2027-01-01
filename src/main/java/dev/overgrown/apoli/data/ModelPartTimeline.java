@@ -1,5 +1,6 @@
 package dev.overgrown.apoli.data;
 
+import dev.overgrown.apoli.access.ModelPartStates;
 import dev.overgrown.apoli.power.PowerLookup;
 import dev.overgrown.apoli.power.builtin.ModifyModelPartsPower;
 import net.minecraft.world.entity.LivingEntity;
@@ -7,27 +8,62 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 public final class ModelPartTimeline {
 
-    private final Map<LivingEntity, State> states = new WeakHashMap<>();
+    public static final int DRAWN = 0;
+    public static final int SIMULATED = 1;
+
+    private final int timeline;
+    private double unseen;
+
+    public ModelPartTimeline(int timeline) {
+        this.timeline = timeline;
+    }
+
+    public void follow(double unseen) {
+        this.unseen = unseen;
+    }
+
+    public void forget(LivingEntity entity) {
+        ((ModelPartStates) entity).apoli$modelPartState(this.timeline, null);
+    }
+
+    public void skip(LivingEntity entity, double ticks) {
+        State state = ((ModelPartStates) entity).apoli$modelPartState(this.timeline);
+        if (state == null) return;
+        state.age(ticks);
+        List<Slot> slots = state.slots;
+        for (int i = 0; i < slots.size(); i++) slots.get(i).weight = weight(slots.get(i), state.lastSample);
+        state.skipped = true;
+    }
 
     public List<Slot> update(@Nullable LivingEntity entity, double now) {
-        if (entity == null) return List.of();
-        State state = this.states.isEmpty() ? null : this.states.get(entity);
-        if (state == null && !ModifyModelPartsPower.has(entity)) return List.of();
+        State state = entity == null ? null : sample(entity, now);
+        return state == null ? List.of() : state.slots;
+    }
 
+    public int attachments(@Nullable LivingEntity entity, double now) {
+        State state = entity == null ? null : sample(entity, now);
+        return state == null ? 0 : state.attachments;
+    }
+
+    @Nullable
+    private State sample(LivingEntity entity, double now) {
+        State state = ((ModelPartStates) entity).apoli$modelPartState(this.timeline);
         if (state == null) {
+            if (!ModifyModelPartsPower.has(entity)) return null;
             state = new State();
-            this.states.put(entity, state);
-        } else if (state.lastSample == now) {
-            return state.slots;
+            ((ModelPartStates) entity).apoli$modelPartState(this.timeline, state);
+        } else if (state.lastSample == now && !state.skipped) {
+            return state;
+        } else if (state.lastSample - now > 1.0) {
+            state.age(state.lastSample - now);
         }
         state.lastSample = now;
-        state.now = now;
+        state.skipped = false;
+        state.changed = now - this.unseen;
         state.poseMask = 0;
 
         List<Slot> slots = state.slots;
@@ -39,7 +75,7 @@ public final class ModelPartTimeline {
             Slot slot = slots.get(i);
             if (!slot.seen && slot.active) {
                 slot.active = false;
-                slot.since = now;
+                slot.since = state.changed;
                 slot.weightAtEdge = slot.weight;
             }
             float weight = weight(slot, now);
@@ -48,27 +84,33 @@ public final class ModelPartTimeline {
                 continue;
             }
             slot.weight = weight;
-            float elapsed = (float) (now - slot.startedAt);
+            float elapsed = elapsed(slot.startedAt, now);
             slot.value = slot.transformation.sample(elapsed, entity);
             if (slot.transformation.type() == ModelPartTransformation.Type.REACH) {
                 slot.hasTarget = slot.transformation.sampleTarget(elapsed, entity, slot.target);
             }
         }
-        if (slots.isEmpty() && state.poseMask == 0 && !ModifyModelPartsPower.has(entity)) this.states.remove(entity);
-        return slots;
+        int attachments = 0;
+        for (int i = 0; i < slots.size(); i++) attachments |= slots.get(i).transformation.bodyPart().attachments();
+        state.attachments = attachments;
+        if (slots.isEmpty() && state.poseMask == 0 && !ModifyModelPartsPower.has(entity)) {
+            ((ModelPartStates) entity).apoli$modelPartState(this.timeline, null);
+        }
+        return state;
     }
 
     public boolean overridesPose(@Nullable LivingEntity entity, double now) {
-        if (entity == null) return false;
-        if (this.states.isEmpty() && !ModifyModelPartsPower.has(entity)) return false;
-        update(entity, now);
-        State state = this.states.get(entity);
+        State state = entity == null ? null : sample(entity, now);
         return state != null && ModifyModelPartsPower.masked(state.poseMask, entity.getPose());
+    }
+
+    private static float elapsed(double since, double now) {
+        return (float) Math.max(0.0, now - since);
     }
 
     private static float weight(Slot slot, double now) {
         ModelPartTransformation transformation = slot.transformation;
-        float elapsed = (float) (now - slot.since);
+        float elapsed = elapsed(slot.since, now);
         if (slot.active) {
             float duration = transformation.duration();
             if (duration <= 0.0F || elapsed >= duration) return 1.0F;
@@ -130,11 +172,21 @@ public final class ModelPartTimeline {
         }
     }
 
-    private static final class State implements Consumer<ModifyModelPartsPower.Config> {
+    public static final class State implements Consumer<ModifyModelPartsPower.Config> {
         private final List<Slot> slots = new ArrayList<>(4);
         private double lastSample = Double.NaN;
-        private double now;
+        private boolean skipped;
+        private double changed;
         private int poseMask;
+        private int attachments;
+
+        private void age(double ticks) {
+            for (int i = 0; i < slots.size(); i++) {
+                Slot slot = slots.get(i);
+                slot.since -= ticks;
+                slot.startedAt -= ticks;
+            }
+        }
 
         @Override
         public void accept(ModifyModelPartsPower.Config config) {
@@ -153,8 +205,8 @@ public final class ModelPartTimeline {
                     slot.perspectiveMask = mask;
                     if (!slot.active) {
                         slot.active = true;
-                        slot.since = now;
-                        slot.startedAt = now;
+                        slot.since = changed;
+                        slot.startedAt = changed;
                         slot.weightAtEdge = slot.weight;
                     }
                     return;
@@ -164,8 +216,8 @@ public final class ModelPartTimeline {
             slot.perspectiveMask = mask;
             slot.seen = true;
             slot.active = true;
-            slot.since = now;
-            slot.startedAt = now;
+            slot.since = changed;
+            slot.startedAt = changed;
             slots.add(slot);
         }
     }

@@ -1,7 +1,6 @@
 package dev.overgrown.apoli.rope;
 
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,7 +16,7 @@ public final class Rope {
     public final @Nullable String slot;
     public final @Nullable UUID owner;
     public final RopeParams params;
-    public final ResourceLocation texture;
+    public final RopeLook look;
     public final ResourceKey<Level> dimension;
 
     public double length;
@@ -26,7 +25,7 @@ public final class Rope {
     public Rope(int id, RopeAnchor from, RopeAnchor to,
                 @Nullable UUID fromEntity, @Nullable UUID toEntity,
                 @Nullable String slot, @Nullable UUID owner,
-                RopeParams params, ResourceLocation texture, ResourceKey<Level> dimension, double length) {
+                RopeParams params, RopeLook look, ResourceKey<Level> dimension, double length) {
         this.id = id;
         this.from = from;
         this.to = to;
@@ -35,7 +34,7 @@ public final class Rope {
         this.slot = slot;
         this.owner = owner;
         this.params = params;
-        this.texture = texture;
+        this.look = look;
         this.dimension = dimension;
         this.length = length;
     }

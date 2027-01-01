@@ -83,6 +83,7 @@ public final class DynamicKeyMappingManager {
         }
 
         KeyMapping.resetMapping();
+        TextOverlayRenderer.relayout();
         LOG.info("[Apoli] {} dynamic keybind(s) active for this session.", SESSION_BINDINGS.size());
     }
 

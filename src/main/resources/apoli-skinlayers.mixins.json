@@ -1,5 +1,5 @@
 {
-  "required": false,
+  "required": true,
   "package": "dev.overgrown.apoli.compat.skinlayers.mixin",
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.overgrown.apoli.compat.skinlayers.mixin.SkinLayersCompatMixinPlugin",
